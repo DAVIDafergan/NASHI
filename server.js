@@ -76,8 +76,8 @@ try { db.exec('CREATE INDEX IF NOT EXISTS d_team ON donations(team_id, status, t
 const EVT = db.prepare('INSERT INTO events(type,level,user_id,campaign_id,ip,msg,meta) VALUES(?,?,?,?,?,?,?)');
 function logEvent(type, o = {}) { try { EVT.run(type, o.level || 'info', o.uid || null, o.cid || null, String(o.ip || '').slice(0, 64), String(o.msg || '').slice(0, 300), JSON.stringify(o.meta || {}).slice(0, 2000)); } catch { } if (NOTIFY_T[type]) setImmediate(() => adminNotify(type, o).catch(e => console.error('notify', e.message))); }
 // ---- email to the platform owner on important events (super-admin → הגדרות → "עדכונים למייל") ----
-const NOTIFY_T = { 'user.signup': '🆕 נרשמה עמותה חדשה', 'campaign.create': '📣 נפתח קמפיין חדש', 'campaign.status': '🔄 שינוי סטטוס קמפיין', 'contract.sign': '✍️ נחתם הסכם', 'billing.claim': '💰 עמותה דיווחה על תשלום', 'billing.paid': '💳 התקבל תשלום בכרטיס', 'billing.renew': '🔁 חידוש מנוי' };
-const NOTIFY_DEF = { 'user.signup': true, 'campaign.create': true, 'campaign.status': true, 'contract.sign': true, 'billing.claim': true, 'billing.paid': true, 'billing.renew': false };
+const NOTIFY_T = { 'user.signup': '🆕 נרשמה עמותה חדשה', 'campaign.create': '📣 נפתח קמפיין חדש', 'campaign.status': '🔄 שינוי סטטוס קמפיין', 'contract.sign': '✍️ נחתם הסכם', 'billing.claim': '💰 עמותה דיווחה על תשלום', 'billing.paid': '💳 התקבל תשלום בכרטיס', 'billing.renew': '🔁 חידוש מנוי', 'lead.abandoned': '📞 התחילו הרשמה ועצרו באמצע' };
+const NOTIFY_DEF = { 'user.signup': true, 'campaign.create': true, 'campaign.status': true, 'contract.sign': true, 'billing.claim': true, 'billing.paid': true, 'billing.renew': false, 'lead.abandoned': true };
 async function adminNotify(type, o) {
   if (!mail.enabled()) return; const cfg = getKV('notify'); const on = { ...NOTIFY_DEF, ...(cfg.types || {}) };
   if (cfg.off || !on[type]) return; if (type === 'campaign.status' && !/→ (live|ended)/.test(o.msg || '')) return; // only going live / ending
@@ -88,10 +88,10 @@ async function adminNotify(type, o) {
   const c = o.cid ? db.prepare('SELECT id,title,slug,goal,status FROM campaigns WHERE id=?').get(o.cid) : null;
   const site = CANON; const e = mail.esc;
   const msg = String(o.msg || '').replace(/: test → live/, ': עלה לאוויר 🟢').replace(/: live → ended/, ': הסתיים').replace(/: (\w+) → (\w+)/, ': $1 ← $2');
-  const rows = [['מה קרה', msg], u && ['עמותה', u.org_name || u.org || '—'], u?.org_number && ['מספר עמותה', u.org_number], u && ['איש קשר', `${u.name || ''} · ${u.email}${u.phone ? ' · ' + u.phone : ''}`], c && ['קמפיין', `${c.title} · יעד ₪${(+c.goal || 0).toLocaleString('he-IL')}`]].filter(Boolean);
+  const rows = [['מה קרה', msg], u && ['עמותה', u.org_name || u.org || '—'], u?.org_number && ['מספר עמותה', u.org_number], u && ['איש קשר', `${u.name || ''} · ${u.email}${u.phone ? ' · ' + u.phone : ''}`], c && ['קמפיין', `${c.title} · יעד ₪${(+c.goal || 0).toLocaleString('he-IL')}`], ...(Array.isArray(o.rows) ? o.rows : [])].filter(Boolean);
   const body = `<table style="width:100%;border-collapse:collapse;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:8px 0;color:#64748b;width:110px;vertical-align:top">${e(k)}</td><td style="padding:8px 0"><b>${e(v)}</b></td></tr>`).join('')}</table>
-  <p style="margin-top:18px">${c ? `<a href="${site}/c/${encodeURIComponent(c.slug)}" style="margin-left:14px">לדף הקמפיין</a> <a href="${site}/app#/admin/camp/${c.id}" style="margin-left:14px">בדיקת תקינות</a>` : ''}${u ? `<a href="${site}/app#/admin/users">למשתמשים בניהול</a>` : ''}</p>`;
-  const org = u ? (u.org_name || u.org || u.email) : ''; const subject = `${NOTIFY_T[type]} – ${c ? c.title + (org ? ' · ' + org : '') : org}`;
+  <p style="margin-top:18px">${c ? `<a href="${site}/c/${encodeURIComponent(c.slug)}" style="margin-left:14px">לדף הקמפיין</a> <a href="${site}/app#/admin/camp/${c.id}" style="margin-left:14px">בדיקת תקינות</a>` : ''}${u ? `<a href="${site}/app#/admin/users">למשתמשים בניהול</a>` : ''}${type === 'lead.abandoned' ? `<a href="${site}/app#/admin/todo">לרשימה בניהול</a>` : ''}</p>`;
+  const org = u ? (u.org_name || u.org || u.email) : String(o.subj || ''); const subject = `${NOTIFY_T[type]}${c || org ? ' – ' : ''}${c ? c.title + (org ? ' · ' + org : '') : org}`;
   return mail.send({ to: list, subject, html: mail.layout(NOTIFY_T[type], body, 'קיבלת את ההודעה כי את/ה מנהל/ת GiveIL. אפשר לשנות בניהול-על ← הגדרות ← עדכונים למייל.') });
 }
 const ev = (req, type, o = {}) => { if (!req.user?.imp) { vLink(req, req.user?.id); const vt = type === 'campaign.status' && /→ live/.test(o.msg || '') ? 'campaign.live' : type === 'campaign.create' ? type : null; if (vt) vEvent(req.cookies?.gv, vt, o.msg || ''); } return logEvent(type, { uid: req.user?.imp ? req.user.imp : req.user?.id, ip: req.ip, ...o, meta: { ...(o.meta || {}), ...(req.user?.imp ? { as: req.user.id } : {}) } }); };
@@ -202,7 +202,7 @@ app.post('/api/register', limit(5, 600000), (req, res) => {
   if (!b.consent) return bad(res, 'יש לאשר את התקנון ומדיניות הפרטיות');
   const S = (v, n) => String(v || '').trim().slice(0, n);
   const r = db.prepare('INSERT INTO users(email,pass,name,phone,org,role,role_title,address,city,website,s46,consent_at,marketing,org_number) VALUES(?,?,?,?,?,?,?,?,?,?,?,datetime(\'now\'),?,?)').run(email.toLowerCase(), hashPw(password), S(name, 60), S(phone, 20), S(org, 80), role, S(b.role_title, 40), S(b.address, 120), S(b.city, 60), S(b.website, 160), S(b.s46, 10), b.marketing ? 1 : 0, S(b.org_number, 12).replace(/\D/g, ''));
-  const uid = r.lastInsertRowid; vLink(req, uid); vEvent(req.cookies?.gv, 'reg.done', email, '', false, uid); const src = String(req.cookies?.src || '').split(':')[0]; if (src === 'ads') pageView(req, 'ads:signup'); logEvent('user.signup', { uid, ip: req.ip, msg: `${email.toLowerCase()} · ${S(org, 80) || ''}${src === 'ads' ? ' · מגוגל' : ''}`, meta: { org_number: S(b.org_number, 12), src } });
+  const uid = r.lastInsertRowid; try { db.prepare('UPDATE leads SET done=1 WHERE email=? OR vid=?').run(email.toLowerCase(), String(req.cookies?.gv || '-')); } catch { } vLink(req, uid); vEvent(req.cookies?.gv, 'reg.done', email, '', false, uid); const src = String(req.cookies?.src || '').split(':')[0]; if (src === 'ads') pageView(req, 'ads:signup'); logEvent('user.signup', { uid, ip: req.ip, msg: `${email.toLowerCase()} · ${S(org, 80) || ''}${src === 'ads' ? ' · מגוגל' : ''}`, meta: { org_number: S(b.org_number, 12), src } });
   if (mail.enabled()) { sendCode(uid).catch(() => { }); res.json({ ok: true, verify: true, email: email.toLowerCase() }); }
   else { setSid(res, uid); res.json({ ok: true }); }
   // verify the NGO number in the background so the account is ready when they land in the dashboard
@@ -739,6 +739,7 @@ app.get('/api/admin/live', auth, adm, (req, res) => {
       payments: q1("SELECT COUNT(*) n FROM payments WHERE status='pending'").n,
       providers: db.prepare("SELECT settings FROM campaigns WHERE settings LIKE '%providerReview%'").all().filter(r => { const st = J(r.settings); return st.providerReview?.status === 'pending'; }).length,
       orgs: q1("SELECT COUNT(*) n FROM users WHERE org_verified=2").n,
+      leads: q1("SELECT COUNT(*) n FROM leads WHERE done=0 AND handled=0 AND upd < datetime('now','-10 minute')").n,
       mails: q1("SELECT COUNT(*) n FROM users WHERE email_verified=0 AND role!='admin' AND created>=datetime('now','-14 day')").n,
       liveUnpaid: q1("SELECT COUNT(*) n FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' AND c.paid=0 AND (u.plan_until='' OR u.plan_until<date('now'))").n,
       endingSoon: db.prepare("SELECT id,title,slug,end_at FROM campaigns WHERE status='live' AND end_at!='' AND end_at<=strftime('%Y-%m-%dT%H:%M','now','+2 day') ORDER BY end_at LIMIT 10").all()
@@ -1500,6 +1501,36 @@ app.post('/api/t', limit(120, 60000), (req, res) => {
   if (vValid(vid) && VT.has(t) && !BOT.test(req.get('user-agent') || '') && !vSkip(req, res)) { if (!db.prepare('SELECT 1 FROM visitors WHERE vid=?').get(vid)) db.prepare("INSERT OR IGNORE INTO visitors(vid,src,device,ua,ip) VALUES(?,?,?,?,?)").run(vid, 'direct', deviceOf(req.get('user-agent') || ''), String(req.get('user-agent') || '').slice(0, 200), req.ip); vEvent(vid, t, b.l || '', b.p || ''); }
   res.status(204).end();
 });
+// ---- sign-up leads: details typed into the registration form, kept so we can call back someone who stopped midway ----
+db.exec("CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY AUTOINCREMENT, vid TEXT UNIQUE, at TEXT DEFAULT (datetime('now')), upd TEXT DEFAULT (datetime('now')), name TEXT DEFAULT '', role TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', org TEXT DEFAULT '', step INTEGER DEFAULT 1, done INTEGER DEFAULT 0, handled INTEGER DEFAULT 0, notified INTEGER DEFAULT 0, src TEXT DEFAULT '', ip TEXT DEFAULT '')");
+const LSTEP = ['', 'שם ותפקיד', 'טלפון ומייל', 'פרטי הארגון', 'סיסמה ואישור'];
+app.post('/api/lead', limit(40, 600000), (req, res) => {
+  res.status(204).end();
+  try {
+    if (BOT.test(req.get('user-agent') || '')) return;
+    const b = typeof req.body === 'object' && req.body ? req.body : {}; const S = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+    const phone = S(b.phone, 20), email = S(b.email, 120).toLowerCase(); const okP = phone.replace(/\D/g, '').length >= 9, okE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
+    if (!okP && !okE) return; // nothing to call back with yet
+    if (okE && db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return; // already a customer
+    const vid = vValid(req.cookies?.gv) ? req.cookies.gv : 'ip:' + req.ip; const step = Math.max(1, Math.min(4, +b.step || 1));
+    db.prepare(`INSERT INTO leads(vid,name,role,phone,email,org,step,src,ip) VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(vid) DO UPDATE SET upd=datetime('now'), name=excluded.name, role=excluded.role, phone=CASE WHEN excluded.phone!='' THEN excluded.phone ELSE phone END, email=CASE WHEN excluded.email!='' THEN excluded.email ELSE email END, org=CASE WHEN excluded.org!='' THEN excluded.org ELSE org END, step=MAX(step,excluded.step), done=0`)
+      .run(vid, S(b.name, 60), S(b.role, 40), okP ? phone : '', okE ? email : '', S(b.org, 80), step, String(req.cookies?.src || '').split(':')[0].slice(0, 20), req.ip);
+  } catch (e) { console.error('lead', e.message); }
+});
+// ten quiet minutes without finishing = stopped midway: tell the owner once
+setInterval(() => {
+  try {
+    for (const l of db.prepare("SELECT * FROM leads WHERE done=0 AND notified=0 AND upd < datetime('now','-10 minute') LIMIT 20").all()) {
+      db.prepare('UPDATE leads SET notified=1 WHERE id=?').run(l.id);
+      if (l.email && db.prepare('SELECT 1 FROM users WHERE email=?').get(l.email)) { db.prepare('UPDATE leads SET done=1 WHERE id=?').run(l.id); continue; }
+      logEvent('lead.abandoned', { ip: l.ip, msg: `${l.name || 'ללא שם'}${l.phone ? ' · ' + l.phone : ''}${l.email ? ' · ' + l.email : ''}${l.org ? ' · ' + l.org : ''} · עצר בשלב ${l.step}/4`, subj: l.name || l.phone || l.email,
+        rows: [['שם', l.name || '—'], l.role && ['תפקיד', l.role], l.phone && ['טלפון', l.phone], l.email && ['אימייל', l.email], l.org && ['ארגון', l.org], ['עצר בשלב', `${l.step} מתוך 4 – ${LSTEP[l.step] || ''}`], l.src && ['הגיע מ', l.src]].filter(Boolean) });
+    }
+  } catch (e) { console.error('lead sweep', e.message); }
+}, 60000).unref();
+app.get('/api/admin/leads', auth, adm, (req, res) => res.json(db.prepare("SELECT id,at,upd,name,role,phone,email,org,step,handled,src, (upd >= datetime('now','-10 minute')) active FROM leads WHERE done=0 AND upd >= datetime('now','-45 day') AND (handled=0 OR ?) ORDER BY handled, upd DESC LIMIT 200").all(req.query.all ? 1 : 0)));
+app.post('/api/admin/leads/:id/handled', auth, adm, (req, res) => { db.prepare('UPDATE leads SET handled=? WHERE id=?').run(req.body?.undo ? 0 : 1, +req.params.id); res.json({ ok: true }); });
 // admin: list + funnel
 app.get('/api/admin/visitors', auth, adm, (req, res) => {
   const days = Math.min(60, Math.max(1, +req.query.days || 1)); const since = `-${days} day`; const st = +req.query.stage || 0;
