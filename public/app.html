@@ -545,6 +545,25 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   .acc>.card.op{padding-bottom:16px!important}
 }
 
+/* ===== phone: campaign navigation as a bottom bar (thumb reach), the rest under "more" ===== */
+@media(max-width:900px){
+  #ctabs{position:fixed;inset:auto 0 0 0;z-index:45;display:grid;gap:2px;margin:0;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);overflow:visible;scroll-snap-type:none}
+  #ctabs[hidden]{display:none!important}
+  #ctabs>a,#ctabs>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;height:50px;padding:0 2px;border:0;border-radius:12px;background:none;font:inherit;font-size:11px;font-weight:600;color:#78716c;white-space:nowrap;cursor:pointer}
+  #ctabs>a svg,#ctabs>button svg{width:21px;height:21px}
+  #ctabs>a span,#ctabs>button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  #ctabs>a.on,#ctabs>button.on{background:#f1eeff;color:var(--p2);border:0}
+  #ctabs .ctmore{display:none;position:absolute;inset:auto 10px calc(100% + 8px) 10px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px -18px rgba(0,0,0,.35)}
+  #ctabs.mo .ctmore{display:grid}
+  #ctabs .ctmore a{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
+  #ctabs .ctmore a svg{width:18px;height:18px;flex:none;opacity:.7}#ctabs .ctmore a.on{background:#f1eeff;border-color:#d9d0ff;color:var(--p2)}
+  body:has(#ctabs:not([hidden])) main{padding-bottom:150px}
+  body:has(#ctabs:not([hidden])) .hbtn{bottom:calc(74px + env(safe-area-inset-bottom))!important}
+  body:has(#ctabs:not([hidden])) .a11y-btn{bottom:calc(128px + env(safe-area-inset-bottom))!important;top:auto!important}
+  body:has(#ctabs:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+  body:has(#ctabs:not([hidden])) .savebar{bottom:calc(72px + env(safe-area-inset-bottom))}
+}
+
 /* ===== pro: desktop workspace (quiet, dense, squared) ===== */
 @media(min-width:901px){
   #shell{--r:10px;--line:#e7e5e4;--bg:#f7f7f5;--sh:none;grid-template-columns:232px minmax(0,1fr);background:var(--bg);font-size:14px}
@@ -790,6 +809,7 @@ $('#sbSave').onclick=()=>{const b=findSave();if(b)b.click();else toast('לא נ�
 $('#sbUndo').onclick=()=>{setDirty(false);route()};
 addEventListener('beforeunload',e=>{if(DIRTY){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&DIRTY){e.preventDefault();$('#sbSave').click()}});
+document.addEventListener('click',e=>{const n=document.getElementById('ctabs');if(!n)return;const b=e.target.closest('#ctMoreB');if(b){const on=n.classList.toggle('mo');b.setAttribute('aria-expanded',on);return}if(n.classList.contains('mo'))n.classList.remove('mo')});
 function uxAcc(){if(innerWidth>700)return;const f=document.querySelector('#bform');if(!f||f.classList.contains('acc'))return;const cs=[...f.children].filter(c=>c.classList.contains('card')&&c.querySelector(':scope>h3'));if(cs.length<3)return;f.classList.add('acc');cs.forEach((c,i)=>{if(i===0)c.classList.add('op');c.querySelector(':scope>h3').addEventListener('click',e=>{if(e.target.closest('button,a,input,select,label'))return;const on=c.classList.contains('op');cs.forEach(x=>x.classList.remove('op'));if(!on){c.classList.add('op');setTimeout(()=>c.scrollIntoView({block:'start',behavior:'smooth'}),40)}})})}
 function rspTables(root){(root||document).querySelectorAll('#content table.tbl:not(.rsp):not(#dtbl)').forEach(t=>{const rows=[...t.rows];if(!rows.length||!rows[0].querySelector('th'))return;const hs=[...rows[0].cells].map(c=>c.textContent.trim());rows[0].classList.add('hd');rows.slice(1).forEach(r=>[...r.cells].forEach((c,i)=>c.setAttribute('data-l',hs[i]&&hs[i]!=='#'?hs[i]:'')));t.classList.add('rsp')})}
 new MutationObserver(()=>{rspTables();uxAcc()}).observe(document.getElementById('content')||document.body,{childList:true,subtree:true});
@@ -802,7 +822,7 @@ const tabOk=k=>!U||!U.sub||!TABPERM[k]||!!U.sub[TABPERM[k]];
 const SHORT={overview:'סקירה',basic:'פרטים',design:'עיצוב',levels:'כפתורים',settings:'הגדרות',donations:'תרומות',teams:'שגרירים',payment:'סליקה',messages:'הודעות',share:'שיתוף',event:'אירוע'};
 async function route(){const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
   if(a==='c'&&b){if(!C||C.id!=+b)C=await api('/campaigns/'+b);$('#campNav').hidden=false;$('#campName').textContent=C.title;campSwitch();{const run=C.status==='live'||C.status==='ended',r=$('#grpRun'),b=$('#grpBuild');if(run)r.parentNode.insertBefore(r,b);else b.parentNode.insertBefore(b,r)}$$('#campNav a').forEach(x=>{x.href=`#/c/${C.id}/${x.dataset.p.split('/')[1]}`;x.classList.toggle('on',x.dataset.p==='c/'+(c||'overview'))});
-    const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;$('#ctabs').innerHTML=$$('#campNav a').filter(x=>!x.hidden).map(x=>{const k=x.dataset.p.split('/')[1];return `<a href="#/c/${C.id}/${k}" class="${k===cur?'on':''}">${x.querySelector('svg').outerHTML}${SHORT[k]||k}</a>`}).join('');const on=$('#ctabs a.on');if(on)on.scrollIntoView({inline:'center',block:'nearest'});
+    const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;{const all=$$('#campNav a').filter(x=>!x.hidden).map(x=>({k:x.dataset.p.split('/')[1],i:x.querySelector('svg').outerHTML}));const lk=t=>`<a href="#/c/${C.id}/${t.k}" class="${t.k===cur?'on':''}">${t.i}<span>${SHORT[t.k]||t.k}</span></a>`;const main=['overview','donations','teams','share'].map(k=>all.find(t=>t.k===k)).filter(Boolean);const rest=all.filter(t=>!main.includes(t));$('#ctabs').classList.remove('mo');$('#ctabs').innerHTML=main.map(lk).join('')+(rest.length?`<button type="button" id="ctMoreB" class="${rest.some(t=>t.k===cur)?'on':''}" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${rest.some(t=>t.k===cur)?(SHORT[cur]||'עוד'):'עוד'}</span></button><div class="ctmore" id="ctMore">${rest.map(lk).join('')}</div>`:'');$('#ctabs').style.gridTemplateColumns=`repeat(${main.length+(rest.length?1:0)},1fr)`}
     gxSkel();return Promise.resolve((pages['c_'+cur]||pages.c_overview)()).then(gxShow).then(()=>tourAuto(pages['c_'+cur]?cur:'overview'))}
   $('#ctabs').hidden=true;$('#campNav').hidden=true;C=null;if(es){es.close();es=null}const p=a||'home';$$(`aside a[data-p="${p}"]`).forEach(x=>x.classList.add('on'));gxSkel();Promise.resolve((pages[p]||pages.home)()).then(gxShow).then(()=>tourAuto(pages[p]?p:'home'))}
 
