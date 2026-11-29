@@ -292,12 +292,14 @@ app.post('/api/admin/contracts/:id/review', auth, (req, res, next) => req.user.r
 });
 // ---- billing: campaign fee / annual plan (paid to the operator, separate from donations) ----
 const planActive = u => !!(u.plan_until && u.plan_until >= new Date().toISOString().slice(0, 10));
+// the annual plan is for running ONE nonprofit: for a fundraising agency it covers the campaigns of the first nonprofit that goes live on it; other nonprofits pay per campaign
+const planCovers = (u, c) => { if (!u || !planActive(u)) return false; if (u.acct !== 'agency') return true; const n = String((J(c && c.settings).org || {}).number || ''); return !!n && (!u.plan_org || u.plan_org === n); };
 app.get('/api/billing', auth, (req, res) => {
-  const u = db.prepare('SELECT plan,plan_until FROM users WHERE id=?').get(req.user.id); const p = pricingFor(req.user.id); const cid = +req.query.campaignId || 0;
-  const c = cid ? db.prepare('SELECT id,title,paid,user_id FROM campaigns WHERE id=?').get(cid) : null; if (c && c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'not found', 404);
+  const u = db.prepare('SELECT plan,plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.id); const p = pricingFor(req.user.id); const cid = +req.query.campaignId || 0;
+  const c = cid ? db.prepare('SELECT id,title,paid,user_id,settings FROM campaigns WHERE id=?').get(cid) : null; if (c && c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'not found', 404);
   const ct = db.prepare('SELECT id,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id);
   const fill = (url, amount) => String(url || '').replace(/\{(amount|campaign|org|email)\}/g, (_, k) => encodeURIComponent(k === 'amount' ? amount : k === 'campaign' ? (c?.title || '') : k === 'org' ? (req.user.org || '') : req.user.email));
-  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly) }, plan: u.plan, planUntil: u.plan_until, planActive: planActive(u), campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
+  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
 });
 app.post('/api/billing/claim', auth, limit(10, 600000), async (req, res) => {
   const kind = req.body?.kind === 'monthly' ? 'monthly' : 'campaign'; const cid = +req.body?.campaignId || null; const p = pricingFor(req.user.id);
@@ -372,6 +374,7 @@ app.post('/api/campaigns/:id/org', auth, own, limit(20, 600000), async (req, res
   const num = String(req.body?.number || '').replace(/\D/g, '').slice(0, 12); const name = String(req.body?.name || '').trim().slice(0, 80);
   if (num.length < 8) return bad(res, 'נא להזין מספר עמותה / ח.פ. תקין');
   const st = J(req.c.settings); let org;
+  if (req.user.role !== 'admin' && (req.c.status === 'live' || req.c.live_at) && st.org && st.org.number && st.org.number !== num) return bad(res, 'אי אפשר להחליף עמותה בקמפיין שכבר עלה לאוויר. לקמפיין של עמותה אחרת פותחים קמפיין חדש, או פנו אלינו.');
   try {
     const o = await lookupOrg(num);
     if (!o) org = { number: num, name, verified: 2, status: 'לא נמצא ברשם העמותות – ממתין לאימות ידני' };
@@ -470,7 +473,7 @@ app.use('/u', SANDBOX, express.static(path.join(DATA_DIR, 'uploads'), { maxAge: 
 // ---- one-time campaign plan: up to 45 days live; an active subscription (or admin) has no limit ----
 const CAMP_DAYS = 45;
 const ilLocal = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
-const campLimit = c => { const u = db.prepare('SELECT role,plan_until FROM users WHERE id=?').get(c.user_id) || {}; if (u.role === 'admin' || planActive(u)) return null; const from = c.live_at ? Date.parse(c.live_at.replace(' ', 'T') + (c.live_at.endsWith('Z') ? '' : 'Z')) : Date.now(); return { days: CAMP_DAYS, maxEnd: ilLocal(from + CAMP_DAYS * 864e5), live: !!c.live_at }; };
+const campLimit = c => { const u = db.prepare('SELECT role,plan_until,acct,plan_org FROM users WHERE id=?').get(c.user_id) || {}; if (u.role === 'admin' || planCovers(u, c)) return null; const from = c.live_at ? Date.parse(c.live_at.replace(' ', 'T') + (c.live_at.endsWith('Z') ? '' : 'Z')) : Date.now(); return { days: CAMP_DAYS, maxEnd: ilLocal(from + CAMP_DAYS * 864e5), live: !!c.live_at }; };
 try { db.prepare("UPDATE campaigns SET live_at=datetime('now') WHERE status IN ('live','ended') AND (live_at IS NULL OR live_at='')").run(); } catch { }
 const campaignOut = c => ({ ...c, limit: campLimit(c), settings: J(c.settings), provider: provMask(PV_(c.provider)), lastPaid: (db.prepare("SELECT paid_at FROM donations WHERE campaign_id=? AND status='paid' AND test=0 ORDER BY paid_at DESC LIMIT 1").get(c.id) || {}).paid_at || null, levels: db.prepare('SELECT * FROM levels WHERE campaign_id=? ORDER BY pos,id').all(c.id), teams: db.prepare('SELECT * FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).map(t => ({ ...t, key: teamKey(t) })), matchers: db.prepare('SELECT * FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id) });
 // ---- NGO home: everything happening across all my campaigns, at a glance ----
@@ -557,8 +560,9 @@ app.post('/api/campaigns/:id/status', auth, own, (req, res) => {
   if (s === 'live' && !force && PV_(req.c.provider).type === 'nedarim' && !PV_(req.c.provider).apiPassword) return bad(res, 'נדרים פלוס: חובה להזין ApiPassword לפני העלייה לאוויר – בלעדיו אי אפשר לאמת תרומות');
   if (s === 'live' && req.user.role !== 'admin' && req.user.acct === 'agency') { if ((J(req.c.settings).org || {}).verified !== 1) return res.status(409).json({ error: 'כדי לעלות לאוויר צריך להגדיר ולאמת את העמותה של הקמפיין הזה – בטאב "סליקה ועלייה לאוויר".', code: 'corg' }); }
   else if (s === 'live' && req.user.role !== 'admin' && db.prepare('SELECT org_verified FROM users WHERE id=?').get(req.user.oid)?.org_verified !== 1) return res.status(409).json({ error: 'כדי לעלות לאוויר צריך לאמת את העמותה – ב"החשבון שלי" ← העמותה ואימות. בניית הקמפיין והבדיקות פתוחות גם בלי.', code: 'org' });
-  if (s === 'live' && req.user.role !== 'admin') { const u = db.prepare('SELECT email_verified FROM users WHERE id=?').get(req.user.id); if (mail.enabled() && !u.email_verified) return bad(res, 'כדי לעלות לאוויר יש לאמת את כתובת האימייל (בדקו את תיבת הדואר)'); const ct = db.prepare('SELECT status FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id); if (!ct || ct.status === 'rejected') return bad(res, 'כדי לעלות לאוויר יש לחתום על הסכם השימוש'); if (ct.status !== 'approved') return bad(res, 'ההסכם והמסמכים בבדיקה אצלנו (בדרך כלל עד יום עסקים). נעדכן במייל כשאפשר לעלות לאוויר.'); const uu = db.prepare('SELECT plan_until FROM users WHERE id=?').get(req.user.id); if (!req.c.paid && !planActive(uu)) return res.status(402).json({ error: 'כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין', code: 'billing' }); }
+  if (s === 'live' && req.user.role !== 'admin') { const u = db.prepare('SELECT email_verified FROM users WHERE id=?').get(req.user.id); if (mail.enabled() && !u.email_verified) return bad(res, 'כדי לעלות לאוויר יש לאמת את כתובת האימייל (בדקו את תיבת הדואר)'); const ct = db.prepare('SELECT status FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id); if (!ct || ct.status === 'rejected') return bad(res, 'כדי לעלות לאוויר יש לחתום על הסכם השימוש'); if (ct.status !== 'approved') return bad(res, 'ההסכם והמסמכים בבדיקה אצלנו (בדרך כלל עד יום עסקים). נעדכן במייל כשאפשר לעלות לאוויר.'); const uu = db.prepare('SELECT plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.oid); if (!req.c.paid && !planCovers(uu, req.c)) return res.status(402).json({ error: planActive(uu) ? 'המנוי השנתי מכסה עמותה אחת, והקמפיין הזה שייך לעמותה אחרת. כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין.' : 'כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין', code: 'billing' }); req._bindPlan = uu.acct === 'agency' && !req.c.paid && !uu.plan_org; }
   if (s === 'live' && req.user.role !== 'admin') { const st = J(req.c.settings); if (st.providerOk !== provFp(PV_(req.c.provider))) return res.status(409).json({ error: 'פרטי הסליקה בבדיקה אצלנו: מוודאים שחשבון הסליקה רשום על שם העמותה. בדרך כלל עד יום עסקים, ונעדכן במייל.', code: 'provider' }); }
+  if (s === 'live' && req._bindPlan) { const n = String((J(req.c.settings).org || {}).number || ''); if (n) db.prepare("UPDATE users SET plan_org=? WHERE id=? AND COALESCE(plan_org,'')=''").run(n, req.user.oid); }
   if (s === 'live' && req.body?.clearTest) db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id);
   let clamped = '';
   if (s === 'live') { if (!req.c.live_at) { req.c.live_at = new Date().toISOString().slice(0, 19).replace('T', ' '); db.prepare('UPDATE campaigns SET live_at=? WHERE id=?').run(req.c.live_at, req.c.id); }
@@ -1454,13 +1458,13 @@ app.post('/api/campaigns/:id/messages/log', auth, own, (req, res) => { const b =
 const guide = require('./lib/guide');
 function guideCtx(uid, cid, req) {
   const adminU = db.prepare('SELECT role FROM users WHERE id=?').get(uid)?.role === 'admin'; const c = cid ? (adminU ? db.prepare('SELECT * FROM campaigns WHERE id=?').get(cid) : db.prepare('SELECT * FROM campaigns WHERE id=? AND user_id=?').get(cid, uid)) : null; if (!c) return null; uid = c.user_id;
-  const st = stats(c, isTest(c)); const u = db.prepare('SELECT org_name,org,email_verified,plan_until FROM users WHERE id=?').get(uid) || {};
+  const st = stats(c, isTest(c)); const u = db.prepare('SELECT org_name,org,email_verified,plan_until,acct,plan_org FROM users WHERE id=?').get(uid) || {};
   const prov = PV_(c.provider), sett = J(c.settings); const ct = db.prepare('SELECT status FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(uid);
   const top = db.prepare("SELECT t.name FROM teams t JOIN donations d ON d.team_id=t.id AND d.status='paid' WHERE t.campaign_id=? GROUP BY t.id ORDER BY SUM(d.amount) DESC LIMIT 1").get(c.id);
   let unfinished = 0; try { unfinished = recipients(c, 'unfinished', false).length; } catch { }
   const levels = db.prepare('SELECT COUNT(*) n FROM levels WHERE campaign_id=?').get(c.id).n;
   const paidTest = db.prepare("SELECT COUNT(*) n FROM donations WHERE campaign_id=? AND status='paid'").get(c.id).n;
-  const checklist = [[!!(c.title && c.goal), 'שם ויעד לקמפיין'], [!!(c.story || c.cover), 'סיפור או תמונה'], [levels > 0, 'לפחות כפתור תרומה אחד'], [(prov.type || 'test') !== 'test', 'חיבור ספק סליקה'], [!!prov.type && prov.type !== 'test' && sett.providerOk === provFp(prov), 'אישור GiveIL לחשבון הסליקה'], [paidTest > 0, 'תרומת בדיקה אחת לפחות'], [!mail.enabled() || !!u.email_verified, 'אימות כתובת האימייל'], [!!ct && ct.status === 'approved', 'הסכם חתום ומאושר'], [!!c.paid || planActive(u), 'תשלום לפלטפורמה (קמפיין או מנוי)']];
+  const checklist = [[!!(c.title && c.goal), 'שם ויעד לקמפיין'], [!!(c.story || c.cover), 'סיפור או תמונה'], [levels > 0, 'לפחות כפתור תרומה אחד'], [(prov.type || 'test') !== 'test', 'חיבור ספק סליקה'], [!!prov.type && prov.type !== 'test' && sett.providerOk === provFp(prov), 'אישור GiveIL לחשבון הסליקה'], [paidTest > 0, 'תרומת בדיקה אחת לפחות'], [!mail.enabled() || !!u.email_verified, 'אימות כתובת האימייל'], [!!ct && ct.status === 'approved', 'הסכם חתום ומאושר'], [!!c.paid || planCovers(u, c), 'תשלום לפלטפורמה (קמפיין או מנוי)']];
   return { c, stats: st, org: (sett.org || {}).name || u.org_name || u.org, link: base(req) + '/c/' + c.slug, teams: db.prepare('SELECT COUNT(*) n FROM teams WHERE campaign_id=?').get(c.id).n, topTeam: top?.name, unfinished, checklist, lastHour: db.prepare("SELECT COUNT(*) n FROM donations WHERE campaign_id=? AND status='paid' AND paid_at>=datetime('now','-1 hour')").get(c.id).n };
 }
 app.post('/api/assist', auth, limit(60, 60000), (req, res) => {
@@ -1519,6 +1523,7 @@ app.post('/api/t', limit(120, 60000), (req, res) => {
 });
 // ---- sign-up leads: details typed into the registration form, kept so we can call back someone who stopped midway ----
 try { db.exec("ALTER TABLE users ADD COLUMN acct TEXT DEFAULT 'org'"); } catch { }
+try { db.exec("ALTER TABLE users ADD COLUMN plan_org TEXT DEFAULT ''"); } catch { }
 db.exec("CREATE TABLE IF NOT EXISTS leads(id INTEGER PRIMARY KEY AUTOINCREMENT, vid TEXT UNIQUE, at TEXT DEFAULT (datetime('now')), upd TEXT DEFAULT (datetime('now')), name TEXT DEFAULT '', role TEXT DEFAULT '', phone TEXT DEFAULT '', email TEXT DEFAULT '', org TEXT DEFAULT '', step INTEGER DEFAULT 1, done INTEGER DEFAULT 0, handled INTEGER DEFAULT 0, notified INTEGER DEFAULT 0, src TEXT DEFAULT '', ip TEXT DEFAULT '')");
 const LSTEP = ['', 'שם ותפקיד', 'טלפון ומייל', 'פרטי הארגון', 'סיסמה ואישור'];
 app.post('/api/lead', limit(40, 600000), (req, res) => {
