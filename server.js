@@ -739,7 +739,7 @@ app.get('/api/admin/live', auth, adm, (req, res) => {
       payments: q1("SELECT COUNT(*) n FROM payments WHERE status='pending'").n,
       providers: db.prepare("SELECT settings FROM campaigns WHERE settings LIKE '%providerReview%'").all().filter(r => { const st = J(r.settings); return st.providerReview?.status === 'pending'; }).length,
       orgs: q1("SELECT COUNT(*) n FROM users WHERE org_verified=2").n,
-      leads: q1("SELECT COUNT(*) n FROM leads WHERE done=0 AND handled=0 AND upd < datetime('now','-10 minute')").n,
+      leads: q1("SELECT COUNT(*) n FROM leads WHERE done=0 AND handled=0 AND (phone!='' OR email!='') AND upd < datetime('now','-10 minute')").n,
       mails: q1("SELECT COUNT(*) n FROM users WHERE email_verified=0 AND role!='admin' AND created>=datetime('now','-14 day')").n,
       liveUnpaid: q1("SELECT COUNT(*) n FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' AND c.paid=0 AND (u.plan_until='' OR u.plan_until<date('now'))").n,
       endingSoon: db.prepare("SELECT id,title,slug,end_at FROM campaigns WHERE status='live' AND end_at!='' AND end_at<=strftime('%Y-%m-%dT%H:%M','now','+2 day') ORDER BY end_at LIMIT 10").all()
@@ -1510,7 +1510,7 @@ app.post('/api/lead', limit(40, 600000), (req, res) => {
     if (BOT.test(req.get('user-agent') || '')) return;
     const b = typeof req.body === 'object' && req.body ? req.body : {}; const S = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
     const phone = S(b.phone, 20), email = S(b.email, 120).toLowerCase(); const okP = phone.replace(/\D/g, '').length >= 9, okE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
-    if (!okP && !okE) return; // nothing to call back with yet
+    if (!okP && !okE && S(b.name, 60).length < 2) return; // nothing typed yet
     if (okE && db.prepare('SELECT 1 FROM users WHERE email=?').get(email)) return; // already a customer
     const vid = vValid(req.cookies?.gv) ? req.cookies.gv : 'ip:' + req.ip; const step = Math.max(1, Math.min(4, +b.step || 1));
     db.prepare(`INSERT INTO leads(vid,name,role,phone,email,org,step,src,ip) VALUES(?,?,?,?,?,?,?,?,?)
@@ -1521,7 +1521,7 @@ app.post('/api/lead', limit(40, 600000), (req, res) => {
 // ten quiet minutes without finishing = stopped midway: tell the owner once
 setInterval(() => {
   try {
-    for (const l of db.prepare("SELECT * FROM leads WHERE done=0 AND notified=0 AND upd < datetime('now','-10 minute') LIMIT 20").all()) {
+    for (const l of db.prepare("SELECT * FROM leads WHERE done=0 AND notified=0 AND (phone!='' OR email!='') AND upd < datetime('now','-10 minute') LIMIT 20").all()) {
       db.prepare('UPDATE leads SET notified=1 WHERE id=?').run(l.id);
       if (l.email && db.prepare('SELECT 1 FROM users WHERE email=?').get(l.email)) { db.prepare('UPDATE leads SET done=1 WHERE id=?').run(l.id); continue; }
       logEvent('lead.abandoned', { ip: l.ip, msg: `${l.name || 'ללא שם'}${l.phone ? ' · ' + l.phone : ''}${l.email ? ' · ' + l.email : ''}${l.org ? ' · ' + l.org : ''} · עצר בשלב ${l.step}/4`, subj: l.name || l.phone || l.email,
@@ -1538,7 +1538,7 @@ app.get('/api/admin/visitors', auth, adm, (req, res) => {
   const NOTADM = "(u.role IS NULL OR u.role!='admin')"; const CUST = "(u.id IS NOT NULL AND u.created < v.first_at)";
   const funnel = db.prepare(`SELECT SUM(stage>=1) s1, SUM(stage>=2) s2, SUM(stage>=3) s3, SUM(stage>=4) s4, SUM(stage>=5) s5, SUM(stage>=6) s6, SUM(stage>=7) s7, SUM(stage>=8) s8, SUM(stage>=9) s9, SUM(stage>=10) s10 FROM visitors v LEFT JOIN users u ON u.id=v.uid WHERE v.last_at >= datetime('now',?) AND ${NOTADM} AND NOT ${CUST}`).get(since);
   const who = req.query.who === 'all' ? '' : req.query.who === 'cust' ? `AND ${CUST}` : `AND NOT ${CUST}`;
-  const rows = db.prepare(`SELECT v.vid, v.first_at, v.last_at, v.src, v.landing, v.device, v.stage, v.pages, v.acts, v.uid, u.email, COALESCE(u.org_name,u.org) org, u.name, ${CUST} cust,
+  const rows = db.prepare(`SELECT v.vid, v.first_at, v.last_at, v.src, v.landing, v.device, v.stage, v.pages, v.acts, v.uid, u.email, COALESCE(u.org_name,u.org) org, u.name, ${CUST} cust, (SELECT name || '|' || role || '|' || phone || '|' || email || '|' || org FROM leads WHERE vid=v.vid) lead,
      (SELECT label FROM vev WHERE vid=v.vid AND type='reg.error' ORDER BY id DESC LIMIT 1) lastErr,
      (SELECT group_concat(x, '|') FROM (SELECT CASE WHEN type='page' THEN 'p:' || path ELSE type END x FROM vev WHERE vid=v.vid AND type NOT IN ('scroll','click','leave') ORDER BY id LIMIT 40)) trail,
      (SELECT CAST((julianday(MAX(at)) - julianday(MIN(at))) * 86400 AS INTEGER) FROM vev WHERE vid=v.vid) secs
