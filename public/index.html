@@ -892,6 +892,50 @@ h1 b,.hero h1 b{font-weight:400}
   .station__img{height:150px}
 }
 @media(max-width:380px){.topbar__pill{display:none}}
+
+/* ===== pass 4: one-line phone header, menu builder ===== */
+.hdr__call{display:none!important}
+.hdr__ic{display:none}
+.howto{list-style:none;margin:22px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.howto li{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--rule);border-radius:14px;padding:12px 14px;font-size:14.5px;line-height:1.3;color:var(--ink)}
+.howto b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--green);color:var(--gold-2);display:grid;place-items:center;font-weight:600;font-size:14px}
+.howto i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid #9A7F3E;border-radius:50%;color:#9A7F3E;font-size:14px;line-height:1;vertical-align:middle}
+.pcount{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:var(--ink-2);background:#fff;border:1px solid var(--rule);border-radius:999px;padding:6px 14px;width:max-content}
+.pcount.on{background:var(--green);border-color:var(--green);color:var(--gold-2)}
+.pnav{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px;padding-top:22px;border-top:1px solid var(--rule)}
+.pnav .btn{min-height:50px;justify-content:center;cursor:pointer;font-family:inherit}
+.btn--ghost2{background:transparent;border:1px solid var(--ink);color:var(--ink)}
+.mtabs__rail button[data-n]::after,.tab[data-n]::after{content:attr(data-n);display:inline-grid;place-items:center;min-width:19px;height:19px;border-radius:999px;background:var(--gold);color:var(--green);font-size:11.5px;font-weight:700;margin-inline-start:7px;padding:0 4px;vertical-align:1px}
+.dish:has(.add[aria-pressed="true"]){background:rgba(201,169,97,.13)!important;margin-inline:-8px!important;padding-inline:8px!important;border-radius:14px}
+.dish .add{width:42px;height:42px;font-size:19px}
+.add[aria-pressed="true"]{background:var(--green)!important;border-color:var(--green)!important;color:var(--gold-2)!important}
+.sheet__in{display:flex;flex-direction:column}
+.sheet__f{display:grid;gap:8px;margin-bottom:6px}
+.sheet__f label{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:10px;font-size:14px;color:var(--ink-2)}
+.sheet__f input{height:44px;border:1px solid var(--rule);border-radius:12px;background:#fff;padding:0 12px;font:400 16px/1 inherit;color:var(--ink);min-width:0}
+.btn--wa{background:#1FA855;color:#fff;justify-content:center;gap:10px;min-height:54px;font-size:16.5px;font-weight:600;border:0;text-decoration:none;display:inline-flex;align-items:center}
+.btn--wa.off{opacity:.45;pointer-events:none}
+.tray button{font-weight:600!important}
+@media(max-width:820px){
+  .topbar{display:none}
+  .hdr2{padding-top:env(safe-area-inset-top,0px)}
+  .hdr2 .hdr__row{height:60px;display:grid;grid-template-columns:96px 1fr 96px;gap:0;align-items:center}
+  .hdr2 .burger{justify-self:start;margin:0;margin-inline-start:-10px;width:48px;height:48px}
+  .brand--badge{justify-self:center;flex-direction:row;align-items:center;gap:9px;height:auto;margin:0;padding:0;background:transparent;box-shadow:none;border-radius:0;color:var(--green);align-self:center}
+  .brand--badge::after{display:none}
+  .brand--badge .mk{width:26px}.brand--badge .wd{width:86px}
+  .hdr2 .hdr__sp{display:flex;justify-self:end;gap:8px;align-items:center}
+  .hdr__ic{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid rgba(6,35,30,.18);color:var(--green)}
+  .hdr__ic svg{width:19px;height:19px}
+  .hdr__ic--wa{background:var(--green);color:var(--gold-2);border-color:var(--green)}
+  .hero{padding-top:calc(92px + env(safe-area-inset-top,0px))}
+  .howto{grid-template-columns:1fr;gap:6px;margin-top:16px}
+  .howto li{padding:9px 12px;font-size:14px}
+  .pnav{flex-direction:column}.pnav .btn{width:100%}
+  .tray{left:calc(84px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px));max-width:none;justify-content:space-between}
+  .tray__mk{display:none}
+  .sheet__f label{grid-template-columns:96px 1fr}
+}
 .hdr__call{display:none}@media(max-width:1024px){.hdr__call{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;background:var(--green);color:var(--gold-2);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}}@media(prefers-reduced-motion:reduce){.ring__txt{animation:none}}
 </style>
 
@@ -1411,7 +1455,7 @@ c-992 6 -960 4 -1118 61 -102 36 -121 38 -157 20z"/>
       </div>
     </div>
     <div class="hero__media hero__ringwrap">
-      <div class="ring"><svg class="ring__txt" id="ringTxt" viewBox="0 0 400 400" aria-hidden="true"></svg><img src="img/poster.jpg" alt="אסאדו של לואיזה על פירה"></div>
+      <div class="ring"><svg class="ring__txt" id="ringTxt" viewBox="0 0 400 400" aria-hidden="true"></svg><img src="https://images.unsplash.com/photo-1682496039928-672bf9f0ee58?w=700&h=700&fit=crop&q=75&auto=format" alt="מנת בשר בבישול ארוך, מבט מלמעלה"></div>
       <button class="hero__play" id="vidToggle" aria-label="השהיית הסרטון"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
     </div>
   </div>
@@ -1785,7 +1829,7 @@ fill="currentColor" stroke="none">
       <div class="sec-head"><span class="lat" data-a>התפריט</span><h2 id="menuTitle" data-a>התפריט <b>שלנו</b></h2></div>
       <p data-a>בונים יחד את התפריט לאירוע: בוחרים מכל פרק, ואנחנו מתאימים כמויות, הגשה ועיצוב. כל המנות כשרות למהדרין.</p>
     </div>
-    <div class="tabs" role="tablist" aria-label="פרקי התפריט" id="tabs"></div>
+    <ol class="howto" data-a><li><b>1</b>מסמנים <i>+</i> ליד מנות שאהבתם</li><li><b>2</b>עוברים בין פרקי התפריט</li><li><b>3</b>שולחים לנו בוואטסאפ, התפריט כבר כתוב</li></ol><div class="tabs" role="tablist" aria-label="פרקי התפריט" id="tabs"></div>
     <div class="mtabs" id="mtabs">
       <div class="mtabs__rail" id="mtabsRail"></div>
       <button class="mtabs__all" id="mtabsCur" aria-haspopup="dialog" aria-expanded="false" aria-label="כל הפרקים"><span id="mtabsName" hidden></span>≡</button>
@@ -2696,11 +2740,11 @@ fill="currentColor" stroke="none">
 72 29 102 36 30 7 91 26 135 42 44 16 109 32 145 35 36 3 76 13 90 22 40 26
 57 27 405 29 241 2 359 -1 436 -11z"/>
 </g>
-</svg></span><span class="tray__t"><b id="trayN">0 מנות</b><small>בתפריט שלי</small></span><button id="trayOpen">לצפייה<span aria-hidden="true">←</span></button></div>
+</svg></span><span class="tray__t"><b id="trayN">0 מנות</b><small>בתפריט שלי</small></span><button id="trayOpen">סיום ושליחה<span aria-hidden="true">←</span></button></div>
 <div class="sheet" id="sheet" aria-hidden="true"><div class="sheet__in" role="dialog" aria-label="התפריט שלי">
   <div class="sheet__head"><h3>התפריט <b>שלי</b></h3><button class="sheet__close" id="sheetClose" aria-label="סגירה">×</button></div>
   <div id="sheetBody"></div>
-  <div class="sheet__foot"><p>נשלח לנו את הבחירה שלכם יחד עם פרטי האירוע, ונחזור אליכם עם הצעה מותאמת.</p><button class="btn btn--orange" id="sheetGo">המשך לפרטי האירוע</button><button class="clear" id="sheetClear">ניקוי הבחירה</button></div>
+  <div class="sheet__foot"><div class="sheet__f"><label>שם<input id="mmName" type="text" autocomplete="name" placeholder="לא חובה"></label><label>תאריך האירוע<input id="mmDate" type="text" placeholder="לא חובה"></label><label>מספר אורחים<input id="mmGuests" type="text" inputmode="numeric" placeholder="לא חובה"></label></div><p>בלחיצה תיפתח שיחת וואטסאפ עם לואיזה, והתפריט שבניתם כבר כתוב בה. נשאר רק ללחוץ שליחה.</p><a class="btn btn--wa" id="sheetGo" href="https://wa.me/972526252907" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.300A10 10 0 1 0 12 2zm0 18.2c-1.500 0-3-.4-4.200-1.200l-.3-.2-3 .8.8-2.900-.2-.3A8.200 8.200 0 1 1 12 20.200z"/></svg>שליחת התפריט בוואטסאפ</a><button class="clear" id="sheetForm">מעדיפים טופס? להשארת פרטים</button><button class="clear" id="sheetClear">ניקוי הבחירה</button></div>
 </div></div>
 <a class="wa" href="https://wa.me/972526252907" target="_blank" rel="noopener" aria-label="שיחה בוואטסאפ"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg></a>
 
@@ -2757,18 +2801,21 @@ const dKey=n=>String(n).replace(/[^\u05D0-\u05EAA-Z]/g,'');
 const dSrc=(n,w,h)=>{const v=DIMG[dKey(n)];return !v?'':v.indexOf('img/')===0?v:`https://images.unsplash.com/photo-${v}?w=${w}&h=${h}&fit=crop&q=72&auto=format`};
 const ph=n=>{const u=dSrc(n,160,160);return u?`<button type="button" class="dish__ph" data-big="${dSrc(n,900,900)}" aria-label="הגדלת תמונה: ${esc(n)}"><img src="${u}" alt="" loading="lazy" width="64" height="64"></button>`:`<span class="dish__ph dish__ph--e" aria-hidden="true">${PETAL_SVG}</span>`};
 const stImg=n=>{const u=dSrc(n,720,400);return u?`<img class="station__img" src="${u}" alt="" loading="lazy">`:''};
+const PRULE={welcome:5,stations:3};const pcN=id=>Object.keys(picks).filter(k=>k.startsWith(id+'|')).length;
+const pcTxt=id=>{const n=pcN(id),r=PRULE[id];return r?`נבחרו ${n} מתוך ${r}`:(n?`נבחרו ${n} בפרק הזה`:'עוד לא נבחרו מנות בפרק הזה')};
+const panelNav=c=>{const i=MENU.indexOf(c),nx=MENU[i+1];return `<div class="pnav">${nx?`<button type="button" class="btn btn--green" data-next="${nx.id}">לפרק הבא: ${nx.t} ←</button>`:''}<button type="button" class="btn ${nx?'btn--ghost2':'btn--green'}" data-send>${nx?'סיימתי, לסיכום ושליחה':'לסיכום ושליחה בוואטסאפ ←'}</button></div>`};
 const dish=([n,d,veg])=>`<div class="dish">${ph(n)}${addBtn(CUR,n)}<div class="dish__n"><span>${enWrap(n)}</span></div>${d?`<div class="dish__d">${esc(d)}</div>`:''}${veg?`<span class="veg">${V}</span>`:''}</div>`;
 const tabsEl=document.getElementById('tabs'),panelsEl=document.getElementById('panels');
 function renderPanel(c){
   CUR=c.id;
   let h=`<div class="panel" role="tabpanel" id="p-${c.id}">${c.img?`<figure class="panel__cover"><img src="${c.img}" alt="" loading="lazy"><figcaption>תמונה להמחשה</figcaption></figure>`:''}<div class="panel__intro"><span class="ribbon">${c.ribbon}</span>`;
-  if(c.choose)h+=`<span class="choose">${c.choose}</span>`;
+  if(c.choose)h+=`<span class="choose">${c.choose}</span>`;h+=`<span class="pcount" data-pc="${c.id}">${pcTxt(c.id)}</span>`;
   if(c.intro)h+=`<p>${esc(c.intro)}${c.note?`<small>${c.note}</small>`:''}</p>`;
   h+=`</div><p class="add-hint"><span class="add" aria-hidden="true" aria-pressed="false" style="position:static"></span>סמנו את המנות שאהבתם, ושלחו לנו את התפריט שהרכבתם.</p><div class="cols">`;
   if(c.callout)h+=`<div class="callout">${esc(c.callout)}</div>`;
   (c.groups||[]).forEach(g=>{h+=`<div class="grp">${g.t?`<div class="grp__t ${g.plain?'plain':''}">${g.plain?'':PETAL_SVG}${g.extra?'בתוספת':g.t}${g.plain?'':PETAL_SVG}</div>`:''}${g.extra?'<p class="grp__note">מנות פרימיום בתוספת לתפריט</p>':''}${g.d.map(dish).join('')}</div>`});
   (c.stations||[]).forEach(s=>{h+=`<div class="station">${stImg(s.t)}${addBtn(c.id,s.t)}<h4>${esc(s.t)}</h4>${s.p?`<p>${esc(s.p)}</p>`:''}${(s.d||[]).map(dish).join('')}</div>`});
-  return h+`</div></div>`;
+  return h+`</div>${panelNav(c)}</div>`;
 }
 const PETAL_SVG=`<svg viewBox="${document.querySelector('.brand .mk svg').getAttribute('viewBox')}" fill="currentColor">${PETAL.replace(/^[\s\S]*?(<g[\s\S]*<\/g>)[\s\S]*$/,'$1')}</svg>`;
 function select(id,focus){
@@ -2807,7 +2854,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if
 const setSheet=o=>{sheet.classList.toggle('on',o);sheet.setAttribute('aria-hidden',!o);if(o)renderSheet()};
 document.getElementById('trayOpen').onclick=()=>setSheet(true);document.getElementById('sheetClose').onclick=()=>setSheet(false);sheet.addEventListener('click',e=>{if(e.target===sheet)setSheet(false)});
 document.getElementById('sheetClear').onclick=()=>{picks={};savePicks();renderTray();renderSheet();document.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed','false'))};
-document.getElementById('sheetGo').onclick=()=>{setSheet(false);const t=document.getElementById('contact');window.__lenis?window.__lenis.scrollTo(t,{offset:-70,duration:1.5}):t.scrollIntoView({behavior:'smooth'});setTimeout(()=>document.getElementById('f-name').focus({preventScroll:true}),1200)};
+document.getElementById('sheetForm').onclick=()=>{setSheet(false);const t=document.getElementById('contact');window.__lenis?window.__lenis.scrollTo(t,{offset:-70,duration:1.5}):t.scrollIntoView({behavior:'smooth'});setTimeout(()=>document.getElementById('f-name').focus({preventScroll:true}),1200)};
+const waGo=document.getElementById('sheetGo'),mmF=['mmName','mmDate','mmGuests'].map(i=>document.getElementById(i));
+function waText(){const g=grouped();let t='שלום לואיזה, בניתי באתר תפריט לאירוע:\n';g.forEach(([c,ks])=>{t+='\n*'+c.t+'*\n'+ks.map(n=>'• '+n).join('\n')+'\n'});const L=['שם','תאריך האירוע','מספר אורחים'];let x='';mmF.forEach((f,i)=>{const v=f.value.trim();if(v)x+=L[i]+': '+v+'\n'});if(x)t+='\n'+x;return t+'\nאשמח לקבל הצעה. תודה!'}
+function waSync(){const n=Object.keys(picks).length;waGo.href='https://wa.me/972526252907?text='+encodeURIComponent(n?waText():'שלום לואיזה, אשמח לבנות תפריט לאירוע.');waGo.classList.toggle('off',!n);document.querySelectorAll('[data-pc]').forEach(e=>{e.textContent=pcTxt(e.dataset.pc);e.classList.toggle('on',pcN(e.dataset.pc)>0)});document.querySelectorAll('#mtabsRail [data-id],#tabs .tab').forEach(b=>{const k=pcN(b.dataset.id);if(k)b.dataset.n=k;else delete b.dataset.n})}
+mmF.forEach(f=>f.addEventListener('input',waSync));
+const _rt=renderTray;renderTray=function(){_rt();waSync()};
+document.addEventListener('click',e=>{const nx=e.target.closest('[data-next]');if(nx){select(nx.dataset.next);const a=document.getElementById(innerWidth>700?'tabs':'mtabs');const y=a.getBoundingClientRect().top+scrollY-130;window.__lenis?window.__lenis.scrollTo(y,{duration:.9}):scrollTo({top:y,behavior:'smooth'});return}if(e.target.closest('[data-send]'))setSheet(true)});
 renderTray();
 
 /* occasions */
@@ -2947,7 +3000,7 @@ var IG='';if(IG){var sl=document.getElementById('igSlot');if(sl)sl.innerHTML='<a
 (function(){var s=document.getElementById('ringTxt');if(s){var t='קייטרינג לואיזה · כשר למהדרין · יוצרים זכרונות קולינריים · אירוח מוקפד · ',n=t.length,h='';for(var i=0;i<n;i++){var a=-(i*360/n);h+='<text x="200" y="30" transform="rotate('+a.toFixed(2)+' 200 200)">'+(t[i]===' '?'':t[i])+'</text>'}s.innerHTML=h}
 document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dish__ph[data-big]');var o=document.querySelector('.phbox');if(o){o.remove();return}if(!b)return;o=document.createElement('div');o.className='phbox';o.innerHTML='<img src="'+b.dataset.big+'" alt=""><small>תמונה להמחשה · לחצו לסגירה</small>';document.body.appendChild(o)});
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=document.querySelector('.phbox');if(o)o.remove()}});
-var sp=document.querySelector('.hdr2 .hdr__sp');if(sp&&!sp.firstChild){sp.removeAttribute('aria-hidden');sp.innerHTML='<a class="hdr__call" href="#contact">תיאום אירוע</a>'}
+var sp=document.querySelector('.hdr2 .hdr__sp');if(sp&&!sp.firstChild){sp.removeAttribute('aria-hidden');sp.innerHTML='<a class="hdr__ic" href="tel:+972526252907" aria-label="חיוג ללואיזה"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"/></svg></a><a class="hdr__ic hdr__ic--wa" href="https://wa.me/972526252907" target="_blank" rel="noopener" aria-label="וואטסאפ"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.200-1.200l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2z"/></svg></a>'}
 })();
 </script>
 </body>
