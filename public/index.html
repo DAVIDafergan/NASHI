@@ -27,7 +27,7 @@
 <meta name="description" content="לואיזה – קייטרינג כשר למהדרין לאירועים. יוצרים זכרונות קולינריים.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@100;200;300;400;700;800&family=Frank+Ruhl+Libre:wght@300;400;500&family=Montserrat:wght@200;300;500&family=Assistant:wght@300;400;500;600;700&family=Noto+Sans+Hebrew:wdth,wght@62.5..100,300..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@100;200;300;400;700;800&family=Karantina:wght@300;400;700&family=Frank+Ruhl+Libre:wght@300;400;500&family=Montserrat:wght@200;300;500&family=Assistant:wght@300;400;500;600;700&family=Noto+Sans+Hebrew:wdth,wght@62.5..100,300..700&display=swap">
 <style>
 /* Layout — the printed TASTES menu, page by page: dark-green cover with the logo lockup, cream inner pages with the green
    "menu" spine, orange ribbon headings, dotted leaders, and the engraving plates. Type = the menu's own pairing:
@@ -838,7 +838,61 @@ h1 b,.hero h1 b{font-weight:600}
   #occasions,#faq{border-radius:30px}#menu{border-radius:30px 30px 0 0}#gallery{border-radius:0 0 30px 30px}
 
 }
-@media(prefers-reduced-motion:reduce){.ring__txt{animation:none}}
+
+/* ===== pass 3: display type, per-dish plates, phone comfort ===== */
+:root{--f-c:"Karantina","Noto Sans Hebrew","Assistant",sans-serif}
+h1,.hero h1,h2,h3,.sec-head h2,.contact h2,.menu__head h2{font-family:var(--f-c)!important;font-stretch:normal;font-variation-settings:normal;letter-spacing:.005em}
+h1,.hero h1{font-size:clamp(52px,5.4vw,82px);font-weight:400;line-height:1}
+h1 b,.hero h1 b{font-weight:400}
+.sec-head h2,.contact h2,.menu__head h2{font-size:clamp(42px,4vw,60px);font-weight:400;line-height:1.02}
+.sec-head h2 b,.contact h2 b{font-weight:400}
+.hero__lead{font-size:clamp(18px,1.5vw,22px);line-height:1.4}
+.ring__txt text{font-family:"Assistant",sans-serif;font-size:19px;font-weight:500;fill:var(--gold-2);letter-spacing:0;text-anchor:middle}
+.ring img{object-position:50% 58%}
+/* dish plates */
+.dish{display:grid!important;grid-template-columns:64px minmax(0,1fr) auto;column-gap:14px;row-gap:2px;align-items:center;padding:12px 0!important;min-height:88px;border-bottom:1px solid rgba(214,201,174,.45);position:relative}
+.dish__ph{grid-column:1;grid-row:1/span 3;align-self:start;width:64px;height:64px;border-radius:50%;overflow:hidden;padding:0;border:0;background:#EFE8D8;box-shadow:0 0 0 1px rgba(154,127,62,.45),0 0 0 4px #fff,0 0 0 5px rgba(154,127,62,.25),0 10px 18px -10px rgba(0,0,0,.45);cursor:zoom-in;display:grid;place-items:center;margin:5px}
+.dish__ph img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .5s var(--ease)}
+.dish__ph:hover img{transform:scale(1.08)}
+.dish__ph--e{cursor:default;color:rgba(154,127,62,.45)}.dish__ph--e svg{width:26px;height:auto}
+.dish__n{grid-column:2;grid-row:1;align-self:end}
+.dish__n::after{display:none!important}
+.dish .add{position:static!important;grid-column:3;grid-row:1/span 2;align-self:center;width:38px;height:38px;order:0}
+.dish__d{grid-column:2;grid-row:2;align-self:start;padding-inline-end:0!important;flex-basis:auto}
+.dish .veg{grid-column:2/-1;grid-row:3}
+.dish:not(:has(.dish__d)) .dish__n{grid-row:1/span 2;align-self:center}
+.station{display:flex!important;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:0!important}
+.station__img{flex-basis:100%;width:100%;height:170px;object-fit:cover;border-radius:16px;display:block;margin-bottom:6px}
+.station .add{position:static!important;order:2;flex:none}
+.station h4{flex:1 1 0;min-width:0}
+.station>p{flex-basis:100%;order:3}.station .dish{flex-basis:100%;order:4}
+.phbox{position:fixed;inset:0;z-index:300;background:rgba(6,35,30,.9);display:grid;place-items:center;padding:24px;cursor:zoom-out;animation:fadein .25s ease}
+.phbox img{width:min(86vw,520px);aspect-ratio:1;object-fit:cover;border-radius:50%;box-shadow:0 0 0 2px var(--gold),0 0 0 12px rgba(255,255,255,.06),0 40px 80px -30px #000}
+.phbox small{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom,0px));inset-inline:0;text-align:center;color:var(--mist);font-size:13px}
+/* phone */
+@media(max-width:820px){
+  .topbar__row{height:36px;gap:10px;justify-content:space-between}
+  .topbar__tel span{font-size:13.5px;font-weight:600}
+  .topbar__pill{padding:3px 12px;font-size:12px;white-space:nowrap}
+  .topbar__soc{margin:0;gap:12px}
+  .hdr2 .hdr__row{height:58px;grid-template-columns:1fr auto 1fr;gap:10px}
+  .hdr2 .burger{width:44px;height:44px;margin-inline-start:-8px;justify-self:start}
+  .hdr2 .hdr__sp{display:flex;justify-self:end}
+  .brand--badge{height:86px;padding:0 18px 12px;margin-top:-14px;margin-bottom:-14px}
+  h1,.hero h1{font-size:clamp(46px,13vw,60px)}
+  .sec-head h2,.contact h2,.menu__head h2{font-size:clamp(38px,10.5vw,48px)}
+  .hero{padding-top:calc(132px + env(safe-area-inset-top,0px))}
+  .hero__copy{gap:18px;justify-items:center;text-align:center}
+  .hero__lead{max-width:30ch;margin-inline:auto;font-size:18px}
+  .hero__cta{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hero__cta .btn{justify-content:center;padding-inline:10px;min-height:52px;font-size:15.5px}
+  .ring{width:min(72vw,300px)}
+  .btn{min-height:48px}
+  .dish__n{font-size:17px!important}.dish__d{font-size:14px!important;line-height:1.5!important}
+  .station__img{height:150px}
+}
+@media(max-width:380px){.topbar__pill{display:none}}
+.hdr__call{display:none}@media(max-width:1024px){.hdr__call{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;background:var(--green);color:var(--gold-2);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}}@media(prefers-reduced-motion:reduce){.ring__txt{animation:none}}
 </style>
 
 <div class="intro" id="intro" aria-hidden="true">
@@ -1357,7 +1411,7 @@ c-992 6 -960 4 -1118 61 -102 36 -121 38 -157 20z"/>
       </div>
     </div>
     <div class="hero__media hero__ringwrap">
-      <div class="ring"><svg class="ring__txt" viewBox="0 0 400 400" aria-hidden="true"><defs><path id="ringPath" d="M200,200 m-176,0 a176,176 0 1,1 352,0 a176,176 0 1,1 -352,0"/></defs><text><textPath href="#ringPath" startOffset="100%" textLength="1090" lengthAdjust="spacing">קייטרינג לואיזה · כשר למהדרין · יוצרים זכרונות קולינריים · אירוח מוקפד · </textPath></text></svg><img src="img/g3.jpg" alt="מנה של לואיזה, מבט מלמעלה"></div>
+      <div class="ring"><svg class="ring__txt" id="ringTxt" viewBox="0 0 400 400" aria-hidden="true"></svg><img src="img/poster.jpg" alt="אסאדו של לואיזה על פירה"></div>
       <button class="hero__play" id="vidToggle" aria-label="השהיית הסרטון"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/></svg></button>
     </div>
   </div>
@@ -2698,7 +2752,12 @@ let CUR='welcome';
 const PICK_KEY='louiza-picks';let picks={};try{picks=JSON.parse(localStorage.getItem(PICK_KEY)||'{}')||{}}catch(e){picks={}}
 const pk=(c,n)=>c+'|'+n;
 const addBtn=(c,n)=>`<button class="add" type="button" data-pick="${esc(pk(c,n))}" aria-pressed="${!!picks[pk(c,n)]}" aria-label="הוספה לתפריט שלי: ${esc(n)}"></button>`;
-const dish=([n,d,veg])=>`<div class="dish">${addBtn(CUR,n)}<div class="dish__n"><span>${enWrap(n)}</span></div>${d?`<div class="dish__d">${esc(d)}</div>`:''}${veg?`<span class="veg">${V}</span>`:''}</div>`;
+const DIMG={"באןאסאדו": "1668451659059-a0d6357c9a8a", "FISHANDCHIPS": "1579208030886-b937da0925dc", "FISHמעדנית": "1625938145744-e380515399bf", "נודלס": "1631709497146-a239ef373cf1", "חגיגתירוקים": "1787585575945-a6bf2f34978d", "חגיגתכתומים": "1636743716922-1884c23fb6f6", "מרקירקות": "1603105037880-880cd4edfb0d", "עמדתלואיזה": "1774806267007-d3f220542037", "ברוסקטתעגבניותואנשובי": "1558679582-4d81ce75993a", "בליניסלמון": "1577906096429-f73c2c312435", "שווארמיה": "1719282431565-3b30bb7d2658", "איטליההקטנה": "1695383734402-5f6eeb331a98", "פוקצהקסומה": "1767065886275-2a8ff2eaa13a", "סיניה": "1637861004981-6cc58ca33839", "מרגריטה": "1565299624946-b28f40a0ae38", "שוקדרוםהעיר": "1680990999782-ba7fe26e4d0b", "יםסוף": "1697748836791-9ddf7e616ece", "דגמרוקאי": "1664288377740-1bec924cd622", "טורטייהבמילוי": "1581570378527-9585a11deea2", "פילהסלמון": "1676300185165-3f543c1fcb72", "דניסצרוב": "1665401015549-712c0dc5ef85", "בוריצרוב": "1580959375944-abd7e991f971", "צליבקר": "1622003074877-15f50ba7b6f8", "בשרראשפיקנטי": "1608500218861-01091cdc501e", "עוףבגרילמזרחי": "1612871689804-26a67131416e", "עוףהדרים": "1727775827746-3c2a8b7885ae", "עוףלואיזה": "1788090485550-ca71c6d578fb", "פרגיתאסלי": "1610057099431-d73a1c9d2f2f", "פרגיתאסייאתי": "1609183480237-ccbb2d7c5772", "שניצלפנקו": "1585325701956-60dd9c8553bc", "פרגיתממולאת": "1680359808509-cddb288ba634", "אורז": "1705147271933-5c7052f15a90", "דואטבטטהותפוא": "1596097634767-4188de39715f", "קוסקוסומרקעשיר": "1665593998976-d957f2827fe7", "תפואמדורה": "1777229987546-52ee6be1c4ca", "מרינה": "1778689949417-17815771b32a", "מוקפץ": "1585032226651-759b368d7246", "פלפליםקלוייםבשלושהצבעים": "1682603921889-0d1ac8834153", "טבולהבורגול": "1656853834420-51980b12a920", "גזרחיחריף": "1641919055844-9e622d21cf7c", "חמוצילואיזה": "1662190680458-bf2cb2b6a490", "כרובבמיונז": "1573403707491-38a4ea19edc1", "סגוללבן": "1570112686245-ec7e043ad444", "טחינה": "1604634077336-1429372af4be", "שריצבעוני": "1709209253854-61e245ee8086", "סלטקיסר": "1607532941433-304659e8198a", "אסאדו": "img/g2.jpg", "MRאסאדו": "img/g2.jpg", "חומוס": "img/g4.jpg", "סיגרבשר": "img/g5.jpg", "סלטירוקיםוחמוציות": "img/g9.jpg"};
+const dKey=n=>String(n).replace(/[^\u05D0-\u05EAA-Z]/g,'');
+const dSrc=(n,w,h)=>{const v=DIMG[dKey(n)];return !v?'':v.indexOf('img/')===0?v:`https://images.unsplash.com/photo-${v}?w=${w}&h=${h}&fit=crop&q=72&auto=format`};
+const ph=n=>{const u=dSrc(n,160,160);return u?`<button type="button" class="dish__ph" data-big="${dSrc(n,900,900)}" aria-label="הגדלת תמונה: ${esc(n)}"><img src="${u}" alt="" loading="lazy" width="64" height="64"></button>`:`<span class="dish__ph dish__ph--e" aria-hidden="true">${PETAL_SVG}</span>`};
+const stImg=n=>{const u=dSrc(n,720,400);return u?`<img class="station__img" src="${u}" alt="" loading="lazy">`:''};
+const dish=([n,d,veg])=>`<div class="dish">${ph(n)}${addBtn(CUR,n)}<div class="dish__n"><span>${enWrap(n)}</span></div>${d?`<div class="dish__d">${esc(d)}</div>`:''}${veg?`<span class="veg">${V}</span>`:''}</div>`;
 const tabsEl=document.getElementById('tabs'),panelsEl=document.getElementById('panels');
 function renderPanel(c){
   CUR=c.id;
@@ -2708,7 +2767,7 @@ function renderPanel(c){
   h+=`</div><p class="add-hint"><span class="add" aria-hidden="true" aria-pressed="false" style="position:static"></span>סמנו את המנות שאהבתם, ושלחו לנו את התפריט שהרכבתם.</p><div class="cols">`;
   if(c.callout)h+=`<div class="callout">${esc(c.callout)}</div>`;
   (c.groups||[]).forEach(g=>{h+=`<div class="grp">${g.t?`<div class="grp__t ${g.plain?'plain':''}">${g.plain?'':PETAL_SVG}${g.extra?'בתוספת':g.t}${g.plain?'':PETAL_SVG}</div>`:''}${g.extra?'<p class="grp__note">מנות פרימיום בתוספת לתפריט</p>':''}${g.d.map(dish).join('')}</div>`});
-  (c.stations||[]).forEach(s=>{h+=`<div class="station">${addBtn(c.id,s.t)}<h4>${esc(s.t)}</h4>${s.p?`<p>${esc(s.p)}</p>`:''}${(s.d||[]).map(dish).join('')}</div>`});
+  (c.stations||[]).forEach(s=>{h+=`<div class="station">${stImg(s.t)}${addBtn(c.id,s.t)}<h4>${esc(s.t)}</h4>${s.p?`<p>${esc(s.p)}</p>`:''}${(s.d||[]).map(dish).join('')}</div>`});
   return h+`</div></div>`;
 }
 const PETAL_SVG=`<svg viewBox="${document.querySelector('.brand .mk svg').getAttribute('viewBox')}" fill="currentColor">${PETAL.replace(/^[\s\S]*?(<g[\s\S]*<\/g>)[\s\S]*$/,'$1')}</svg>`;
@@ -2884,5 +2943,12 @@ if(window.gsap&&window.ScrollTrigger&&!REDUCED){
 var IG='';if(IG){var sl=document.getElementById('igSlot');if(sl)sl.innerHTML='<a href="'+IG+'" target="_blank" rel="noopener" aria-label="אינסטגרם"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg></a>';document.querySelectorAll('.foot nav').forEach(function(n){var a=document.createElement('a');a.href=IG;a.target='_blank';a.rel='noopener';a.textContent='אינסטגרם';n.appendChild(a)})}})();
 </script>
 
+<script>
+(function(){var s=document.getElementById('ringTxt');if(s){var t='קייטרינג לואיזה · כשר למהדרין · יוצרים זכרונות קולינריים · אירוח מוקפד · ',n=t.length,h='';for(var i=0;i<n;i++){var a=-(i*360/n);h+='<text x="200" y="30" transform="rotate('+a.toFixed(2)+' 200 200)">'+(t[i]===' '?'':t[i])+'</text>'}s.innerHTML=h}
+document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.dish__ph[data-big]');var o=document.querySelector('.phbox');if(o){o.remove();return}if(!b)return;o=document.createElement('div');o.className='phbox';o.innerHTML='<img src="'+b.dataset.big+'" alt=""><small>תמונה להמחשה · לחצו לסגירה</small>';document.body.appendChild(o)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=document.querySelector('.phbox');if(o)o.remove()}});
+var sp=document.querySelector('.hdr2 .hdr__sp');if(sp&&!sp.firstChild){sp.removeAttribute('aria-hidden');sp.innerHTML='<a class="hdr__call" href="#contact">תיאום אירוע</a>'}
+})();
+</script>
 </body>
 </html>
