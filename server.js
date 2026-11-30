@@ -508,29 +508,29 @@ app.post('/api/campaigns', auth, (req, res) => {
   const id = r.lastInsertRowid;
   ev(req, 'campaign.create', { cid: id, msg: title });
   [[180, 'ידיד'], [500, 'שותף'], [1000, 'תומך'], [1800, 'מייסד']].forEach(([a, n], i) => db.prepare('INSERT INTO levels(campaign_id,name,amount,pos) VALUES(?,?,?,?)').run(id, n, a, i));
-  const promoFree = promoClaim(req.user, id, title);
-  res.json({ ...campaignOut(db.prepare('SELECT * FROM campaigns WHERE id=?').get(id)), promoFree });
+  res.json(campaignOut(db.prepare('SELECT * FROM campaigns WHERE id=?').get(id)));
 });
-// ---- launch offer: for a fixed window, the first N accounts that create a campaign get that campaign's platform fee waived ----
-// Started and stopped by the admin; one campaign per account; the campaign is simply marked paid.
+// ---- launch offer: for a fixed window, the first N nonprofits that contact us on WhatsApp get one campaign's platform fee waived ----
+// Started and stopped by the admin. Nothing is automatic: the admin grants each place to a campaign (which marks it paid), one per account.
 const promoGet = () => { const p = getKV('promo5') || {}; return { start: +p.start || 0, hours: +p.hours || 24, slots: +p.slots || 5, claims: Array.isArray(p.claims) ? p.claims : [] }; };
 const promoState = () => { const p = promoGet(); const endsAt = p.start ? p.start + p.hours * 36e5 : 0; const left = Math.max(0, p.slots - p.claims.length); return { active: !!p.start && Date.now() < endsAt, endsAt, slots: p.slots, left, hours: p.hours }; };
-function promoClaim(u, cid, title) {
-  try {
-    const p = promoGet(); const s = promoState(); if (!s.active || !s.left || u.role === 'admin' || u.parent_id) return false;
-    if (p.claims.some(c => c.uid === u.id)) return false;
-    db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(cid);
-    p.claims.push({ uid: u.id, cid, at: Date.now() }); setKV('promo5', p);
-    logEvent('billing.paid', { uid: u.id, cid, msg: `קמפיין חינם במבצע (${p.claims.length}/${p.slots}) · ${title}` });
-    return true;
-  } catch (e) { return false; }
-}
 app.get('/api/promo', (_, res) => { res.set('Cache-Control', 'no-store'); res.json(promoState()); });
-app.get('/api/admin/promo', auth, admOnly, (_, res) => { const p = promoGet(); res.json({ ...promoState(), start: p.start, claims: p.claims.map(c => { const u = db.prepare('SELECT org,email FROM users WHERE id=?').get(c.uid) || {}; const k = db.prepare('SELECT title FROM campaigns WHERE id=?').get(c.cid) || {}; return { ...c, org: u.org || u.email || '', title: k.title || '' }; }) }); });
+app.get('/api/admin/promo', auth, admOnly, (_, res) => {
+  const p = promoGet(); const row = cid => db.prepare('SELECT c.id,c.title,u.org,u.email FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.id=?').get(cid) || {};
+  res.json({ ...promoState(), start: p.start, claims: p.claims.map(c => { const r = row(c.cid); return { ...c, org: r.org || r.email || '', title: r.title || '' }; }),
+    candidates: db.prepare("SELECT c.id,c.title,u.org,u.email FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.paid=0 AND u.role!='admin' ORDER BY c.id DESC LIMIT 30").all().map(r => ({ id: r.id, title: r.title, org: r.org || r.email || '' })) });
+});
 app.post('/api/admin/promo', auth, admOnly, (req, res) => {
   const b = req.body || {}; const p = promoGet();
   if (b.action === 'start') { if (promoState().active) return bad(res, 'המבצע כבר פעיל'); setKV('promo5', { start: Date.now(), hours: Math.min(168, Math.max(1, +b.hours || 24)), slots: Math.min(50, Math.max(1, +b.slots || 5)), claims: [] }); }
   else if (b.action === 'stop') { setKV('promo5', { ...p, start: 0 }); }
+  else if (b.action === 'grant') {
+    const c = db.prepare('SELECT id,title,user_id,paid FROM campaigns WHERE id=?').get(+b.cid); if (!c) return bad(res, 'קמפיין לא נמצא');
+    if (p.claims.length >= p.slots) return bad(res, 'כל המקומות נוצלו'); if (p.claims.some(x => x.uid === c.user_id)) return bad(res, 'העמותה הזאת כבר קיבלה קמפיין במבצע');
+    db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(c.id); p.claims.push({ uid: c.user_id, cid: c.id, at: Date.now() }); setKV('promo5', p);
+    logEvent('billing.paid', { uid: c.user_id, cid: c.id, msg: `קמפיין חינם במבצע (${p.claims.length}/${p.slots}) · ${c.title}` });
+  }
+  else if (b.action === 'revoke') { const i = p.claims.findIndex(x => x.cid === +b.cid); if (i < 0) return bad(res, 'לא נמצא'); db.prepare('UPDATE campaigns SET paid=0 WHERE id=?').run(+b.cid); p.claims.splice(i, 1); setKV('promo5', p); }
   else return bad(res, 'פעולה לא מוכרת');
   res.json(promoState());
 });
