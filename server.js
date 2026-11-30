@@ -1652,7 +1652,7 @@ main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--m
 <main><div class="w">${main}
 ${a ? '' : `<div class="list">${LISTED.map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b><span>${hx(x.desc)}</span></a>`).join('')}</div>`}
 <div class="cta"><h2>רוצים לפתוח קמפיין?</h2><p>בונים ובודקים חינם, משלמים רק כשעולים לאוויר – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל.</p><div class="row"><a class="btn" href="/app#reg">פתיחת קמפיין</a><a class="btn wa" href="/#managed">ליווי מלא – דברו איתנו</a></div></div>
-${a ? '' : `<p class="xtra"><b>כתבות נוספות:</b> ${ARTICLES.filter(x => x.hidden).map(x => `<a href="/madrich/${x.slug}">${hx(x.short)}</a>`).join(' · ')}</p>`}
+${a ? '' : `<p class="xtra"><b>כתבות נוספות:</b> ${ARTICLES.filter(x => x.hidden && !x.unlinked).map(x => `<a href="/madrich/${x.slug}">${hx(x.short)}</a>`).join(' · ')}</p>`}
 ${a ? `<div class="more"><h2>עוד מדריכים</h2><div class="list">${more.slice(0, 4).map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b></a>`).join('')}</div></div>` : ''}
 </div></main><footer><div class="w"><a href="/">GiveIL – פלטפורמה לגיוס תרומות לעמותות</a><a href="/about">אודות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></footer>
 <script>(()=>{try{navigator.sendBeacon('/api/t',new Blob([JSON.stringify({t:'view',l:document.title.slice(0,120),p:location.pathname})],{type:'application/json'}))}catch{}})()</script></body></html>`;
