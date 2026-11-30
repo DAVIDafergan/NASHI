@@ -1642,6 +1642,7 @@ header{background:#fff;border-bottom:1px solid var(--line)}header .w{display:fle
 .w{max-width:820px;margin:0 auto;padding:0 20px}.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:15px}.btn.wa{background:#25d366}
 main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--mut)}h1{font-size:clamp(28px,4.5vw,40px);line-height:1.2;margin:14px 0 8px;letter-spacing:-.01em}.meta{font-size:13px;color:var(--mut);margin-bottom:22px}
 .tw{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:14px;background:#fff}table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}th,td{text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f5f5f4;font-size:13px;color:var(--mut)}tr:last-child td{border-bottom:0}small{color:var(--mut)}
+.xtra{margin:26px 0 0;font-size:13px;color:var(--mut);line-height:1.9}.xtra a{color:var(--mut)}
 .lead{font-size:19px;color:#44403c}h2{font-size:23px;margin:34px 0 8px;line-height:1.3}ul{padding-inline-start:22px}li{margin:4px 0}
 .faq{margin-top:40px;border-top:1px solid var(--line);padding-top:8px}details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:10px 0}summary{font-weight:600;cursor:pointer}details p{margin:8px 0 0;color:#44403c}
 .cta{margin:44px 0 0;padding:26px;border-radius:22px;background:linear-gradient(135deg,#14161f,#1f2340);color:#fff}.cta h2{margin:0 0 6px;color:#fff}.cta p{color:#c7cbe0;margin:0 0 16px}.cta .row{display:flex;gap:10px;flex-wrap:wrap}.cta .btn{background:#fff;color:#14161f}.cta .btn.wa{background:#25d366;color:#fff}
@@ -1651,6 +1652,7 @@ main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--m
 <main><div class="w">${main}
 ${a ? '' : `<div class="list">${LISTED.map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b><span>${hx(x.desc)}</span></a>`).join('')}</div>`}
 <div class="cta"><h2>רוצים לפתוח קמפיין?</h2><p>בונים ובודקים חינם, משלמים רק כשעולים לאוויר – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל.</p><div class="row"><a class="btn" href="/app#reg">פתיחת קמפיין</a><a class="btn wa" href="/#managed">ליווי מלא – דברו איתנו</a></div></div>
+${a ? '' : `<p class="xtra"><b>כתבות נוספות:</b> ${ARTICLES.filter(x => x.hidden).map(x => `<a href="/madrich/${x.slug}">${hx(x.short)}</a>`).join(' · ')}</p>`}
 ${a ? `<div class="more"><h2>עוד מדריכים</h2><div class="list">${more.slice(0, 4).map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b></a>`).join('')}</div></div>` : ''}
 </div></main><footer><div class="w"><a href="/">GiveIL – פלטפורמה לגיוס תרומות לעמותות</a><a href="/about">אודות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></footer>
 <script>(()=>{try{navigator.sendBeacon('/api/t',new Blob([JSON.stringify({t:'view',l:document.title.slice(0,120),p:location.pathname})],{type:'application/json'}))}catch{}})()</script></body></html>`;
