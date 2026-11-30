@@ -1617,6 +1617,7 @@ app.get('/', (req, res) => res.sendFile(pub('index.html')));
 app.get(['/terms', '/privacy', '/accessibility'], (_, res) => res.sendFile(pub('legal.html')));
 // ---- public guides hub (/madrich): helpful answers for nonprofits – also what search & AI answers cite ----
 const ARTICLES = require('./lib/articles');
+const LISTED = ARTICLES.filter(x => !x.hidden); // "hidden" guides are public and indexable, just not listed in the hub or in "more guides"
 const hx = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function guidePage(req, a) {
   const b = base(req), url = b + (a ? '/madrich/' + a.slug : '/madrich');
@@ -1626,8 +1627,8 @@ function guidePage(req, a) {
     { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description: a.desc, inLanguage: 'he', datePublished: a.updated, dateModified: a.updated, mainEntityOfPage: url, image: b + '/og.jpg', author: { '@type': 'Organization', name: 'GiveIL', url: b }, publisher: { '@type': 'Organization', name: 'GiveIL', logo: { '@type': 'ImageObject', url: b + '/apple-touch-icon.png' } } },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: a.faq.map(([q, ans]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: ans } })) },
     { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'GiveIL', item: b + '/' }, { '@type': 'ListItem', position: 2, name: 'מדריכים', item: b + '/madrich' }, { '@type': 'ListItem', position: 3, name: a.short, item: url }] }
-  ] : [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: desc, inLanguage: 'he', url, hasPart: ARTICLES.map(x => ({ '@type': 'Article', headline: x.title, url: b + '/madrich/' + x.slug })) }];
-  const more = ARTICLES.filter(x => !a || x.slug !== a.slug);
+  ] : [{ '@context': 'https://schema.org', '@type': 'CollectionPage', name: title, description: desc, inLanguage: 'he', url, hasPart: LISTED.map(x => ({ '@type': 'Article', headline: x.title, url: b + '/madrich/' + x.slug })) }];
+  const more = LISTED.filter(x => !a || x.slug !== a.slug);
   const main = a ? `<nav class="bc"><a href="/">GiveIL</a> › <a href="/madrich">מדריכים</a></nav><article><h1>${hx(a.title)}</h1><div class="meta">עודכן ${a.updated.split('-').reverse().join('.')} · צוות GiveIL</div>${a.body}
     <section class="faq"><h2>שאלות נפוצות</h2>${a.faq.map(([q, ans]) => `<details><summary>${hx(q)}</summary><p>${hx(ans)}</p></details>`).join('')}</section></article>`
     : `<nav class="bc"><a href="/">GiveIL</a> › מדריכים</nav><h1>${hx(title)}</h1><p class="lead">${hx(desc)}</p>`;
@@ -1640,6 +1641,7 @@ ${ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/<
 header{background:#fff;border-bottom:1px solid var(--line)}header .w{display:flex;align-items:center;justify-content:space-between;height:64px}.logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:20px}.logo img{width:30px}.logo b{color:#0038b8}
 .w{max-width:820px;margin:0 auto;padding:0 20px}.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:15px}.btn.wa{background:#25d366}
 main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--mut)}h1{font-size:clamp(28px,4.5vw,40px);line-height:1.2;margin:14px 0 8px;letter-spacing:-.01em}.meta{font-size:13px;color:var(--mut);margin-bottom:22px}
+.tw{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:14px;background:#fff}table{border-collapse:collapse;width:100%;font-size:15px;min-width:520px}th,td{text-align:start;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f5f5f4;font-size:13px;color:var(--mut)}tr:last-child td{border-bottom:0}small{color:var(--mut)}
 .lead{font-size:19px;color:#44403c}h2{font-size:23px;margin:34px 0 8px;line-height:1.3}ul{padding-inline-start:22px}li{margin:4px 0}
 .faq{margin-top:40px;border-top:1px solid var(--line);padding-top:8px}details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:10px 0}summary{font-weight:600;cursor:pointer}details p{margin:8px 0 0;color:#44403c}
 .cta{margin:44px 0 0;padding:26px;border-radius:22px;background:linear-gradient(135deg,#14161f,#1f2340);color:#fff}.cta h2{margin:0 0 6px;color:#fff}.cta p{color:#c7cbe0;margin:0 0 16px}.cta .row{display:flex;gap:10px;flex-wrap:wrap}.cta .btn{background:#fff;color:#14161f}.cta .btn.wa{background:#25d366;color:#fff}
@@ -1647,7 +1649,7 @@ main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--m
 .more{margin-top:40px}.more h2{font-size:19px}footer{border-top:1px solid var(--line);padding:22px 0;font-size:13px;color:var(--mut)}footer .w{display:flex;gap:16px;flex-wrap:wrap}footer a{color:var(--mut)}</style></head><body>
 <header><div class="w"><a class="logo" href="/"><img src="/logo.svg" alt=""><span dir="ltr">Give<b>IL</b></span></a><a class="btn" href="/app#reg">פתיחת קמפיין</a></div></header>
 <main><div class="w">${main}
-${a ? '' : `<div class="list">${ARTICLES.map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b><span>${hx(x.desc)}</span></a>`).join('')}</div>`}
+${a ? '' : `<div class="list">${LISTED.map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b><span>${hx(x.desc)}</span></a>`).join('')}</div>`}
 <div class="cta"><h2>רוצים לפתוח קמפיין?</h2><p>בונים ובודקים חינם, משלמים רק כשעולים לאוויר – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל.</p><div class="row"><a class="btn" href="/app#reg">פתיחת קמפיין</a><a class="btn wa" href="/#managed">ליווי מלא – דברו איתנו</a></div></div>
 ${a ? `<div class="more"><h2>עוד מדריכים</h2><div class="list">${more.slice(0, 4).map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b></a>`).join('')}</div></div>` : ''}
 </div></main><footer><div class="w"><a href="/">GiveIL – פלטפורמה לגיוס תרומות לעמותות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></footer>
