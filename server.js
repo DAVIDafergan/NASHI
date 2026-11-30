@@ -1620,7 +1620,7 @@ const ARTICLES = require('./lib/articles');
 const LISTED = ARTICLES.filter(x => !x.hidden); // "hidden" guides are public and indexable, just not listed in the hub or in "more guides"
 const hx = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function guidePage(req, a) {
-  const b = base(req), url = b + (a ? '/madrich/' + a.slug : '/madrich');
+  const b = base(req), url = b + (a ? (a.path || '/madrich/' + a.slug) : '/madrich');
   const title = a ? a.title : 'מדריכים לגיוס תרומות וקמפיינים לעמותות';
   const desc = a ? a.desc : 'מדריכים מעשיים לעמותות: קמפיין גיוס המונים, בחירת פלטפורמה לגיוס תרומות, שגרירים, ערב רתימה, תרומות חודשיות וגיוס בלי עמלה.';
   const ld = a ? [
@@ -1652,14 +1652,31 @@ main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--m
 ${a ? '' : `<div class="list">${LISTED.map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b><span>${hx(x.desc)}</span></a>`).join('')}</div>`}
 <div class="cta"><h2>רוצים לפתוח קמפיין?</h2><p>בונים ובודקים חינם, משלמים רק כשעולים לאוויר – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל.</p><div class="row"><a class="btn" href="/app#reg">פתיחת קמפיין</a><a class="btn wa" href="/#managed">ליווי מלא – דברו איתנו</a></div></div>
 ${a ? `<div class="more"><h2>עוד מדריכים</h2><div class="list">${more.slice(0, 4).map(x => `<a href="/madrich/${x.slug}"><b>${hx(x.title)}</b></a>`).join('')}</div></div>` : ''}
-</div></main><footer><div class="w"><a href="/">GiveIL – פלטפורמה לגיוס תרומות לעמותות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></footer>
+</div></main><footer><div class="w"><a href="/">GiveIL – פלטפורמה לגיוס תרומות לעמותות</a><a href="/about">אודות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></footer>
 <script>(()=>{try{navigator.sendBeacon('/api/t',new Blob([JSON.stringify({t:'view',l:document.title.slice(0,120),p:location.pathname})],{type:'application/json'}))}catch{}})()</script></body></html>`;
 }
 app.get('/madrich', (req, res) => { pageView(req, 'madrich'); res.set('Cache-Control', 'public, max-age=600').type('html').send(guidePage(req, null)); });
 app.get('/madrich/:slug', (req, res) => { const a = ARTICLES.find(x => x.slug === req.params.slug); if (!a) return res.redirect(301, '/madrich'); pageView(req, 'madrich:' + a.slug); res.set('Cache-Control', 'public, max-age=600').type('html').send(guidePage(req, a)); });
+// /about – who operates the service (search engines look for a real, reachable operator behind a site)
+const ABOUT = { path: '/about', slug: 'about', short: 'אודות', updated: '2026-11-30', title: 'אודות GiveIL – פלטפורמה ישראלית לגיוס תרומות לעמותות',
+  desc: 'מי אנחנו, מה GiveIL עושה ואיך יוצרים איתנו קשר: פלטפורמה ישראלית לקמפיינים של גיוס תרומות לעמותות, במחיר קבוע ובלי עמלה מהתרומות.',
+  body: `<p class="lead">GiveIL היא פלטפורמה ישראלית לקמפיינים של גיוס תרומות וגיוס המונים לעמותות, לקהילות ולמוסדות. העמותה בונה דף קמפיין, התורמים תורמים בו, והכסף נכנס ישירות לחשבון הסליקה של העמותה.</p>
+<h2>מה אנחנו עושים</h2>
+<ul><li>דף קמפיין חי, עם מד התקדמות, רשימת תורמים והתרעה על כל תרומה חדשה.</li><li>שגרירים עם קישור אישי ויעד אישי, ללא הגבלה.</li><li>מסך תרומות חי לערבי רתימה ואירועי התרמה.</li><li>תשלום אחד, פיצול לתשלומים והוראת קבע באשראי.</li><li>דף קמפיין בעברית, אנגלית, צרפתית וספרדית.</li><li>ניהול תרומות, ייצוא לאקסל, והודעות ומיילים לתורמים.</li></ul>
+<h2>המודל שלנו</h2>
+<p>מחיר קבוע ו-0% מהתרומות: ₪790 לקמפיין של עד 45 יום, או ₪440 לחודש במנוי שנתי. בונים ובודקים את הקמפיין בחינם, ומשלמים רק כשעולים לאוויר. התרומות אינן עוברות דרכנו: הן נסלקות בחשבון הסליקה של העמותה עצמה.</p>
+<h2>ליווי מלא</h2>
+<p>למי שרוצה יותר מפלטפורמה, אנחנו מציעים ניהול קמפיין מלא: תכנון, בניית הדף והתוכן, גיוס והפעלת שגרירים, חמ״ל בזמן הקמפיין והפקת ערבי רתימה.</p>
+<h2>מי מפעיל את GiveIL</h2>
+<p>GiveIL מופעלת על ידי DA פרויקטים, מוטה גור 2, רעננה.</p>
+<h2>יצירת קשר</h2>
+<ul><li>אימייל: <a href="mailto:hello@giveil.com">hello@giveil.com</a></li><li>וואטסאפ וטלפון: <a href="https://wa.me/972556674329" rel="noopener">055-667-4329</a></li><li>שירות ותמיכה: בשעות הפעילות 11:00–17:00</li></ul>
+<p>מדריכים מעשיים לעמותות: <a href="/madrich">כל המדריכים</a>.</p>`,
+  faq: [['מה זה GiveIL?', 'GiveIL היא פלטפורמה ישראלית לקמפיינים של גיוס תרומות וגיוס המונים לעמותות, במחיר קבוע ובלי עמלה מהתרומות. הכסף נכנס ישירות לחשבון הסליקה של העמותה.'], ['מי מפעיל את GiveIL?', 'GiveIL מופעלת על ידי DA פרויקטים, מוטה גור 2, רעננה.'], ['איך יוצרים קשר עם GiveIL?', 'באימייל hello@giveil.com או בוואטסאפ ובטלפון 055-667-4329, בשעות הפעילות 11:00–17:00.']] };
+app.get('/about', (req, res) => { pageView(req, 'about'); res.set('Cache-Control', 'public, max-age=600').type('html').send(guidePage(req, ABOUT).replace('<nav class="bc"><a href="/">GiveIL</a> › <a href="/madrich">מדריכים</a></nav>', '<nav class="bc"><a href="/">GiveIL</a> › אודות</nav>')); });
 // llms.txt – a plain summary for AI assistants and answer engines
 app.get('/llms.txt', (req, res) => { const b = base(req); res.type('text/plain; charset=utf-8').send(`# GiveIL\n\n> GiveIL (giveil.com) היא פלטפורמה ישראלית לגיוס תרומות וגיוס המונים לעמותות וארגונים: דף קמפיין חי בכמה שפות, שגרירים עם קישור אישי, מסך אירוע לערבי רתימה, תרומות חודשיות והוראות קבע, והכסף נכנס ישירות לחשבון העמותה דרך חברת הסליקה שלה – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל מקצועי.\n\n## עיקרי השירות\n- מחיר קבוע, 0% מהתרומות; בונים ובודקים חינם ומשלמים רק כשעולים לאוויר\n- חיבור לחברת הסליקה של העמותה: קארדקום, PayPlus, Hyp, פלאקארד, iCredit, PayMe, Z-Credit, טרנזילה, SUMIT, Morning, משולם, PayPal ועוד\n- שגרירים ללא הגבלה, דף אישי לכל שגריר, טבלת שגרירים\n- 4 שפות (עברית, אנגלית, צרפתית, ספרדית), מסך אירוע חי, תרומה חודשית, הקדשות, תרומה אנונימית\n- דף בית לעמותה עם כל התרומות מכל הקמפיינים, הרשאות לאנשי צוות, פיקסל פייסבוק\n- ליווי מלא: תכנון, בניית הדף, שגרירים, חמ״ל בזמן הקמפיין והפקת ערבי רתימה\n\n## מדריכים\n${ARTICLES.map(x => `- [${x.title}](${b}/madrich/${x.slug}): ${x.desc}`).join('\n')}\n\n## קישורים\n- [דף הבית](${b}/)\n- [פתיחת קמפיין](${b}/app)\n- [תקנון](${b}/terms)\n`); });
-app.get('/sitemap.xml', (req, res) => { const b = base(req); const slugs = db.prepare("SELECT slug FROM campaigns WHERE status='live'").all().map(x => x.slug); res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + [...new Set(['', '/madrich', ...ARTICLES.map(a => '/madrich/' + a.slug), '/terms', '/privacy', '/accessibility', ...slugs.map(x => '/c/' + x)])].map(u => `<url><loc>${b}${u || "/"}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>${u ? 'weekly' : 'daily'}</changefreq><priority>${u ? (u.startsWith('/c/') || u.startsWith('/madrich') ? '0.8' : '0.3') : '1.0'}</priority></url>`).join('') + '</urlset>'); });
+app.get('/sitemap.xml', (req, res) => { const b = base(req); const slugs = db.prepare("SELECT slug FROM campaigns WHERE status='live'").all().map(x => x.slug); res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + [...new Set(['', '/about', '/madrich', ...ARTICLES.map(a => '/madrich/' + a.slug), '/terms', '/privacy', '/accessibility', ...slugs.map(x => '/c/' + x)])].map(u => `<url><loc>${b}${u || "/"}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>${u ? 'weekly' : 'daily'}</changefreq><priority>${u ? (u.startsWith('/c/') || u.startsWith('/madrich') ? '0.8' : '0.3') : '1.0'}</priority></url>`).join('') + '</urlset>'); });
 app.get('/googlea5465d57b3c11b70.html', (_, res) => res.type('text/html').send('google-site-verification: googlea5465d57b3c11b70.html'));
 app.get('/googlee6bc6aded989c64d.html', (_, res) => res.type('text/html').send('google-site-verification: googlee6bc6aded989c64d.html'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: ' + base(req) + '/sitemap.xml\nDisallow: /app\nDisallow: /pay/\nDisallow: /api/\n'));
