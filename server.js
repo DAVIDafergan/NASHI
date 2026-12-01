@@ -1479,8 +1479,10 @@ app.post('/api/assist', auth, limit(60, 60000), (req, res) => {
 // ---------- pages ----------
 const pub = f => path.join(__dirname, 'public', f);
 // where a visit came from (shown to the super-admin): ads / facebook / google / whatsapp / direct / other site
+// a tagged link we handed out (giveil.com/?r=magal) beats every other guess, so a specific post can be measured
+const refTag = req => { const q = req.query || {}; const t = String(q.r || q.ref || q.utm_campaign || '').trim().toLowerCase(); return /^[a-z0-9_-]{2,24}$/.test(t) ? t : ''; };
 function visitSource(req) {
-  const q = req.query || {}; if (adSrc(q)) return 'ads'; if (q.fbclid || /facebook|fb\b|instagram/i.test(q.utm_source || '')) return 'facebook'; if (/whatsapp/i.test(q.utm_source || '')) return 'whatsapp';
+  const q = req.query || {}; const t = refTag(req); if (t) return 'ref:' + t; if (adSrc(q)) return 'ads'; if (q.fbclid || /facebook|fb\b|instagram/i.test(q.utm_source || '')) return 'facebook'; if (/whatsapp/i.test(q.utm_source || '')) return 'whatsapp';
   let h = ''; try { h = new URL(req.get('referer') || '').hostname.replace(/^www\./, ''); } catch { }
   if (!h) return 'direct'; if (h === req.hostname || h.endsWith('giveil.com')) return 'internal';
   if (/facebook|fb\.|instagram/.test(h)) return 'facebook'; if (/whatsapp|wa\.me/.test(h)) return 'whatsapp'; if (/google\./.test(h)) return 'google'; if (/bing|duckduckgo|yahoo/.test(h)) return 'search';
@@ -1510,6 +1512,8 @@ app.use((req, res, next) => {
   try {
     const ua = String(req.get('user-agent') || '').slice(0, 200); let ref = ''; try { ref = new URL(req.get('referer') || '').hostname; } catch { }
     db.prepare("INSERT OR IGNORE INTO visitors(vid,src,landing,ref,device,ua,ip) VALUES(?,?,?,?,?,?,?)").run(vid, visitSource(req), req.originalUrl.slice(0, 160), ref.slice(0, 80), deviceOf(ua), ua, req.ip);
+    // someone who already visited and now arrives through a tagged link is credited to that link (first tag wins)
+    const tag = refTag(req); if (tag) db.prepare("UPDATE visitors SET src=? WHERE vid=? AND src NOT LIKE 'ref:%'").run('ref:' + tag, vid);
     vEvent(vid, 'page', '', req.path === '/index.html' ? '/' : req.path, true, null);
   } catch { }
   next();
@@ -1553,6 +1557,15 @@ setInterval(() => {
 }, 60000).unref();
 app.get('/api/admin/leads', auth, adm, (req, res) => res.json(db.prepare("SELECT id,at,upd,name,role,phone,email,org,step,handled,src, (upd >= datetime('now','-10 minute')) active FROM leads WHERE done=0 AND upd >= datetime('now','-45 day') AND (handled=0 OR ?) ORDER BY handled, upd DESC LIMIT 200").all(req.query.all ? 1 : 0)));
 app.post('/api/admin/leads/:id/handled', auth, adm, (req, res) => { db.prepare('UPDATE leads SET handled=? WHERE id=?').run(req.body?.undo ? 0 : 1, +req.params.id); res.json({ ok: true }); });
+// admin: where visitors came from, and how far each source got (tagged links like /?r=magal get their own row)
+app.get('/api/admin/sources', auth, adm, (req, res) => {
+  const days = Math.min(90, Math.max(1, +req.query.days || 7));
+  res.json(db.prepare(`SELECT v.src, COUNT(*) n,
+      SUM(v.stage>=2) opened, SUM(v.stage>=7) sent, SUM(v.stage>=8) reg, SUM(v.stage>=9) camp, SUM(v.stage>=10) live
+    FROM visitors v LEFT JOIN users u ON u.id=v.uid
+    WHERE v.first_at >= datetime('now',?) AND v.src!='internal' AND (u.role IS NULL OR u.role!='admin') AND NOT (u.id IS NOT NULL AND u.created < v.first_at)
+    GROUP BY v.src ORDER BY n DESC LIMIT 30`).all(`-${days} day`));
+});
 // admin: list + funnel
 app.get('/api/admin/visitors', auth, adm, (req, res) => {
   const days = Math.min(60, Math.max(1, +req.query.days || 1)); const since = `-${days} day`; const st = +req.query.stage || 0;
