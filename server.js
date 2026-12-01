@@ -531,6 +531,7 @@ app.post('/api/admin/promo', auth, admOnly, (req, res) => {
     logEvent('billing.paid', { uid: c.user_id, cid: c.id, msg: `קמפיין חינם במבצע (${p.claims.length}/${p.slots}) · ${c.title}` });
   }
   else if (b.action === 'revoke') { const i = p.claims.findIndex(x => x.cid === +b.cid); if (i < 0) return bad(res, 'לא נמצא'); db.prepare('UPDATE campaigns SET paid=0 WHERE id=?').run(+b.cid); p.claims.splice(i, 1); setKV('promo5', p); }
+  else if (b.action === 'slots') { const n = Math.min(50, Math.max(p.claims.length || 1, +b.slots || 0)); setKV('promo5', { ...p, slots: n }); }
   else return bad(res, 'פעולה לא מוכרת');
   res.json(promoState());
 });
