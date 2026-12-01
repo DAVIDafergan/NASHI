@@ -523,62 +523,6 @@ html[dir=ltr] .rb-track{animation-name:rbMoveL}@keyframes rbMoveL{to{transform:t
   <form class="aib" id="aib" hidden><label class="aib-lb" for="aibT"><i>✦</i> כתבו על מה מגייסים, ונבנה לכם קמפיין</label><div class="aib-in"><div class="halo"><i class="spin"></i></div><div class="ring"><i class="spin"></i></div><div class="aib-box"><span class="aib-ic" aria-hidden="true">✎</span><input id="aibT" type="text" maxlength="600" autocomplete="off" enterkeyhint="go" placeholder="כתבו כאן…" aria-label="ספרו לנו על הקמפיין שלכם"><button class="aib-go" aria-label="בנו לי קמפיין" tabindex="-1">↑</button></div></div></form>
   <div class="cta"><a class="btn" href="/app#reg"><span class="ar">←</span>פותחים קמפיין</a><a class="btn o" href="/c/demo">צפו בקמפיין לדוגמה ↗</a></div>
   <div class="tr"><span>0% עמלה מהתרומות</span><span>מצב בדיקה לפני העלייה לאוויר</span><span>אימות מול רשם העמותות</span><span>4 שפות</span></div>
-  <aside id="promoBar" hidden aria-label="הטבת השקה">
-    <div class="pb-m"><span class="pb-k"><i></i>הטבת השקה · 24 שעות בלבד</span><strong>קמפיין מלא <span class="pb-pr" dir="ltr"><em>₪0</em> <s>₪790</s></span></strong><p>לחמישה הראשונים שפונים אלינו: עמותות, קהילות, בתי ספר ויוזמות. כל הפלטפורמה, בלי לשלם.</p></div>
-    <div class="pb-s">
-      <div class="pb-st"><small>נותר זמן</small><b id="pbC" dir="ltr">00:00:00</b></div>
-      <div class="pb-st"><small>מקומות פנויים</small><b><span id="pbN">5</span><i id="pbOf"> / 5</i></b><span class="pb-seg" id="pbDots"></span></div>
-    </div>
-    <a class="pb-b" href="https://wa.me/972556674329?text=%D7%A9%D7%9C%D7%95%D7%9D%2C%20%D7%A0%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A4%D7%AA%D7%95%D7%97%20%D7%A7%D7%9E%D7%A4%D7%99%D7%99%D7%9F%20%D7%9C%D7%9C%D7%90%20%D7%A2%D7%9C%D7%95%D7%AA%20%D7%91%D7%9E%D7%A1%D7%92%D7%A8%D7%AA%20%D7%94%D7%98%D7%91%D7%AA%20%D7%94%D7%94%D7%A9%D7%A7%D7%94%20%D7%A9%D7%9C%20GiveIL." target="_blank" rel="noopener">לפתיחת קמפיין בחינם<span aria-hidden="true">←</span></a>
-  </aside>
-<style>#promoBar{position:relative;z-index:6;display:grid;grid-template-columns:minmax(0,1.25fr) auto auto;align-items:center;gap:20px 34px;max-width:900px;margin:30px auto 6px;padding:24px 28px;border-radius:24px;background:#1c1917;color:#fff;text-align:start;overflow:hidden;box-shadow:0 30px 60px -34px rgba(28,25,23,.7)}
-#promoBar[hidden]{display:none}
-#promoBar::before{content:"";position:absolute;inset:auto -10% -70% auto;width:60%;aspect-ratio:1;background:radial-gradient(closest-side,rgba(124,92,255,.5),transparent);pointer-events:none}
-#promoBar::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--grad)}
-#promoBar>*{position:relative}
-.pb-k{display:block;font-size:12px;font-weight:600;letter-spacing:.14em;color:#b9aaff;margin-bottom:6px}
-.pb-m strong{display:block;font-size:26px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
-.pb-m p{margin:8px 0 0;font-size:14.5px;line-height:1.55;color:#bdb8b2;max-width:40ch}
-.pb-s{display:flex;gap:0}
-.pb-st{display:grid;gap:4px;align-content:start;padding-inline:22px;border-inline-start:1px solid rgba(255,255,255,.14)}
-.pb-st:last-child{padding-inline-end:0}
-.pb-st small{font-size:12px;color:#9d9892;white-space:nowrap}
-.pb-st b{font-size:28px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
-.pb-st b i{font-style:normal;font-size:16px;font-weight:400;color:#9d9892}
-.pb-seg{display:flex;gap:4px;margin-top:5px}
-.pb-seg u{flex:1;min-width:14px;height:4px;border-radius:2px;background:#a3ff6f;text-decoration:none}
-.pb-seg u.x{background:rgba(255,255,255,.18)}
-.pb-b{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 24px;border-radius:999px;background:#fff;color:#1c1917;font-weight:600;font-size:15.5px;text-decoration:none;white-space:nowrap;transition:transform .2s}
-.pb-b:hover{transform:translateY(-1px)}
-#promoBar.full{grid-template-columns:1fr}#promoBar.full .pb-s,#promoBar.full .pb-b{display:none}
-html[data-theme=dark] #promoBar{background:#0f0e0d;border:1px solid rgba(255,255,255,.12)}
-@media(max-width:860px){#promoBar{grid-template-columns:1fr;gap:18px;padding:22px 20px;margin-top:24px}.pb-m strong{font-size:23px}.pb-s{border-top:1px solid rgba(255,255,255,.14);padding-top:16px}.pb-st{flex:1;padding-inline:16px}.pb-st:first-child{border-inline-start:0;padding-inline-start:0}.pb-st b{font-size:25px}.pb-b{width:100%}}
-#promoBar{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .8s cubic-bezier(.2,.8,.2,1)}
-#promoBar.in{opacity:1;transform:none}
-.pb-k{display:inline-flex;align-items:center;gap:8px}
-.pb-k i{width:7px;height:7px;border-radius:50%;background:#a3ff6f}
-.pb-m strong{font-size:30px}
-.pb-pr{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap;unicode-bidi:isolate}
-.pb-pr s{position:relative;text-decoration:none;color:#8d8882;font-weight:500;font-size:.72em}
-.pb-pr s::after{content:"";position:absolute;left:-3px;right:-3px;top:54%;height:2px;background:#ff6b6b;transform:scaleX(0);transform-origin:left;transition:transform .5s ease .5s}
-#promoBar.in .pb-pr s::after{transform:scaleX(1)}
-.pb-pr em{font-style:normal;display:inline-block;background:linear-gradient(100deg,#a3ff6f,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;font-size:1.25em;line-height:1;opacity:0;transform:translateY(10px);transition:opacity .5s ease 1s,transform .6s cubic-bezier(.2,.8,.2,1) 1s}
-#promoBar.in .pb-pr em{opacity:1;transform:none}
-#pbC{display:inline-flex}
-#pbC span{display:inline-block;min-width:.62em;text-align:center}
-#pbC span.tk{animation:pbTk .35s cubic-bezier(.2,.8,.2,1)}
-@keyframes pbTk{from{transform:translateY(-45%);opacity:0}to{transform:none;opacity:1}}
-.pb-seg u{transform:scaleX(0);transform-origin:right;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
-#promoBar.in .pb-seg u{transform:none}
-.pb-seg u:nth-child(1){transition-delay:1.1s}.pb-seg u:nth-child(2){transition-delay:1.2s}.pb-seg u:nth-child(3){transition-delay:1.3s}.pb-seg u:nth-child(4){transition-delay:1.4s}.pb-seg u:nth-child(5){transition-delay:1.5s}
-.pb-b{background:#fff;font-weight:600;transition:transform .25s,background .25s}
-.pb-b:hover{background:#a3ff6f}
-.pb-b span{display:inline-block;transition:transform .25s}
-.pb-b:hover span{transform:translateX(-5px)}
-@media(max-width:860px){.pb-m strong{font-size:27px}}
-@media(prefers-reduced-motion:reduce){#promoBar,#promoBar *,#promoBar *::after{animation:none!important;transition:none!important}#promoBar,.pb-pr em{opacity:1;transform:none}.pb-pr s::after,.pb-seg u{transform:none}}
-</style>
-<script>(function(){var b=document.getElementById('promoBar');fetch('/api/promo').then(function(r){return r.json()}).then(function(s){if(!s.active)return;b.hidden=false;requestAnimationFrame(function(){b.classList.add('in')});if(s.left<=0){b.classList.add('full');b.querySelector('strong').textContent='חמשת המקומות נתפסו';b.querySelector('p').textContent='תודה לעמותות שהצטרפו. אפשר לפתוח קמפיין בכל רגע, בלי עמלת פלטפורמה על התרומות.';return}var d='';for(var i=0;i<s.slots;i++)d+='<u'+(i<s.left?'':' class="x"')+'></u>';document.getElementById('pbDots').innerHTML=d;document.getElementById('pbN').textContent=s.left;document.getElementById('pbOf').textContent=' / '+s.slots;var c=document.getElementById('pbC'),z=function(n){return String(n).padStart(2,'0')};c.innerHTML='<span></span><span></span><span>:</span><span></span><span></span><span>:</span><span></span><span></span>';var G=c.children;function t(){var q=s.endsAt-Date.now();if(q<=0){b.hidden=true;return}var v=z(Math.floor(q/36e5))+':'+z(Math.floor(q%36e5/6e4))+':'+z(Math.floor(q%6e4/1e3));for(var i=0;i<8;i++){if(G[i].textContent!==v[i]){G[i].textContent=v[i];G[i].classList.remove('tk');void G[i].offsetWidth;G[i].classList.add('tk')}}setTimeout(t,1000)}t()}).catch(function(){})})();</script>
   <div class="nums" data-r><div><b>0%</b><span>עמלה מהתרומות</span></div><div><b class="t">30 דק׳</b><span>מהרשמה לקמפיין חי</span></div><div><b class="v">4</b><span>שפות מהקופסה</span></div></div>
   <div data-r><div class="phone"><div class="float f1">🎉 תרומה חדשה<small>מתעדכן בזמן אמת</small></div><div class="float f2">👥 שגרירים<small>לכל אחד קישור ויעד אישי</small></div><div class="float f3">💳 ביט · אשראי · הו״ק<small>דרך הסליקה שלכם</small></div><div class="scr"><iframe data-src="/c/demo?embed=1&lang=he" title="קמפיין לדוגמה בנייד" scrolling="yes"></iframe></div></div><div class="phone-cap">ככה נראה דף קמפיין אמיתי בנייד – אפשר לגלול בתוכו · <a href="/c/demo" style="text-decoration:underline">לפתיחה במסך מלא ↗</a></div></div>
 </div></header>
