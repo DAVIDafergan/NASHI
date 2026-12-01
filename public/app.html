@@ -184,7 +184,7 @@ canvas.chart{width:100%;height:180px;display:block}
 .langchips label input{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid var(--line2);border-radius:50%;margin:0;flex:none;display:grid;place-items:center;background:#fff}
 .langchips label input:checked{border-color:var(--p);background:var(--p)}.langchips label input:checked::after{content:"✓";color:#fff;font-size:12px;font-weight:900}
 .langchips label:has(:checked){border-color:var(--p);background:#f3f0ff;box-shadow:0 0 0 3px rgba(124,92,255,.12)}
-.langchips label img{height:20px}.stchip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;border:1.5px solid transparent}.stchip.test{background:#fff6e5;border-color:#f0c56a;color:#7a5600}.stchip.live{background:#e8f8ee;border-color:#58c98a;color:#0b6b3a}.stchip.live i{width:8px;height:8px;border-radius:50%;background:#19b265;box-shadow:0 0 0 0 rgba(25,178,101,.55);animation:stp 2s ease-out infinite}@keyframes stp{70%,100%{box-shadow:0 0 0 7px rgba(25,178,101,0)}}.stchip.done{background:var(--soft,#f1f1ef);color:var(--mut);border-color:var(--line)}.wwarn{margin-top:12px;border:1.5px solid #f0b429;background:#fff8e6;border-radius:14px;padding:13px 15px;font-size:13px;line-height:1.6;color:#4a3700}.wwarn.on{border-color:#e09b0c;box-shadow:0 0 0 3px rgba(240,180,41,.22)}.wwarn b{display:block;font-size:14px;margin-bottom:4px}.wwarn ol{margin:6px 0 8px;padding-inline-start:20px}.wwarn ol b{display:inline;font-size:13px}.wwarn li{margin:3px 0}.wwarn>span{display:block;color:#6b5200}.langchips label .fl{font-size:18px}
+.langchips label img{height:20px}button.stchip{font:inherit;font-weight:700;cursor:pointer;transition:.15s}button.stchip:hover{filter:brightness(.97);transform:translateY(-1px)}.stchip{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border-radius:999px;font-size:13px;font-weight:700;white-space:nowrap;border:1.5px solid transparent}.stchip.test{background:#fff6e5;border-color:#f0c56a;color:#7a5600}.stchip.live{background:#e8f8ee;border-color:#58c98a;color:#0b6b3a}.stchip.live i{width:8px;height:8px;border-radius:50%;background:#19b265;box-shadow:0 0 0 0 rgba(25,178,101,.55);animation:stp 2s ease-out infinite}@keyframes stp{70%,100%{box-shadow:0 0 0 7px rgba(25,178,101,0)}}.stchip.done{background:var(--soft,#f1f1ef);color:var(--mut);border-color:var(--line)}.wwarn{margin-top:12px;border:1.5px solid #f0b429;background:#fff8e6;border-radius:14px;padding:13px 15px;font-size:13px;line-height:1.6;color:#4a3700}.wwarn.on{border-color:#e09b0c;box-shadow:0 0 0 3px rgba(240,180,41,.22)}.wwarn b{display:block;font-size:14px;margin-bottom:4px}.wwarn ol{margin:6px 0 8px;padding-inline-start:20px}.wwarn ol b{display:inline;font-size:13px}.wwarn li{margin:3px 0}.wwarn>span{display:block;color:#6b5200}.langchips label .fl{font-size:18px}
 .vcard{padding:0;overflow:hidden}
 .vhead{display:flex;align-items:center;gap:14px;padding:18px 20px;border-bottom:1px solid var(--line);background:linear-gradient(120deg,#f4f1ff,#e9fbff)}
 .vcard.ok .vhead{background:linear-gradient(120deg,#e9fff0,#f0fff8)}
@@ -898,7 +898,7 @@ const setTop=(t,sub='',acts='')=>{$('#pgTitle').innerHTML=esc(t)+(sub?`<small>${
 function topLive(){if(!C||!C.slug)return '';const live=C.status==='live',ended=C.status==='ended';
   const pv=`<a class="b s" href="/c/${C.slug}" target="_blank">${live||ended?'צפייה בדף ↗':'תצוגה מקדימה ↗'}</a>`;
   if(ended)return `<span class="stchip done">הקמפיין הסתיים</span>${pv}`;
-  if(live)return `<span class="stchip live"><i></i>באוויר</span>${pv}`;
+  if(live)return `<button type="button" class="stchip live" onclick="liveMenu()" title="לחצו לשינוי מצב הקמפיין"><i></i>באוויר</button>${pv}`;
   return `<span class="stchip test" title="התרומות בדף הן תרומות בדיקה בלבד">מצב בדיקה</span>${pv}<button class="b p" onclick="goLive()">🚀 עלייה לאוויר</button>`}
 const pages={};
 
@@ -1297,6 +1297,14 @@ function connStatus(r){const c=$('#connCard');if(!c)return;c.classList.toggle('o
 function ago(s){if(!s)return'';const m=Math.round((Date.now()-new Date(s.replace(' ','T')+'Z'))/6e4);return m<1?'עכשיו':m<60?`לפני ${m} דק׳`:m<1440?`לפני ${Math.round(m/60)} שעות`:`לפני ${Math.round(m/1440)} ימים`}
 async function reconcile(){toast('מסנכרן…');try{const r=await api(`/campaigns/${C.id}/reconcile`,{method:'POST'});toast(`נשלפו ${r.pulled} עסקאות · אומתו ${r.verified} · הושלמו ${r.recovered}`)}catch{}}
 async function forceLive(){if(!confirm('להעלות לאוויר בלי סליקה? הדף יהיה ציבורי עם הסכומים והתורמים, וכפתורי התרומה יוסתרו. תרומות הבדיקה יימחקו.'))return;await api(`/campaigns/${C.id}/status`,{method:'POST',body:{status:'live',clearTest:true,force:true}});toast('🚀 באוויר (בלי תרומות אונליין)');pages.c_payment()}
+function liveMenu(){modal(`<h3 style="margin:0 0 4px">הקמפיין באוויר</h3><div class="small muted" style="margin-bottom:12px">הדף פתוח לתרומות אמיתיות. אפשר לעצור אותו בכל רגע:</div>
+  <div class="grid" style="gap:10px">
+    <div class="card" style="padding:14px"><b>⏸ הורדה מהאוויר</b><div class="small muted" style="margin:4px 0 10px">הדף יפסיק להיות זמין לתורמים: מי שייכנס לקישור יראה ״הקמפיין אינו פעיל כרגע״. הקמפיין יחזור למצב בדיקה, התרומות שהתקבלו נשמרות, ואפשר להעלות אותו לאוויר שוב בכל רגע.</div><button class="b" onclick="offAirGo()">הורדה מהאוויר</button></div>
+    <div class="card" style="padding:14px"><b>🏁 סיום הקמפיין</b><div class="small muted" style="margin:4px 0 10px">הדף יישאר באוויר ויציג שהקמפיין הסתיים, עם התוצאות ובלי אפשרות לתרום. מתאים לסיום אמיתי של גיוס.</div><button class="b" onclick="endGo()">סיום הקמפיין</button></div>
+  </div>`,'min(560px,94vw)')}
+async function setLiveState(s,msg){try{await api(`/campaigns/${C.id}/status`,{method:'POST',body:{status:s}});closeModal();C=await api('/campaigns/'+C.id);toast(msg);route()}catch(e){toast(e.message||'לא הצלחנו לעדכן')}}
+const offAirGo=()=>confirm('להוריד את הקמפיין מהאוויר?\n\nהדף יפסיק להיות זמין לתורמים והקמפיין יחזור למצב בדיקה. התרומות שהתקבלו נשמרות.')&&setLiveState('test','הקמפיין ירד מהאוויר');
+const endGo=()=>confirm('לסיים את הקמפיין?\n\nהדף יישאר באוויר ויציג שהגיוס הסתיים, בלי אפשרות לתרום.')&&setLiveState('ended','הקמפיין הסתיים');
 async function goLive(){if(C.status==='live')return toast('הקמפיין כבר באוויר');
   const admin=U.role==='admin',st=C.settings||{},P=(C.provider||{}).type||'test';
   const bl=admin?null:await api('/billing?campaignId='+C.id).catch(()=>null);const B=[];

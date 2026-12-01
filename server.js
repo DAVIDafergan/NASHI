@@ -564,6 +564,11 @@ app.post('/api/campaigns/:id/status', auth, own, (req, res) => {
   if (s === 'live' && req.user.role !== 'admin') { const st = J(req.c.settings); if (st.providerOk !== provFp(PV_(req.c.provider))) return res.status(409).json({ error: 'פרטי הסליקה בבדיקה אצלנו: מוודאים שחשבון הסליקה רשום על שם העמותה. בדרך כלל עד יום עסקים, ונעדכן במייל.', code: 'provider' }); }
   if (s === 'live' && req._bindPlan) { const n = String((J(req.c.settings).org || {}).number || ''); if (n) db.prepare("UPDATE users SET plan_org=? WHERE id=? AND COALESCE(plan_org,'')=''").run(n, req.user.oid); }
   if (s === 'live' && req.body?.clearTest) db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id);
+  // a campaign taken off the air goes back to test AND stops being public; publishing again brings it back
+  if ((s === 'test' && req.c.status === 'live') || (s === 'live' && J(req.c.settings).offAir)) {
+    const st = J(req.c.settings); if (s === 'live') delete st.offAir; else st.offAir = true;
+    db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(st), req.c.id); pubCache.clear();
+  }
   let clamped = '';
   if (s === 'live') { if (!req.c.live_at) { req.c.live_at = new Date().toISOString().slice(0, 19).replace('T', ' '); db.prepare('UPDATE campaigns SET live_at=? WHERE id=?').run(req.c.live_at, req.c.id); }
     const L = campLimit(req.c); if (L && (!req.c.end_at || String(req.c.end_at).slice(0, 16) > L.maxEnd)) { db.prepare('UPDATE campaigns SET end_at=? WHERE id=?').run(L.maxEnd, req.c.id); clamped = L.maxEnd; } }
@@ -840,8 +845,11 @@ app.get('/api/c/:slug', (req, res, next) => {
   res.json = obj => { if (res.statusCode === 200 && obj && obj.campaign) { const body = JSON.stringify(obj); if (pubCache.size > 500) pubCache.clear(); pubCache.set(key, { t: Date.now(), body, cid: obj.campaign.id }); res.setHeader('Content-Type', 'application/json; charset=utf-8'); return res.send(body); } return json(obj); };
   next();
 });
+// the owner and we can still open a campaign that was taken off the air; nobody else can
+const offAir = (req, c) => { if (!J(c.settings).offAir) return false; const u = user(req); return !(u && (u.role === 'admin' || u.oid === c.user_id)); };
 app.get('/api/c/:slug', (req, res) => {
   const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404);
+  if (offAir(req, c)) return bad(res, 'not found', 404);
   const test = isTest(c); const s = J(c.settings); const paused = !!s.adminPaused; for (const k of ADMIN_KEYS) delete s[k];
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   res.json({
@@ -1609,6 +1617,7 @@ app.get('/c/:slug/widget', (_, res) => res.sendFile(pub('widget.html')));
 let cHtmlC = { m: 0, v: '' }; const cHtml = () => { const m = fs.statSync(pub('c.html')).mtimeMs; if (m !== cHtmlC.m) cHtmlC = { m, v: fs.readFileSync(pub('c.html'), 'utf8') }; return cHtmlC.v; };
 app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   const c = getC(req.params.slug); if (!c) return res.status(404).sendFile(pub('404.html'));
+  if (offAir(req, c)) return res.status(404).type('html').send(`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>הקמפיין אינו פעיל · GiveIL</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#faf9f7;color:#1c1917;font:400 16px/1.6 system-ui,'Segoe UI',Arial,sans-serif;padding:24px}.b{max-width:420px;text-align:center;background:#fff;border:1px solid #e7e4e0;border-radius:20px;padding:34px 28px;box-shadow:0 20px 40px -30px rgba(0,0,0,.4)}img{width:38px;margin-bottom:14px}h1{font-size:21px;margin:0 0 8px}p{margin:0 0 18px;color:#6b6762;font-size:15px}a{display:inline-block;background:#1c1917;color:#fff;text-decoration:none;font-weight:700;padding:12px 22px;border-radius:999px;font-size:15px}</style><div class="b"><img src="/logo.svg" alt="GiveIL"><h1>הקמפיין אינו פעיל כרגע</h1><p>הקמפיין הזה אינו פתוח לתרומות ברגע זה. אם הגעתם מקישור שקיבלתם, נסו שוב מאוחר יותר או פנו למי ששיתף אתכם.</p><a href="/">לאתר GiveIL</a></div></html>`);
   pageView(req, 'c:' + c.id);
   if (req.params.team && !BOT.test(req.get('user-agent') || '')) try { // ambassador link: count each visitor once (per browser)
     const t = db.prepare('SELECT id FROM teams WHERE campaign_id=? AND slug=?').get(c.id, String(req.params.team));
