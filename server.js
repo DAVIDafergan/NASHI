@@ -512,8 +512,9 @@ app.post('/api/campaigns', auth, (req, res) => {
 });
 // ---- launch offer: for a fixed window, the first N nonprofits that contact us on WhatsApp get one campaign's platform fee waived ----
 // Started and stopped by the admin. Nothing is automatic: the admin grants each place to a campaign (which marks it paid), one per account.
-const promoGet = () => { const p = getKV('promo5') || {}; return { start: +p.start || 0, hours: +p.hours || 24, slots: +p.slots || 5, claims: Array.isArray(p.claims) ? p.claims : [] }; };
-const promoState = () => { const p = promoGet(); const endsAt = p.start ? p.start + p.hours * 36e5 : 0; const left = Math.max(0, p.slots - p.claims.length); return { active: !!p.start && Date.now() < endsAt, endsAt, slots: p.slots, left, hours: p.hours }; };
+const promoGet = () => { const p = getKV('promo5') || {}; return { start: +p.start || 0, hours: +p.hours || 24, slots: +p.slots || 5, reserved: Math.max(0, +p.reserved || 0), claims: Array.isArray(p.claims) ? p.claims : [] }; };
+// reserved = places the admin already promised to someone who contacted us, before that campaign exists in the system
+const promoState = () => { const p = promoGet(); const endsAt = p.start ? p.start + p.hours * 36e5 : 0; const left = Math.max(0, p.slots - p.claims.length - p.reserved); return { active: !!p.start && Date.now() < endsAt, endsAt, slots: p.slots, left, reserved: p.reserved, given: p.claims.length, hours: p.hours }; };
 app.get('/api/promo', (_, res) => { res.set('Cache-Control', 'no-store'); res.json(promoState()); });
 app.get('/api/admin/promo', auth, admOnly, (_, res) => {
   const p = promoGet(); const row = cid => db.prepare('SELECT c.id,c.title,u.org,u.email FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.id=?').get(cid) || {};
@@ -522,16 +523,17 @@ app.get('/api/admin/promo', auth, admOnly, (_, res) => {
 });
 app.post('/api/admin/promo', auth, admOnly, (req, res) => {
   const b = req.body || {}; const p = promoGet();
-  if (b.action === 'start') { if (promoState().active) return bad(res, 'המבצע כבר פעיל'); setKV('promo5', { start: Date.now(), hours: Math.min(168, Math.max(1, +b.hours || 24)), slots: Math.min(50, Math.max(1, +b.slots || 5)), claims: [] }); }
+  if (b.action === 'start') { if (promoState().active) return bad(res, 'המבצע כבר פעיל'); setKV('promo5', { start: Date.now(), hours: Math.min(168, Math.max(1, +b.hours || 24)), slots: Math.min(50, Math.max(1, +b.slots || 5)), reserved: 0, claims: [] }); }
   else if (b.action === 'stop') { setKV('promo5', { ...p, start: 0 }); }
   else if (b.action === 'grant') {
     const c = db.prepare('SELECT id,title,user_id,paid FROM campaigns WHERE id=?').get(+b.cid); if (!c) return bad(res, 'קמפיין לא נמצא');
     if (p.claims.length >= p.slots) return bad(res, 'כל המקומות נוצלו'); if (p.claims.some(x => x.uid === c.user_id)) return bad(res, 'העמותה הזאת כבר קיבלה קמפיין במבצע');
-    db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(c.id); p.claims.push({ uid: c.user_id, cid: c.id, at: Date.now() }); setKV('promo5', p);
+    db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(c.id); p.claims.push({ uid: c.user_id, cid: c.id, at: Date.now() }); if (p.reserved > 0) p.reserved--; setKV('promo5', p);
     logEvent('billing.paid', { uid: c.user_id, cid: c.id, msg: `קמפיין חינם במבצע (${p.claims.length}/${p.slots}) · ${c.title}` });
   }
   else if (b.action === 'revoke') { const i = p.claims.findIndex(x => x.cid === +b.cid); if (i < 0) return bad(res, 'לא נמצא'); db.prepare('UPDATE campaigns SET paid=0 WHERE id=?').run(+b.cid); p.claims.splice(i, 1); setKV('promo5', p); }
-  else if (b.action === 'slots') { const n = Math.min(50, Math.max(p.claims.length || 1, +b.slots || 0)); setKV('promo5', { ...p, slots: n }); }
+  else if (b.action === 'slots') { const n = Math.min(50, Math.max(p.claims.length || 1, +b.slots || 0)); setKV('promo5', { ...p, slots: n, reserved: Math.min(p.reserved, Math.max(0, n - p.claims.length)) }); }
+  else if (b.action === 'reserved') { const n = Math.min(Math.max(0, p.slots - p.claims.length), Math.max(0, +b.reserved || 0)); setKV('promo5', { ...p, reserved: n }); }
   else return bad(res, 'פעולה לא מוכרת');
   res.json(promoState());
 });
