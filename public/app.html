@@ -109,6 +109,9 @@ main{min-width:0;padding:22px clamp(14px,3vw,36px) 100px}
 .top h1{font-size:24px;font-weight:900}
 .top h1 small{display:block;font-size:13px;color:var(--mut);font-weight:400}
 .top .acts{display:flex;gap:8px;flex-wrap:wrap}
+#pgActs{margin-inline-start:auto}
+.top .acts.camp{align-items:center;border-inline-start:1.5px solid var(--line2,var(--line));padding-inline-start:16px;margin-inline-start:8px}
+#pgActs:empty+.camp{border:0;padding:0}
 .page{display:none}.page.on{display:block;animation:fade .3s}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}}
 .burger{display:none}
@@ -300,7 +303,9 @@ input[type=datetime-local],input[type=date],input[type=time]{width:100%;min-widt
   .ctabs a svg{width:15px;height:15px}
   .ctabs a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .burger{display:none}
-  .top{display:block;margin-bottom:14px}
+  .top{display:flex;flex-direction:column;align-items:stretch;margin-bottom:14px}
+  .top .acts.camp{order:1;border:0;padding:0;margin-top:10px;flex-wrap:wrap}
+  #pgActs{order:2;margin-inline-start:0}
   .top h1{font-size:21px;line-height:1.2}
   .top .acts{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:10px -14px 0;padding:0 14px 4px;gap:8px}
   .top .acts::-webkit-scrollbar{display:none}
@@ -700,7 +705,7 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   <nav class="ctabs" id="ctabs" hidden></nav>
   <div id="gxBar" aria-hidden="true"><i></i></div><div id="gxWel" aria-live="polite"><div class="w"><img src="/logo.svg" alt=""><h2 id="gxWelT">ברוכים הבאים</h2><p>מכינים לכם את החשבון…</p><div class="ln"><i></i></div></div></div>
   <div class="savebar" id="saveBar" role="status"><i></i><b>יש שינויים שלא נשמרו</b><button class="b gh" id="sbUndo">ביטול</button><button class="b p" id="sbSave">שמירה</button></div>
-  <div class="top" id="topbar"><div style="display:flex;gap:10px;align-items:center"><button class="b s burger" onclick="drawer(true)">☰</button><h1 id="pgTitle"></h1></div><div class="acts" id="pgActs"></div></div>
+  <div class="top" id="topbar"><div style="display:flex;gap:10px;align-items:center"><button class="b s burger" onclick="drawer(true)">☰</button><h1 id="pgTitle"></h1></div><div class="acts" id="pgActs"></div><div class="acts camp" id="pgCamp"></div></div>
   <div id="content" role="main"></div>
 </main>
 </div>
@@ -874,7 +879,7 @@ const TK=k=>'gx_tour_'+(U?.id||0)+'_'+k;const tget=k=>{try{return localStorage.g
 const vis=e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
 const tfind=sel=>{for(const q of sel.split(',')){const e=[...document.querySelectorAll(q.trim())].find(vis);if(e)return e}return null};
 let TR=null;
-function tourAuto(k){$('.thelp')?.remove();if(!TOURS[k]||U.sub)return;const a=$('#pgActs');if(a)a.insertAdjacentHTML('afterbegin',`<button class="b s thelp" onclick="tour('${k}',1)" title="הדרכה לעמוד הזה" aria-label="הדרכה לעמוד הזה">❔<span class="tx"> הדרכה</span></button>`);if(tget('gx_tour_off')||tget(TK(k)))return;setTimeout(()=>tour(k),450)}
+function tourAuto(k){$('.thelp')?.remove();if(!TOURS[k]||U.sub)return;const a=$('#pgCamp')||$('#pgActs');if(a)a.insertAdjacentHTML('afterbegin',`<button class="b s thelp" onclick="tour('${k}',1)" title="הדרכה לעמוד הזה" aria-label="הדרכה לעמוד הזה">❔<span class="tx"> הדרכה</span></button>`);if(tget('gx_tour_off')||tget(TK(k)))return;setTimeout(()=>tour(k),450)}
 function tour(k,force){tourEnd();const steps=TOURS[k].filter(x=>!x.s||tfind(x.s));if(!steps.length)return;TR={k,steps,i:0};
   document.body.insertAdjacentHTML('beforeend','<div class="tr-ov" id="trOv"></div><div class="tr-hole" id="trHole"></div><div class="tr-pop" id="trPop" role="dialog" aria-live="polite"></div>');
   $('#trOv').onclick=()=>tourGo(1);addEventListener('resize',tourPos);addEventListener('keydown',tourKey);tourShow()}
@@ -897,7 +902,7 @@ function tourOff(){tset('gx_tour_off','1');tourDone();toast('בלי הדרכות
 function nextNudge(){if(!C)return;const cur=(location.hash.split('/')[3]||'').split('?')[0];const nx=FLOW[FLOW.indexOf(cur)+1];if(!nx||tget('gx_nudge_off'))return;$('#trNx')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div class="tr-nx" id="trNx"><span>✓ נשמר</span><a href="#/c/${C.id}/${nx}" onclick="$('#trNx').remove()">הבא: ${FNAME[nx]} ←</a><button aria-label="סגירה" onclick="this.parentElement.remove()">×</button></div>`);requestAnimationFrame(()=>$('#trNx')?.classList.add('on'));setTimeout(()=>$('#trNx')?.classList.remove('on'),9000)}
 addEventListener('hashchange',()=>{$('#trNx')?.remove();tourEnd()});
-const setTop=(t,sub='',acts='')=>{$('#pgTitle').innerHTML=esc(t)+(sub?`<small>${sub}</small>`:'');$('#pgActs').innerHTML=topLive()+acts};
+const setTop=(t,sub='',acts='')=>{$('#pgTitle').innerHTML=esc(t)+(sub?`<small>${sub}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive()};
 // the campaign's state and the way to publish it are on every screen, next to the preview
 function topLive(){if(!C||!C.slug)return '';const live=C.status==='live',ended=C.status==='ended';
   const pv=`<a class="b s" href="/c/${C.slug}" target="_blank">${live||ended?'צפייה בדף ↗':'תצוגה מקדימה ↗'}</a>`;
