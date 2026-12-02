@@ -926,6 +926,12 @@ app.get('/api/c/:slug', (req, res, next) => {
   res.json = obj => { if (res.statusCode === 200 && obj && obj.campaign) { const body = JSON.stringify(obj); if (pubCache.size > 500) pubCache.clear(); pubCache.set(key, { t: Date.now(), body, cid: obj.campaign.id }); res.setHeader('Content-Type', 'application/json; charset=utf-8'); return res.send(body); } return json(obj); };
   next();
 });
+// who is raising the money: the registered name and number of the nonprofit, shown on every campaign page
+const orgOf = c => {
+  const u = db.prepare('SELECT org,org_name,org_number FROM users WHERE id=?').get(c.user_id) || {};
+  const name = String(u.org_name || u.org || '').trim(), number = String(u.org_number || '').trim().slice(0, 20);
+  return name || number ? { name, number } : null;
+};
 // the owner and we can still open a campaign that was taken off the air; nobody else can
 const offAir = (req, c) => { if (!J(c.settings).offAir) return false; const u = user(req); return !(u && (u.role === 'admin' || u.oid === c.user_id)); };
 app.get('/api/c/:slug', (req, res) => {
@@ -934,7 +940,7 @@ app.get('/api/c/:slug', (req, res) => {
   const test = isTest(c); const s = J(c.settings); const paused = !!s.adminPaused; for (const k of ADMIN_KEYS) delete s[k];
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   res.json({
-    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly },
+    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly, org: orgOf(c) },
     levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,(SELECT COUNT(*) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id),
     teams: teamStats(c, test), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
     stats: stats(c, test),
@@ -1847,6 +1853,9 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   html = html.replace('<h1 id="title"></h1>', `<h1 id="title">${esc(c.title)}</h1>`)
     .replace('<p id="subtitle"></p>', `<p id="subtitle">${esc(c.subtitle || '')}</p>`)
     .replace('<div class="story clamp" id="story"></div>', `<div class="story clamp" id="story">${story}</div>`);
+  const o = orgOf(c), byOrg = { he: ['הקמפיין מנוהל על ידי', 'ע״ר'], en: ['This campaign is run by', 'Reg. no.'], ar: ['هذه الحملة تديرها', 'رقم الجمعية'], fr: ['Campagne menée par', 'No d’enregistrement'], es: ['Campaña gestionada por', 'N.º de registro'] }[c.lang] || ['הקמפיין מנוהל על ידי', 'ע״ר'];
+  if (o && (o.name || o.number)) html = html.replace('<div class="orgl" id="orgLine" hidden></div>',
+    `<div class="orgl" id="orgLine">${byOrg[0]} ${o.name ? `<b>${esc(o.name)}</b>` : ''}${o.name && o.number ? ' · ' : ''}${o.number ? `<span>${byOrg[1]} ${esc(o.number)}</span>` : ''}</div>`);
   res.setHeader('Cache-Control', 'no-cache'); res.send(html);
 });
 app.get(['/app', '/app/*'], (_, res) => res.sendFile(pub('app.html')));
