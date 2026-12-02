@@ -691,7 +691,7 @@ app.post('/api/campaigns/:id/donations/bulk', auth, own, (req, res) => {
 
 app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT test FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
-app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, unverified: ['tranzila', 'morning', 'kesher'].includes(k) }))));
+app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, unverified: ['tranzila', 'morning'].includes(k) }))));
 
 // ---------- superadmin ----------
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
@@ -1046,9 +1046,31 @@ app.all('/pay/g/:type/notify/:token', limit(240, 60000), async (req, res) => {
   res.send('OK');
   try { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); await gwSettle(d, c, { ...req.query, ...(req.body || {}) }, req.originalUrl.split('?')[1] || ''); } catch (e) { logEvent('pay.error', { level: 'error', cid: d.campaign_id, msg: `${req.params.type} notify: ${e.message}` }); }
 });
+// Kesher's webhook is set once per company (הגדרות חברה ← שירותי CRM ← webhook), so it carries no donation
+// of ours in the path. We find the donation by the gx-d-<id> we send with every payment, and the payload is
+// only a trigger: the amount and the status are read back from Kesher's own server before anything is counted.
+app.all('/pay/kesher/webhook', limit(600, 60000), async (req, res) => {
+  res.send('OK');
+  try {
+    const body = { ...(req.query || {}), ...(req.body || {}) }; let tag = '', tn = '';
+    (function walk(v, depth) {
+      if (!v || depth > 6) return;
+      if (typeof v === 'string') { const m = /^gx-d-(\d+)$/.exec(v.trim()); if (m) tag = tag || v.trim(); return; }
+      if (typeof v !== 'object') return;
+      if (v.NumTransaction) tn = tn || String(v.NumTransaction);
+      for (const k of Object.keys(v)) walk(v[k], depth + 1);
+    })(body, 0);
+    if (!tag) return;
+    const d = db.prepare("SELECT d.* FROM donations d WHERE d.id=? AND d.provider='kesher' AND d.status='pending'").get(+tag.slice(5));
+    if (!d) return;
+    const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
+    await gwSettle(d, c, tn ? { transactionNumber: tn } : {});
+  } catch (e) { logEvent('pay.error', { level: 'error', msg: 'kesher webhook: ' + e.message }); }
+});
 // donors who paid and closed the tab: poll the processors that have a lookup by our stored session id
 async function reconcileGateways() {
-  const rows = db.prepare("SELECT d.* FROM donations d WHERE d.status='pending' AND d.test=0 AND d.ref!='' AND d.provider IN ('cardcom','payplus','payme','zcredit') AND d.created > datetime('now','-2 days') AND d.created < datetime('now','-3 minutes') LIMIT 200").all();
+  // Kesher has no session id of ours to store, so it is looked up by the gx-d-<id> comment we send with every payment
+  const rows = db.prepare("SELECT d.* FROM donations d WHERE d.status='pending' AND d.test=0 AND (d.ref!='' OR d.provider='kesher') AND d.provider IN ('cardcom','payplus','payme','zcredit','kesher') AND d.created > datetime('now','-2 days') AND d.created < datetime('now','-3 minutes') LIMIT 200").all();
   for (const d of rows) { try { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); await gwSettle(d, c, {}); } catch (e) { console.error('gw reconcile', d.id, e.message); } }
 }
 setInterval(() => reconcileGateways().catch(() => { }), 15 * 60e3).unref();
@@ -1258,12 +1280,6 @@ async function provTest(c, req) {
       try { await sumit.ping(cfg); return res.json({ ok: true, msg: `SUMIT אישר את המפתחות (חברה ${cfg.companyId}).` }); } catch (e) { return res.json({ ok: false, msg: e.message }); }
     }
     if (t === 'link') { const ok = /^https:\/\//.test(cfg.url || ''); return res.json({ ok, msg: ok ? 'הקישור תקין. זכרו: אישור התרומות ידני.' : 'הקישור חייב להתחיל ב-https://' }); }
-    if (t === 'kesher') {
-      const id = String(cfg.pageId || '').trim(); if (!/^[\w-]{1,24}$/.test(id)) return res.json({ ok: false, msg: 'חסר מזהה דף תשלום (Page ID) תקין' });
-      const r = await new Promise(resolve => { const q = https.request({ hostname: 'ultra.kesherhk.info', path: `/external/paymentPage/${encodeURIComponent(id)}?total=1`, method: 'GET' }, rs => { rs.resume(); resolve({ status: rs.statusCode }); }); q.on('error', () => resolve({ status: 0 })); q.setTimeout(12000, () => { q.destroy(); resolve({ status: 0 }); }); q.end(); });
-      if (!r.status) return res.json({ ok: false, msg: 'לא הצלחנו להגיע לשרת של קשר. נסו שוב בעוד רגע.' });
-      return res.json({ ok: r.status < 400, msg: r.status < 400 ? 'דף התשלום של קשר נפתח – המזהה נכון. שימו לב: קשר לא מחזירה אישור אוטומטי, ולכן כל תרומה ממתינה לאישור שלכם.' : `קשר החזירה ${r.status} על המזהה הזה – בדקו את מספר דף התשלום.` });
-    }
     return { ok: false, msg: 'ספק לא מוכר' };
   } catch (e) { return { ok: false, msg: e.message }; }
 }
