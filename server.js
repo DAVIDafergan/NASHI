@@ -73,6 +73,7 @@ db.exec("CREATE INDEX IF NOT EXISTS ev_type ON events(type, id)"); db.exec("CREA
 for (const col of ["blocked INTEGER DEFAULT 0", "block_note TEXT DEFAULT ''", "tv INTEGER DEFAULT 0", "last_seen TEXT DEFAULT ''", "last_ip TEXT DEFAULT ''", "logins INTEGER DEFAULT 0"]) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch { } }
 try { db.exec('ALTER TABLE donations ADD COLUMN resumed_from INTEGER'); } catch { }
 try { db.exec('ALTER TABLE donations ADD COLUMN likes INTEGER NOT NULL DEFAULT 0'); } catch { }
+try { db.exec('ALTER TABLE donations ADD COLUMN reminded_at TEXT'); } catch { }
 // one heart per visitor per donation: the visitor id is the cookie the page already carries
 db.exec('CREATE TABLE IF NOT EXISTS likes(donation_id INTEGER NOT NULL, vid TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime(\'now\')), PRIMARY KEY(donation_id,vid))');
 try { db.exec('CREATE INDEX IF NOT EXISTS d_team ON donations(team_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS d_camp ON donations(campaign_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS t_camp ON teams(campaign_id)'); db.exec('CREATE INDEX IF NOT EXISTS d_level ON donations(level_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS d_team_amt ON donations(team_id, status, test, amount)'); db.exec('CREATE INDEX IF NOT EXISTS d_camp_amt ON donations(campaign_id, status, test, amount)'); db.exec('CREATE INDEX IF NOT EXISTS d_feed ON donations(campaign_id, status, test, paid_at)'); } catch { }
@@ -1495,18 +1496,24 @@ app.post('/pay/iframe-done/:token', (req, res) => { // Nedarim Plus iframe repor
 // ---------- messaging (SMS / WhatsApp lists) ----------
 const recipients = (c, audience, byEmail = false, opts = {}) => {
   const test = isTest(c) ? 1 : 0; const seen = new Set(); const out = [];
-  const push = r => { const ph = String(r.phone || '').replace(/\D/g, ''); const em = String(r.email || '').trim().toLowerCase(); const k = byEmail ? em : ph; if (byEmail ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) : ph.length < 9) return; if (seen.has(k)) return; seen.add(k); out.push({ name: r.name, phone: ph, email: em, amount: r.amount || 0, link: r.link || '' }); };
+  const push = r => { const ph = String(r.phone || '').replace(/\D/g, ''); const em = String(r.email || '').trim().toLowerCase(); const k = byEmail ? em : ph; if (byEmail ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) : ph.length < 9) return; if (seen.has(k)) return; seen.add(k); out.push({ name: r.name, phone: ph, email: em, amount: r.amount || 0, link: r.link || '', did: r.did || undefined }); };
   if (audience === 'ambassadors') db.prepare('SELECT name,phone,email,slug FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).forEach(t => push({ ...t, link: '/c/' + c.slug + '/' + t.slug }));
   else if (audience === 'pending' || audience === 'unfinished' || audience === 'selected') {
     const paid = new Set(db.prepare("SELECT phone,email FROM donations WHERE campaign_id=? AND status='paid' AND test=?").all(c.id, test).flatMap(d => [String(d.phone || '').replace(/\D/g, ''), String(d.email || '').toLowerCase()]).filter(x => x.length > 4));
     const ids = audience === 'selected' ? String(opts.ids || '').split(',').map(Number).filter(Boolean) : null;
-    db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token,status FROM donations WHERE campaign_id=? AND test=? AND status IN ('pending','failed') ${ids ? `AND id IN (${ids.map(() => '?').join(',') || 'NULL'})` : ''} ORDER BY id DESC`).all(c.id, test, ...(ids || []))
+    // someone already reminded leaves the waiting list; picking donations by hand can still reach them again
+    db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token,status FROM donations WHERE campaign_id=? AND test=? AND status IN ('pending','failed') ${ids ? '' : 'AND reminded_at IS NULL'} ${ids ? `AND id IN (${ids.map(() => '?').join(',') || 'NULL'})` : ''} ORDER BY id DESC`).all(c.id, test, ...(ids || []))
       .filter(d => ids || !(paid.has(String(d.phone || '').replace(/\D/g, '')) || paid.has(String(d.email || '').toLowerCase())))
-      .forEach(d => push({ ...d, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
+      .forEach(d => push({ ...d, did: d.id, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
   }
   else db.prepare("SELECT name,phone,email,amount FROM donations WHERE campaign_id=? AND status='paid' AND test=? ORDER BY id DESC").all(c.id, test).forEach(push);
   return out;
 };
+// a reminder went out: every unfinished attempt of that person in this campaign is marked, so the list is of people still to reach
+function markReminded(c, rows) {
+  const up = db.prepare("UPDATE donations SET reminded_at=datetime('now') WHERE campaign_id=? AND status IN ('pending','failed') AND reminded_at IS NULL AND (id=? OR (?!='' AND REPLACE(REPLACE(phone,'-',''),' ','')=?) OR (?!='' AND LOWER(email)=?))");
+  for (const r of rows || []) { try { up.run(c.id, r.did || 0, r.phone || '', r.phone || '', r.email || '', r.email || ''); } catch { } }
+}
 // campaign email templates (settings.emails.{thanks,ambassador,update}) with defaults
 function emailTpl(c, kind) {
   const s = J(c.settings); const e = (s.emails || {})[kind] || {}; const url = `${process.env.BASE_URL || ''}/c/${c.slug}`;
@@ -1568,7 +1575,7 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
     res.json({ ok: true, queued: list.length });
     let sent = 0, failed = 0; const owner = db.prepare('SELECT email FROM users WHERE id=?').get(req.user.id) || {};
     const remind = ['unfinished', 'selected', 'pending'].includes(b.audience) && text;
-    for (const r of list) { try { const { subject, html } = remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`) } : renderMail(req.c, b.kind || 'update', r, base(req)); const o = await mail.send({ to: r.email, subject, html, replyTo: owner.email }); if (o.ok) sent++; else failed++; } catch { failed++; } await new Promise(x => setTimeout(x, 120)); }
+    for (const r of list) { try { const { subject, html } = remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`) } : renderMail(req.c, b.kind || 'update', r, base(req)); const o = await mail.send({ to: r.email, subject, html, replyTo: owner.email }); if (o.ok) { sent++; if (remind) markReminded(req.c, [r]); } else failed++; } catch { failed++; } await new Promise(x => setTimeout(x, 120)); }
     return db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   }
   const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length) return bad(res, 'אין נמענים');
@@ -1576,13 +1583,14 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
   if (list.length > 5000) return bad(res, 'עד 5000 נמענים בשליחה אחת');
   const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(?,?,?,?,?,?)').run(req.c.id, req.user.id, ch, b.audience || 'donors', text, list.length);
   let sent = 0, failed = 0, firstErr = '';
-  for (const r of list) { try { await sendSms(cfg, r.phone, fill(text, r, req.c, base(req))); sent++; } catch (e) { failed++; if (!firstErr) firstErr = e.message; } }
+  const isRem = ['unfinished', 'selected', 'pending'].includes(b.audience);
+  for (const r of list) { try { await sendSms(cfg, r.phone, fill(text, r, req.c, base(req))); sent++; if (isRem) markReminded(req.c, [r]); } catch (e) { failed++; if (!firstErr) firstErr = e.message; } }
   db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   res.json({ ok: true, sent, failed, error: firstErr });
 });
 app.get('/api/campaigns/:id/mail-preview', auth, own, (req, res) => { const r = { name: 'ישראל ישראלי', amount: 180, email: req.user.email, link: '/c/' + req.c.slug }; res.type('html').send(renderMail(req.c, String(req.query.kind || 'thanks'), r, base(req)).html); });
 app.post('/api/campaigns/:id/mail-test', auth, own, limit(10, 600000), async (req, res) => { if (!mail.enabled()) return bad(res, 'שליחת מייל עדיין לא מופעלת – נפעיל אותה בקרוב'); const r = { name: req.user.name || 'ישראל', amount: 180, email: req.user.email, link: '/c/' + req.c.slug }; const { subject, html } = renderMail(req.c, String(req.body?.kind || 'thanks'), r, base(req)); const o = await mail.send({ to: req.user.email, subject: '[בדיקה] ' + subject, html }); res.json({ ok: o.ok, to: req.user.email, err: o.ok ? '' : o.body }); });
-app.post('/api/campaigns/:id/messages/log', auth, own, (req, res) => { const b = req.body || {}; db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total,sent) VALUES(?,?,?,?,?,?,?)').run(req.c.id, req.user.id, 'manual', b.audience || 'donors', String(b.text || '').slice(0, 600), +b.total || 0, +b.sent || 0); res.json({ ok: true }); });
+app.post('/api/campaigns/:id/messages/log', auth, own, (req, res) => { const b = req.body || {}; if (b.phone && ['unfinished', 'selected', 'pending'].includes(b.audience)) markReminded(req.c, [{ phone: String(b.phone).replace(/\D/g, '') }]); db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total,sent) VALUES(?,?,?,?,?,?,?)').run(req.c.id, req.user.id, 'manual', b.audience || 'donors', String(b.text || '').slice(0, 600), +b.total || 0, +b.sent || 0); res.json({ ok: true }); });
 
 // ---------- guide (built-in knowledge, no AI) ----------
 const guide = require('./lib/guide');
