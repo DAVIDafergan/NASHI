@@ -751,7 +751,44 @@ app.post('/api/admin/mail/test', auth, adm, limit(5, 600000), async (req, res) =
 });
 app.patch('/api/admin/users/:id', auth, adm, (req, res) => {
   if (req.body?.email_verified !== undefined) db.prepare('UPDATE users SET email_verified=? WHERE id=?').run(req.body.email_verified ? 1 : 0, req.params.id); const b = req.body || {}; db.prepare("UPDATE users SET role=COALESCE(?,role), org_verified=COALESCE(?,org_verified), org_status=CASE WHEN ? IS NULL THEN org_status ELSE 'אומת ידנית' END, org_name=COALESCE(?,org_name) WHERE id=?").run(b.role || null, b.org_verified ?? null, b.org_verified ?? null, b.org_name || null, req.params.id); res.json({ ok: true }); });
-app.delete('/api/admin/users/:id', auth, adm, (req, res) => { if (+req.params.id === req.user.id) return bad(res, 'self'); db.prepare('DELETE FROM users WHERE id=?').run(req.params.id); res.json({ ok: true }); });
+// what disappears with this nonprofit - shown before anything is touched
+const wipePlan = id => {
+  const cids = db.prepare('SELECT id FROM campaigns WHERE user_id=?').all(id).map(c => c.id);
+  const q = cids.length ? `(${cids.map(() => '?').join(',')})` : '(NULL)';
+  const d = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN status='paid' AND test=0 THEN amount END),0) s, COALESCE(SUM(CASE WHEN status='paid' AND test=0 THEN 1 END),0) paid FROM donations WHERE campaign_id IN ${q}`).get(...cids);
+  return {
+    cids, campaigns: cids.length, live: db.prepare(`SELECT COUNT(*) n FROM campaigns WHERE user_id=? AND status='live'`).get(id).n,
+    donations: d.n, paid: d.paid, raised: d.s,
+    contracts: db.prepare('SELECT COUNT(*) n FROM contracts WHERE user_id=?').get(id).n,
+    payments: db.prepare('SELECT COUNT(*) n FROM payments WHERE user_id=?').get(id).n,
+    events: db.prepare('SELECT COUNT(*) n FROM events WHERE user_id=?').get(id).n,
+  };
+};
+app.get('/api/admin/users/:id/wipe', auth, adm, (req, res) => { const u = db.prepare('SELECT id,email,org_name,org,name,role FROM users WHERE id=?').get(req.params.id); if (!u) return bad(res, 'not found', 404); const p = wipePlan(u.id); delete p.cids; res.json({ user: u, plan: p, self: +req.params.id === req.user.id }); });
+app.delete('/api/admin/users/:id', auth, adm, (req, res) => {
+  const id = +req.params.id; if (id === req.user.id) return bad(res, 'אי אפשר למחוק את המשתמש שלכם');
+  const u = db.prepare('SELECT id,email,name,org,org_name,role FROM users WHERE id=?').get(id); if (!u) return bad(res, 'not found', 404);
+  if (u.role === 'admin') return bad(res, 'אי אפשר למחוק מנהל פלטפורמה. הורידו קודם את ההרשאה.');
+  const name = String((u.org_name || u.org || u.name || u.email) || '').trim();
+  if (String(req.body?.confirm || '').trim() !== name) return bad(res, 'כדי למחוק יש להקליד את שם העמותה בדיוק: ' + name);
+  const p = wipePlan(id);
+  if (p.paid && !req.body?.force) return bad(res, `לעמותה הזו יש ${p.paid} תרומות שנגבו (₪${p.raised}). מחיקה תמחק גם אותן ואת כל התיעוד שלהן.`, 409);
+  db.transaction(() => {
+    const q = p.cids.length ? `(${p.cids.map(() => '?').join(',')})` : '(NULL)';
+    if (p.cids.length) db.prepare(`DELETE FROM likes WHERE donation_id IN (SELECT id FROM donations WHERE campaign_id IN ${q})`).run(...p.cids);
+    db.prepare('DELETE FROM contracts WHERE user_id=?').run(id);
+    db.prepare('DELETE FROM payments WHERE user_id=?').run(id);
+    db.prepare('DELETE FROM messages WHERE user_id=?').run(id);
+    db.prepare('DELETE FROM resets WHERE user_id=?').run(id);
+    db.prepare('UPDATE visitors SET uid=NULL WHERE uid=?').run(id);
+    if (p.cids.length) db.prepare(`DELETE FROM events WHERE campaign_id IN ${q}`).run(...p.cids);
+    db.prepare('DELETE FROM events WHERE user_id=?').run(id);
+    db.prepare('DELETE FROM users WHERE id=?').run(id); // campaigns, donations, levels, teams, matchers, updates and events cascade
+  })();
+  ev(req, 'admin.user_deleted', { level: 'warn', msg: name + ' נמחקה לצמיתות', meta: { campaigns: p.campaigns, donations: p.donations, raised: p.raised } });
+  console.log('admin wipe', JSON.stringify({ by: req.user.id, campaigns: p.campaigns, donations: p.donations, raised: p.raised }));
+  res.json({ ok: true, removed: p });
+});
 app.post('/api/admin/campaigns/:id/status', auth, adm, (req, res) => { const st = ['draft', 'test', 'live', 'ended'].includes(req.body?.status) ? req.body.status : 'draft'; db.prepare('UPDATE campaigns SET status=? WHERE id=?').run(st, req.params.id); ev(req, 'admin.campaign_status', { cid: +req.params.id, msg: '→ ' + st }); res.json({ ok: true }); });
 
 // ---------- superadmin: live control room ----------
@@ -1750,7 +1787,23 @@ app.get('/og/c/:slug.jpg', async (req, res) => {
 { const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub }); evHook = ev.forward; }
 require('./lib/builder')(app, { bad, limit, BOT, logEvent });
 app.get('/build', (req, res) => res.sendFile(pub('build.html')));
-app.use(express.static(pub(''), { maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); else if (/[\\/]ev[\\/]/.test(p)) res.setHeader('Cache-Control', 'public, max-age=604800'); } }));
+// the homepage carries real links to every live campaign, so a crawler reaches them by following links
+// and not only through the sitemap. The page's own script replaces these with the full cards on load.
+let homeC = { k: '', html: '' };
+app.get('/', (req, res) => {
+  let rows = []; try { rows = db.prepare("SELECT slug,title,cover,settings FROM campaigns WHERE status='live' ORDER BY id DESC").all(); } catch { }
+  rows = rows.filter(c => !J(c.settings).demo).concat(rows.filter(c => J(c.settings).demo));
+  const src = fs.readFileSync(pub('index.html'), 'utf8');
+  const k = src.length + '|' + rows.map(c => c.slug + ':' + c.title).join('|');
+  if (homeC.k !== k) {
+    const at = s => String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    const links = rows.slice(0, 60).map(c => `<a class="cgc" href="/c/${at(c.slug)}"><div class="im"${c.cover ? ` style="background-image:url('${at(String(c.cover).replace(/['"()\\]/g, ''))}')"` : ''}></div><div class="bd"><h3>${at(c.title)}</h3></div></a>`).join('');
+    homeC = { k, html: src.replace('<div class="cg" id="cg"></div>', `<div class="cg" id="cg">${links}</div>`) };
+  }
+  res.setHeader('Cache-Control', 'no-cache'); res.type('html').send(homeC.html);
+});
+app.get('/index.html', (_, res) => res.redirect(301, '/'));
+app.use(express.static(pub(''), { index: false, maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); else if (/[\\/]ev[\\/]/.test(p)) res.setHeader('Cache-Control', 'public, max-age=604800'); } }));
 app.get('/c/:slug/screen', (_, res) => res.sendFile(pub('screen.html')));
 app.get('/c/:slug/widget', (_, res) => res.sendFile(pub('widget.html')));
 let cHtmlC = { m: 0, v: '' }; const cHtml = () => { const m = fs.statSync(pub('c.html')).mtimeMs; if (m !== cHtmlC.m) cHtmlC = { m, v: fs.readFileSync(pub('c.html'), 'utf8') }; return cHtmlC.v; };
@@ -1768,13 +1821,31 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   const img = `${base(req)}/og/c/${encodeURIComponent(c.slug)}.jpg?v=${ogVer(c)}`;
   const st = J(c.settings); const langs = st.langs && st.langs.length ? st.langs : [c.lang || 'he'];
   let auto = c.lang || 'he'; if (st.autoLang !== false) { const al = String(req.headers['accept-language'] || '').toLowerCase().split(',').map(x => x.split(';')[0].trim().slice(0, 2)); const hit = al.find(l => langs.includes(l)); if (hit) auto = hit; } if (!/^[a-z]{2}$/.test(auto)) auto = 'he';
-  html = html.replace('<html lang="he" dir="rtl">', `<html lang="he" dir="rtl" data-auto-lang="${auto}">`);
+  html = html.replace('<html lang="he" dir="rtl">', `<html lang="${/^[a-z]{2}$/.test(c.lang || '') ? c.lang : 'he'}" dir="${['en', 'fr', 'es'].includes(c.lang) ? 'ltr' : 'rtl'}" data-auto-lang="${auto}">`);
+  // what the campaign is, in the language search engines read: who is raising, for what, how much and in which currency
+  const owner = db.prepare('SELECT org,org_name,org_number,website FROM users WHERE id=?').get(c.user_id) || {};
+  const org = String(st.contact?.org || owner.org_name || owner.org || '').trim(), url = base(req) + '/c/' + c.slug;
+  const raised = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=0").get(c.id).s;
+  const ld = c.status !== 'live' || req.query.embed ? '' : `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org', '@type': 'WebPage', name: c.title, description: c.subtitle || '', url, inLanguage: c.lang || 'he',
+    primaryImageOfPage: { '@type': 'ImageObject', url: img },
+    isPartOf: { '@type': 'WebSite', name: 'GiveIL', url: base(req) },
+    ...(org ? { about: { '@type': 'NGO', name: org, ...(owner.org_number ? { identifier: String(owner.org_number) } : {}), ...(owner.website && safeUrl(owner.website) ? { sameAs: [safeUrl(owner.website)] } : {}) } } : {}),
+    potentialAction: { '@type': 'DonateAction', name: st.ctaText || 'תרומה', target: { '@type': 'EntryPoint', urlTemplate: url, inLanguage: c.lang || 'he', actionPlatform: ['https://schema.org/DesktopWebPlatform', 'https://schema.org/MobileWebPlatform'] }, ...(org ? { recipient: { '@type': 'NGO', name: org } } : {}) },
+    ...(c.goal ? { mainEntity: { '@type': 'MonetaryGrant', name: c.title, amount: { '@type': 'MonetaryAmount', currency: c.currency || 'ILS', value: raised }, ...(org ? { funder: { '@type': 'NGO', name: org } } : {}) } } : {}),
+  }).replace(/</g, '\\u003c')}</script>`;
   // one address per campaign in search: the embedded/translated variants and unpublished campaigns stay out of the index
-  html = html.replace('<!--META-->', `<link rel="canonical" href="${esc(base(req) + '/c/' + c.slug)}">${req.query.embed || c.status !== 'live' ? '<meta name="robots" content="noindex">' : ''}<title>${esc(c.title)}</title><meta name="description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:title" content="${esc(c.title)}"><meta property="og:description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:secure_url" content="${esc(img)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${esc(base(req) + '/c/' + c.slug)}"><meta property="og:site_name" content="GiveIL"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(img)}"><meta property="og:type" content="website"><meta name="theme-color" content="${esc(c.color)}">`).replace('<html lang="he" dir="rtl">', `<html lang="${c.lang}" dir="${c.lang === 'en' ? 'ltr' : 'rtl'}" data-auto-lang="${auto}">`);
+  html = html.replace('<!--META-->', `<link rel="canonical" href="${esc(base(req) + '/c/' + c.slug)}">${req.query.embed || c.status !== 'live' ? '<meta name="robots" content="noindex">' : ''}<title>${esc(c.title)}</title><meta name="description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:title" content="${esc(c.title)}"><meta property="og:description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:secure_url" content="${esc(img)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${esc(base(req) + '/c/' + c.slug)}"><meta property="og:site_name" content="GiveIL"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(img)}"><meta property="og:type" content="website"><meta name="theme-color" content="${esc(c.color)}">${ld}`);
+  // the words of the campaign, in the page itself: a crawler reads them without running any javascript,
+  // and the browser replaces them with the very same text as soon as the page's own script runs.
+  const story = String(c.story || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean).slice(0, 60)
+    .map(p => `<p>${esc(p).replace(/\*\*([^*]+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>')}</p>`).join('');
+  html = html.replace('<h1 id="title"></h1>', `<h1 id="title">${esc(c.title)}</h1>`)
+    .replace('<p id="subtitle"></p>', `<p id="subtitle">${esc(c.subtitle || '')}</p>`)
+    .replace('<div class="story clamp" id="story"></div>', `<div class="story clamp" id="story">${story}</div>`);
   res.setHeader('Cache-Control', 'no-cache'); res.send(html);
 });
 app.get(['/app', '/app/*'], (_, res) => res.sendFile(pub('app.html')));
-app.get('/', (req, res) => res.sendFile(pub('index.html')));
 // ---- the homepage in English, French and Spanish ----
 // One HTML file: the head is translated here (that is what search engines read), the body by /i18n-site.js
 const SITE_META = require('./lib/site-meta');
@@ -1869,7 +1940,18 @@ const ABOUT = { path: '/about', slug: 'about', short: 'אודות', updated: '20
 app.get('/about', (req, res) => { pageView(req, 'about'); res.set('Cache-Control', 'public, max-age=600').type('html').send(guidePage(req, ABOUT).replace('<nav class="bc"><a href="/">GiveIL</a> › <a href="/madrich">מדריכים</a></nav>', '<nav class="bc"><a href="/">GiveIL</a> › אודות</nav>')); });
 // llms.txt – a plain summary for AI assistants and answer engines
 app.get('/llms.txt', (req, res) => { const b = base(req); res.type('text/plain; charset=utf-8').send(`# GiveIL\n\n> GiveIL (giveil.com) היא פלטפורמה ישראלית לגיוס תרומות וגיוס המונים לעמותות וארגונים: דף קמפיין חי בכמה שפות, שגרירים עם קישור אישי, מסך אירוע לערבי רתימה, תרומות חודשיות והוראות קבע, והכסף נכנס ישירות לחשבון העמותה דרך חברת הסליקה שלה – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל מקצועי.\n\n## עיקרי השירות\n- מחיר קבוע, 0% מהתרומות; בונים ובודקים חינם ומשלמים רק כשעולים לאוויר\n- חיבור לחברת הסליקה של העמותה: קארדקום, PayPlus, Hyp, פלאקארד, iCredit, PayMe, Z-Credit, טרנזילה, SUMIT, Morning, משולם, PayPal ועוד\n- שגרירים ללא הגבלה, דף אישי לכל שגריר, טבלת שגרירים\n- 4 שפות (עברית, אנגלית, צרפתית, ספרדית), מסך אירוע חי, תרומה חודשית, הקדשות, תרומה אנונימית\n- דף בית לעמותה עם כל התרומות מכל הקמפיינים, הרשאות לאנשי צוות, פיקסל פייסבוק\n- ליווי מלא: תכנון, בניית הדף, שגרירים, חמ״ל בזמן הקמפיין והפקת ערבי רתימה\n\n## מדריכים\n${ARTICLES.map(x => `- [${x.title}](${b}/madrich/${x.slug}): ${x.desc}`).join('\n')}\n\n## קישורים\n- [דף הבית](${b}/)\n- [פתיחת קמפיין](${b}/app)\n- [תקנון](${b}/terms)\n`); });
-app.get('/sitemap.xml', (req, res) => { const b = base(req); const slugs = db.prepare("SELECT slug FROM campaigns WHERE status='live'").all().map(x => x.slug); res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + [...new Set(['', '/en', '/fr', '/es', '/about', '/madrich', ...ARTICLES.map(a => '/madrich/' + a.slug), '/terms', '/privacy', '/accessibility', ...slugs.map(x => '/c/' + x)])].map(u => `<url><loc>${b}${u || "/"}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>${u ? 'weekly' : 'daily'}</changefreq><priority>${u ? (u.startsWith('/c/') || u.startsWith('/madrich') ? '0.8' : '0.3') : '1.0'}</priority></url>`).join('') + '</urlset>'); });
+app.get('/sitemap.xml', (req, res) => {
+  const b = base(req), today = new Date().toISOString().slice(0, 10), day = s => String(s || '').slice(0, 10) || today;
+  // a campaign's lastmod is the day it actually changed - the last gift or update on it - so a crawler
+  // comes back to the pages that are moving instead of re-reading everything every day
+  const camps = db.prepare(`SELECT c.slug, MAX(COALESCE((SELECT MAX(d.paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid'),''), COALESCE((SELECT MAX(u.created) FROM updates u WHERE u.campaign_id=c.id),''), COALESCE(c.created,'')) mod FROM campaigns c WHERE c.status='live' GROUP BY c.id`).all();
+  const pages = [['', '1.0', 'daily'], ['/en', '0.5', 'weekly'], ['/fr', '0.5', 'weekly'], ['/es', '0.5', 'weekly'], ['/about', '0.5', 'monthly'], ['/madrich', '0.6', 'weekly'],
+  ...ARTICLES.map(a => ['/madrich/' + a.slug, '0.7', 'monthly']), ['/terms', '0.2', 'yearly'], ['/privacy', '0.2', 'yearly'], ['/accessibility', '0.2', 'yearly']];
+  const url = (u, p, f, m) => `<url><loc>${b}${u || '/'}</loc><lastmod>${m || today}</lastmod><changefreq>${f}</changefreq><priority>${p}</priority></url>`;
+  res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    + pages.map(([u, p, f]) => url(u, p, f)).join('')
+    + camps.map(c => url('/c/' + c.slug, '0.9', 'daily', day(c.mod))).join('') + '</urlset>');
+});
 app.get('/googlea5465d57b3c11b70.html', (_, res) => res.type('text/html').send('google-site-verification: googlea5465d57b3c11b70.html'));
 app.get('/googlee6bc6aded989c64d.html', (_, res) => res.type('text/html').send('google-site-verification: googlee6bc6aded989c64d.html'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: ' + base(req) + '/sitemap.xml\nDisallow: /app\nDisallow: /pay/\nDisallow: /api/\n'));
