@@ -1789,16 +1789,20 @@ require('./lib/builder')(app, { bad, limit, BOT, logEvent });
 app.get('/build', (req, res) => res.sendFile(pub('build.html')));
 // the homepage carries real links to every live campaign, so a crawler reaches them by following links
 // and not only through the sitemap. The page's own script replaces these with the full cards on load.
-let homeC = { k: '', html: '' };
+// the page itself is rebuilt at most twice a minute - the homepage is the busiest address on the site
+let homeC = { k: '', html: '', t: 0 };
 app.get('/', (req, res) => {
+  const now = Date.now();
+  if (homeC.html && now - homeC.t < 30000) { res.setHeader('Cache-Control', 'no-cache'); return res.type('html').send(homeC.html); }
   let rows = []; try { rows = db.prepare("SELECT slug,title,cover,settings FROM campaigns WHERE status='live' ORDER BY id DESC").all(); } catch { }
   rows = rows.filter(c => !J(c.settings).demo).concat(rows.filter(c => J(c.settings).demo));
-  const src = fs.readFileSync(pub('index.html'), 'utf8');
-  const k = src.length + '|' + rows.map(c => c.slug + ':' + c.title).join('|');
+  const k = fs.statSync(pub('index.html')).mtimeMs + '|' + rows.map(c => c.slug + ':' + c.title).join('|');
+  homeC.t = now;
   if (homeC.k !== k) {
+    const src = fs.readFileSync(pub('index.html'), 'utf8');
     const at = s => String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     const links = rows.slice(0, 60).map(c => `<a class="cgc" href="/c/${at(c.slug)}"><div class="im"${c.cover ? ` style="background-image:url('${at(String(c.cover).replace(/['"()\\]/g, ''))}')"` : ''}></div><div class="bd"><h3>${at(c.title)}</h3></div></a>`).join('');
-    homeC = { k, html: src.replace('<div class="cg" id="cg"></div>', `<div class="cg" id="cg">${links}</div>`) };
+    homeC = { k, t: now, html: src.replace('<div class="cg" id="cg"></div>', `<div class="cg" id="cg">${links}</div>`) };
   }
   res.setHeader('Cache-Control', 'no-cache'); res.type('html').send(homeC.html);
 });
