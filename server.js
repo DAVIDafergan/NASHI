@@ -1089,7 +1089,7 @@ async function gwSettle(d, c, input, raw = '') {
   if (cfg.type === 'kesher') console.log('kesher settle', JSON.stringify({ did: d.id, keys: Object.keys(input || {}), state: r.state, verified: !!r.verified, amount: r.amount, note: String(r.note || '').slice(0, 160) }));
   const note = n => n && db.prepare('UPDATE donations SET note=? WHERE id=?').run(String(n).slice(0, 300), d.id);
   if (r.state === 'failed') { db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); note(r.note); return false; }
-  if (r.state !== 'paid') { note(r.note); return false; }
+  if (r.state !== 'paid') { note(r.note); if (r.ref && !d.ref) db.prepare("UPDATE donations SET ref=? WHERE id=? AND status='pending'").run(String(r.ref).slice(0, 80), d.id); return false; }
   const per = d.monthly && d.installments > 1 ? d.amount / d.installments : d.amount;
   if (r.amount !== undefined && r.amount !== null && r.amount !== '' && Math.abs(+r.amount - per) > 1) { note(`⚠ סכום לא תואם (${r.amount} מול ${per}) – לא נספר`); logEvent('pay.mismatch', { level: 'warn', cid: c.id, msg: `${cfg.type} תרומה #${d.id}: ${r.amount}≠${per}` }); return false; }
   markPaid(d.id, { ref: r.ref || '', meta: { ...(r.meta || {}), gateway: cfg.type, verified: r.verified ? 1 : 0 } });
@@ -1116,6 +1116,25 @@ app.all('/pay/g/:type/notify/:token', limit(240, 60000), async (req, res) => {
 // on that address did come from that nonprofit's Kesher account, so its own status and sum are enough to settle
 // a donation of that account even when the lookup is unavailable – which is what catches the donor who paid and
 // never came back to the page. The bare address stays a trigger only.
+// A gift counted while Kesher still showed it as "awaiting transmission" carries meta.kwait. Kesher's final word
+// either clears the mark or takes the gift back out of the count, with a note and an alert for the nonprofit.
+function kesherFinal(d) { const m = J(d.meta); if (!m.kwait) return; delete m.kwait; db.prepare('UPDATE donations SET meta=? WHERE id=?').run(JSON.stringify(m).slice(0, 4000), d.id); }
+function kesherReverse(d, c, why) {
+  const m = J(d.meta); delete m.kwait;
+  db.prepare("UPDATE donations SET status='failed', verified=0, meta=?, note=? WHERE id=? AND status='paid'").run(JSON.stringify(m).slice(0, 4000), `⚠ קשר: העסקה לא עברה בסופו של דבר (${String(why).slice(0, 80)}) – הוסרה מהספירה`.slice(0, 300), d.id);
+  pubCache.clear(); emit(c.id, 'refresh', { stats: stats(c, d.test), teams: teamStats(c, d.test) });
+  logEvent('pay.reversed', { level: 'warn', cid: c.id, msg: `קשר: תרומה #${d.id} (₪${d.amount}) הוסרה מהספירה – ${String(why).slice(0, 80)}` });
+}
+// with API access, gifts still marked kwait are re-read from Kesher until they are final (10 days at most)
+async function kesherRecheck() {
+  const rows = db.prepare("SELECT d.* FROM donations d WHERE d.provider='kesher' AND d.status='paid' AND d.test=0 AND d.ref!='' AND d.meta LIKE '%\"kwait\":1%' AND d.paid_at > datetime('now','-10 days') AND d.paid_at < datetime('now','-20 minutes') LIMIT 100").all();
+  for (const d of rows) { try {
+    const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); const cfg = PV_(c.provider); if (cfg.type !== 'kesher' || !cfg.userName || !cfg.password) continue;
+    const r = await providers.kesher.verify({ cfg, donation: d, input: { gxstrict: 1, transactionNumber: d.ref } });
+    if (r.state === 'failed') kesherReverse(d, c, r.note || 'נכשל'); else if (r.state === 'paid' && r.verified && !(r.meta && r.meta.kwait)) kesherFinal(d);
+  } catch (e) { console.error('kesher recheck', d.id, e.message); } }
+}
+setInterval(() => kesherRecheck().catch(() => { }), 30 * 60e3).unref();
 const kesherHookKey = uid => `${uid}-${hmac('kesher-hook:' + uid).replace(/[^A-Za-z0-9]/g, '').slice(0, 22)}`;
 app.all(['/pay/kesher/webhook', '/pay/kesher/webhook/:key'], limit(600, 60000), async (req, res) => {
   res.send('OK');
@@ -1133,11 +1152,17 @@ app.all(['/pay/kesher/webhook', '/pay/kesher/webhook/:key'], limit(600, 60000), 
       for (const k of Object.keys(v)) walk(v[k], depth + 1);
     })(body, 0);
     if (!tag) return;
-    const d = db.prepare("SELECT d.* FROM donations d WHERE d.id=? AND d.provider='kesher' AND d.status='pending'").get(+tag.slice(5));
+    const d = db.prepare("SELECT d.* FROM donations d WHERE d.id=? AND d.provider='kesher' AND d.status IN ('pending','paid')").get(+tag.slice(5));
     if (!d) return;
     const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
     const key = String(req.params.key || ''), mine = !!key && key === kesherHookKey(c.user_id);
     if (key && !mine) return logEvent('pay.error', { level: 'warn', cid: c.id, msg: 'kesher webhook: מפתח לא תואם לחשבון של התרומה' });
+    console.log('kesher hook', JSON.stringify({ did: d.id, was: d.status, mine, code, status: stxt.slice(0, 40), type: ttype }));
+    if (d.status === 'paid') { // Kesher updates a transaction after the fact: one that later bounced or was cancelled leaves the count
+      if (mine && (/^(2|5|6|7|9|14|15|16|23)$/.test(code) || /נכשל|בוטל|חזר|לא עבר|לא יסלק|הוסרה/.test(stxt))) kesherReverse(d, c, stxt || 'קוד ' + code);
+      else if (mine && /^(4|11)$/.test(code)) kesherFinal(d);
+      return;
+    }
     await gwSettle(d, c, mine ? { gxhook: 1, transactionNumber: tn, total: sum, hcode: code, hstatus: stxt, htype: ttype } : { gxstrict: 1, ...(tn ? { transactionNumber: tn } : {}) });
   } catch (e) { logEvent('pay.error', { level: 'error', msg: 'kesher webhook: ' + e.message }); }
 });
