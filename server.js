@@ -1110,24 +1110,36 @@ app.all('/pay/g/:type/notify/:token', limit(240, 60000), async (req, res) => {
 // Kesher's webhook is set once per company (הגדרות חברה ← שירותי CRM ← webhook), so it carries no donation
 // of ours in the path. We find the donation by the gx-d-<id> we send with every payment, and the payload is
 // only a trigger: the amount and the status are read back from Kesher's own server before anything is counted.
-app.all('/pay/kesher/webhook', limit(600, 60000), async (req, res) => {
+// Each account also gets a webhook address of its own, ending in a key only it and we know. A call that arrives
+// on that address did come from that nonprofit's Kesher account, so its own status and sum are enough to settle
+// a donation of that account even when the lookup is unavailable – which is what catches the donor who paid and
+// never came back to the page. The bare address stays a trigger only.
+const kesherHookKey = uid => `${uid}-${hmac('kesher-hook:' + uid).replace(/[^A-Za-z0-9]/g, '').slice(0, 22)}`;
+app.all(['/pay/kesher/webhook', '/pay/kesher/webhook/:key'], limit(600, 60000), async (req, res) => {
   res.send('OK');
   try {
-    const body = { ...(req.query || {}), ...(req.body || {}) }; let tag = '', tn = '';
+    const body = { ...(req.query || {}), ...(req.body || {}) }; let tag = '', tn = '', sum = '', code = '', stxt = '', ttype = '';
     (function walk(v, depth) {
       if (!v || depth > 6) return;
       if (typeof v === 'string') { const m = /^gx-d-(\d+)$/.exec(v.trim()); if (m) tag = tag || v.trim(); return; }
       if (typeof v !== 'object') return;
       if (v.NumTransaction) tn = tn || String(v.NumTransaction);
+      if (v.Sum !== undefined && v.Sum !== null && sum === '') sum = String(v.Sum);
+      if (v.KesherStatus !== undefined && code === '') code = String(v.KesherStatus && typeof v.KesherStatus === 'object' ? (v.KesherStatus.Code ?? '') : v.KesherStatus);
+      if (typeof v.Status === 'string' && !stxt) stxt = v.Status;
+      if (typeof v.TransactionType === 'string' && !ttype) ttype = v.TransactionType;
       for (const k of Object.keys(v)) walk(v[k], depth + 1);
     })(body, 0);
     if (!tag) return;
     const d = db.prepare("SELECT d.* FROM donations d WHERE d.id=? AND d.provider='kesher' AND d.status='pending'").get(+tag.slice(5));
     if (!d) return;
     const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
-    await gwSettle(d, c, { gxstrict: 1, ...(tn ? { transactionNumber: tn } : {}) });
+    const key = String(req.params.key || ''), mine = !!key && key === kesherHookKey(c.user_id);
+    if (key && !mine) return logEvent('pay.error', { level: 'warn', cid: c.id, msg: 'kesher webhook: מפתח לא תואם לחשבון של התרומה' });
+    await gwSettle(d, c, mine ? { gxhook: 1, transactionNumber: tn, total: sum, hcode: code, hstatus: stxt, htype: ttype } : { gxstrict: 1, ...(tn ? { transactionNumber: tn } : {}) });
   } catch (e) { logEvent('pay.error', { level: 'error', msg: 'kesher webhook: ' + e.message }); }
 });
+app.get('/api/campaigns/:id/kesher-hook', auth, own, (req, res) => res.json({ url: `${base(req)}/pay/kesher/webhook/${kesherHookKey(req.c.user_id)}` }));
 // donors who paid and closed the tab: poll the processors that have a lookup by our stored session id
 async function reconcileGateways() {
   // Kesher has no session id of ours to store, so it is looked up by the gx-d-<id> comment we send with every payment
