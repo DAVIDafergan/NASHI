@@ -1064,7 +1064,7 @@ app.all('/pay/kesher/webhook', limit(600, 60000), async (req, res) => {
     const d = db.prepare("SELECT d.* FROM donations d WHERE d.id=? AND d.provider='kesher' AND d.status='pending'").get(+tag.slice(5));
     if (!d) return;
     const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
-    await gwSettle(d, c, tn ? { transactionNumber: tn } : {});
+    await gwSettle(d, c, { gxstrict: 1, ...(tn ? { transactionNumber: tn } : {}) });
   } catch (e) { logEvent('pay.error', { level: 'error', msg: 'kesher webhook: ' + e.message }); }
 });
 // donors who paid and closed the tab: poll the processors that have a lookup by our stored session id
