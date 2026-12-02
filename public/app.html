@@ -692,7 +692,8 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
     <a data-p="c/basic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20h9M16.5 3.5a2 2 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>פרטי הקמפיין</a>
     <a data-p="c/design"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.5"/></svg>עיצוב, מדיה וסיפור</a>
     <a data-p="c/levels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 12h8"/></svg>כפתורי תרומה</a>
-    <a data-p="c/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>הגדרות ושפות</a>
+    <a data-p="c/langs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 4 5.7 4 9s-1.4 6.3-4 9c-2.6-2.7-4-5.7-4-9s1.4-6.3 4-9z"/></svg>שפות ותרגום</a>
+    <a data-p="c/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>הגדרות</a>
     <a data-p="c/payment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 11h20M6 15h4"/></svg>סליקה</a></div>
   </div>
   <div class="sec">חשבון</div>
@@ -810,7 +811,7 @@ async function boot(){const {user}=await api('/me');if(!user){$('#auth').style.d
   if(U.avatar)$('#uAv').innerHTML=`<img src="${esc(U.avatar)}" alt="">`;else $('#uAv').textContent=(U.name||U.email)[0].toUpperCase();$('#uName').textContent=U.name||U.email;$('#uOrg').textContent=U.org_name||U.org||'';$('#adminNav').hidden=U.role!=='admin';$('#teamNav').hidden=!!U.sub;$$('#campNav a').forEach(x=>x.hidden=!tabOk(x.dataset.p.split('/')[1]));if(U.sub)$('#uOrg').textContent=(U.org_name||U.org||'')+' · צוות';if(U.imp&&!$('#impBar')){document.body.classList.add('imp');document.body.insertAdjacentHTML('afterbegin',`<div id="impBar">👀 אתם צופים במערכת בתור <b>${esc(U.email)}</b><button onclick="impStop()">חזרה לניהול-על</button></div>`)}PROVS=await api('/providers');route()}
 
 // ---- UX: unsaved-changes bar, navigation guard, responsive tables, campaign switcher ----
-const DIRTY_PAGES=['basic','design','levels','settings','payment'];let DIRTY=false,CURP='',LASTHASH=location.hash;
+const DIRTY_PAGES=['basic','design','levels','langs','settings','payment'];let DIRTY=false,CURP='',LASTHASH=location.hash;
 function setDirty(on){DIRTY=on;$('#saveBar').classList.toggle('on',on)}
 document.addEventListener('input',e=>{const t=e.target;if(!DIRTY_PAGES.includes(CURP)||!t.closest('#content')||t.closest('.mod')||t.type==='file'||t.type==='search'||t.id==='dq'||t.closest('[data-nodirty]'))return;setDirty(true)},true);
 document.addEventListener('change',e=>{const t=e.target;if(!DIRTY_PAGES.includes(CURP)||!t.closest('#content')||t.closest('.mod')||t.type==='file')return;if(t.matches('select,input[type=checkbox],input[type=radio],input[type=color],input[type=date],input[type=datetime-local]'))setDirty(true)},true);
@@ -837,8 +838,8 @@ async function route(){const h=(location.hash||'#/').slice(2);const [a,b,c]=h.sp
   $('#ctabs').hidden=true;$('#campNav').hidden=true;C=null;if(es){es.close();es=null}const p=a||'home';$$(`aside a[data-p="${p}"]`).forEach(x=>x.classList.add('on'));gxSkel();Promise.resolve((pages[p]||pages.home)()).then(gxShow).then(()=>tourAuto(pages[p]?p:'home'))}
 
 // ---- product tour: spotlight walkthrough per screen, shown once, skippable ----
-const FLOW=['overview','basic','design','levels','settings','teams','payment'];
-const FNAME={overview:'סקירה',basic:'פרטי הקמפיין',design:'עיצוב, מדיה וסיפור',levels:'כפתורי תרומה',settings:'הגדרות ושפות',teams:'שגרירים',payment:'סליקה ועלייה לאוויר'};
+const FLOW=['overview','basic','design','levels','langs','settings','teams','payment'];
+const FNAME={overview:'סקירה',basic:'פרטי הקמפיין',design:'עיצוב, מדיה וסיפור',levels:'כפתורי תרומה',langs:'שפות ותרגום',settings:'הגדרות',teams:'שגרירים',payment:'סליקה ועלייה לאוויר'};
 const TOURS={
  home:[{em:'👋',t:'ברוכים הבאים ל-GiveIL',d:'בכמה צעדים קצרים נראה לכם איך בונים קמפיין. אפשר לדלג בכל רגע.',first:1},
   {s:'button[onclick="newCamp()"]',t:'פותחים קמפיין',d:'נותנים שם והקמפיין נוצר במצב בדיקה. שום דבר לא עולה לאוויר עד שתחליטו.'},
@@ -864,8 +865,9 @@ const TOURS={
  levels:[{s:'#levels',t:'כפתורי תרומה',d:'שם וסכום מוחשי, למשל "סל מזון – ₪180". קל יותר לתרום כשיודעים מה הכסף קונה.'},
   {s:'button[onclick="addLevel()"]',t:'מוסיפים כפתור',d:'3 עד 5 כפתורים זה נוח. סמנו "הו״ק" לתרומה חודשית.'},
   {s:'#presets',t:'סכומים מהירים',d:'אם לא תגדירו כפתורים, אלה הסכומים שיוצעו לתורם.'}],
- settings:[{s:'.langchips',t:'שפות',d:'מגייסים גם מחו״ל? סמנו שפות נוספות. הממשק מתורגם אוטומטית.'},
-  {s:'[data-s=idField]',t:'תעודת זהות',d:'לקבלות לפי סעיף 46 כדאי לבקש. היא עוברת לספק הסליקה.'},
+ langs:[{s:'.langchips',t:'שפות',d:'מגייסים גם מחו״ל? סמנו שפות נוספות – הממשק מתרגם אוטומטית.'},
+  {s:'#tlBox',t:'הטקסט שלכם בכל שפה',d:'כותרת, סיפור ושמות כפתורים משלה לכל שפה. כפתור אחד מתרגם הכול, ואתם עורכים ושומרים.'}],
+ settings:[{s:'[data-s=idField]',t:'תעודת זהות',d:'לקבלות לפי סעיף 46 כדאי לבקש. היא עוברת לספק הסליקה.'},
   {s:'[data-s=allowMonthly]',t:'הוראת קבע',d:'מאפשר לתורם לבחור תרומה חודשית.'},
   {s:'[data-s=thanks]',t:'הודעת תודה',d:'מה שהתורם רואה מיד אחרי התרומה.'}],
  teams:[{s:'button[onclick="teamForm()"]',t:'שגרירים',d:'מתנדבים, חברי ועד ומשפחות. כל שגריר מקבל קישור אישי ויעד משלו, ומגייס מהמעגל שלו.'},
@@ -1062,7 +1064,7 @@ function rr(x,a,b,w,h,r){r=Math.min(r,h/2,w/2);x.beginPath();x.moveTo(a+r,b);x.a
 function live(onDon){if(es)es.close();if(!C||!C.slug)return;es=new EventSource(`/api/c/${C.slug}/stream`);es.addEventListener('started',()=>{try{if(location.hash.includes('/donations')&&pages.c_donations.reload){clearTimeout(window._stT);window._stT=setTimeout(()=>{pages.c_donations.reload();unfinCard()},800)}}catch{}});es.addEventListener('donation',e=>{if(!C){es.close();return}const {donation}=JSON.parse(e.data);(async()=>{let nm=donation.name;if(donation.anonymous||!nm){try{const r=await api(`/campaigns/${C.id}/donations?id=${donation.id}`);if(r&&r[0]&&r[0].name)nm=r[0].name+' (אנונימי בדף)'}catch{}}nm=nm||'אנונימי/ת';toast(`🎉 תרומה חדשה: ${nm} · ${SYM[C.currency]}${fmt(donation.amount)}`);onDon&&onDon({...donation,name:nm})})()})}
 
 // ---- campaign: edit (wizard) ----
-pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.settings;const TITLES={basic:'פרטי הקמפיין',design:'עיצוב, מדיה וסיפור',levels:'כפתורי תרומה מהירים',settings:'הגדרות ושפות'};setTop(TITLES[stepName]||'עריכת קמפיין',C.title,`<button class="b p" onclick="saveCamp()">שמירה</button>`);
+pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.settings;const TITLES={basic:'פרטי הקמפיין',design:'עיצוב, מדיה וסיפור',levels:'כפתורי תרומה מהירים',langs:'שפות ותרגום',settings:'הגדרות'};setTop(TITLES[stepName]||'עריכת קמפיין',C.title,`<button class="b p" onclick="saveCamp()">שמירה</button>`);
   const step=stepName||(location.hash.split('?')[1]||'basic');
   $('#content').innerHTML=`<div class="bld"><div class="grid" id="bform"></div><div class="prev"><div class="card" style="padding:10px"><div class="small muted" style="padding:4px 8px 8px">תצוגה מקדימה (מתעדכנת אחרי שמירה)</div><iframe id="pv" src="/c/${C.slug}?lang=${C.lang}"></iframe></div></div></div>`;
   const F=$('#bform');
@@ -1079,11 +1081,11 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
     <div class="card"><h3>סכומים מהירים (כשאין כפתורים)</h3><label>מופרדים בפסיק<input id="presets" value="${(s.presets||[]).join(', ')}"></label></div>`;
   if(step==='levels')$$('#levels .lvl:not(.head)').forEach(lvlTot);
   if(step==='matchers')F.innerHTML=`<div class="card"><h3>השותפים והתומכים <button class="b s" onclick="addMatcher()">+ שותף</button></h3><div class="hint" style="margin-bottom:8px">תורמים גדולים, קרנות ועסקים שתומכים בקמפיין. מוצגים בדף הקמפיין עם לוגו.</div><div id="matchers">${C.matchers.map(mtrRow).join('')}</div></div>`;
-  if(step==='settings')F.innerHTML=`<div class="card"><h3>🌐 שפות</h3>
+  if(step==='langs')F.innerHTML=`<div class="card"><h3>🌐 שפות</h3>
     <label>השפה הראשית של הקמפיין<select data-f="lang"><option value="he" ${C.lang==='he'?'selected':''}>עברית</option><option value="en" ${C.lang==='en'?'selected':''}>English</option></select><span class="hint">הסיפור והכותרות נכתבים בשפה הזו. כפתורי הממשק מתורגמים אוטומטית.</span></label>
     <div style="margin-top:12px"><b class="small">שפות נוספות שהגולש יוכל לבחור</b><div class="langchips" style="margin-top:6px">${[['he','עברית','🇮🇱'],['en','English','🇺🇸'],['fr','Français','🇫🇷'],['es','Español','🇪🇸']].map(([k,l,f])=>`<label><input type="checkbox" data-lang="${k}" ${(s.langs||[C.lang]).includes(k)?'checked':''}><span class="fl">${f}</span>${l}</label>`).join('')}</div><div class="hint">כשיש יותר משפה אחת מופיע בדף בורר שפות (למעלה משמאל).</div><div id="tlBox" style="margin-top:14px"></div></div>
-    <label class="tg"><input type="checkbox" data-s="autoLang" ${s.autoLang!==false?'checked':''}><span><b>בחירת שפה אוטומטית</b><small>לפי שפת הדפדפן של הגולש (גולש מצרפת יראה צרפתית)</small></span></label></div>
-    <div class="card"><h3>🧾 טופס התרומה</h3><div class="grid">
+    <label class="tg"><input type="checkbox" data-s="autoLang" ${s.autoLang!==false?'checked':''}><span><b>בחירת שפה אוטומטית</b><small>לפי שפת הדפדפן של הגולש (גולש מצרפת יראה צרפתית)</small></span></label></div>`;
+  if(step==='settings')F.innerHTML=`<div class="card"><h3>🧾 טופס התרומה</h3><div class="grid">
       <div class="row"><label>סכום מינימלי (₪)<input data-s="minAmount" type="number" value="${s.minAmount||10}"></label><label>מקסימום תשלומים בכרטיס<input data-s="installments" type="number" value="${s.installments===undefined||s.installments===''?12:s.installments}" min="1" max="36"><span class="hint">1 = ללא פיצול</span></label></div>
       <label>תעודת זהות<select data-s="idField"><option value="" ${!s.idField?'selected':''}>לא לבקש</option><option value="optional" ${s.idField==='optional'?'selected':''}>שדה רשות</option><option value="required" ${s.idField==='required'?'selected':''}>חובה (מומלץ לקבלות סעיף 46)</option></select><span class="hint">מועברת לספק הסליקה לקבלה ונשמרת בטבלת התרומות.</span></label>
       <label class="tg"><input type="checkbox" data-s="allowMonthly" ${s.allowMonthly!==false?'checked':''}><span><b>הוראת קבע</b><small>לאפשר לתורם לבחור תרומה חודשית</small></span></label><label class="tg"><input type="checkbox" data-s="allowAnon" ${s.allowAnon!==false?'checked':''}><span><b>תרומה אנונימית</b><small>התורם יכול להסתיר את שמו ברשימה</small></span></label><label class="tg"><input type="checkbox" data-s="dedicationOn" ${s.dedicationOn!==false?'checked':''}><span><b>שדה הקדשה</b><small>לעילוי נשמת / לרפואת / לכבוד…</small></span></label><label class="tg"><input type="checkbox" data-s="requireEmail" ${s.requireEmail?'checked':''}><span><b>אימייל חובה</b><small>נדרש כדי לשלוח קבלה ומייל תודה</small></span></label>
@@ -1094,7 +1096,7 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
 <li>נכנסים ל-<a href="https://business.facebook.com/events_manager2" target="_blank" rel="noopener">מנהל האירועים של Meta</a> (Events Manager)</li><li>בוחרים את הפיקסל של העמותה (או יוצרים חדש: "חיבור מקורות נתונים" ← "אינטרנט")</li><li>מעתיקים את המספר שמופיע מתחת לשם הפיקסל ומדביקים כאן</li></ol><p style="margin:8px 0 0">מה נשלח לפייסבוק: כניסה לדף (PageView), התחלת תרומה (InitiateCheckout) ותרומה שהושלמה עם הסכום (Purchase). שמות, טלפונים ומיילים של תורמים לא נשלחים. האירועים נשלחים רק כשהקמפיין באוויר – לבדיקה לפני כן, פתחו את דף הקמפיין עם <code dir="ltr">?pixeltest=1</code> בסוף הכתובת.</p></details></div>
     <div class="card"><h3>פעולות</h3><div class="row"><button class="b" onclick="dupCamp()">שכפול הקמפיין</button><button class="b r" onclick="delCamp()">מחיקת הקמפיין</button></div></div>`;
   if(step==='design')mmInit();
-  if(step==='settings'){tlRender();$$('[data-lang]').forEach(i=>i.addEventListener('change',()=>{tlSnap();C.settings.langs=$$('[data-lang]:checked').map(x=>x.dataset.lang);tlRender()}))}
+  if(step==='langs'){tlRender();$$('[data-lang]').forEach(i=>i.addEventListener('change',()=>{tlSnap();C.settings.langs=$$('[data-lang]:checked').map(x=>x.dataset.lang);tlRender()}))}
   $$('[data-up]').forEach(i=>i.onchange=async e=>{const fd=new FormData();fd.append('file',e.target.files[0]);toast('מעלה…');const r=await api('/upload',{method:'POST',body:fd});await api('/campaigns/'+C.id,{method:'PUT',body:i.dataset.up==='share'?{settings:{share:r.url}}:{[i.dataset.up]:r.url}});toast('הועלה');pages.c_edit(step)})};
 // ---------- media manager: banner images per device and per language, video ----------
 const MLN={he:'עברית',en:'English',fr:'Français',es:'Español'};let MM=null;
@@ -1105,6 +1107,14 @@ function tlSnap(){if(!$('[data-tl]'))return;const o=C.settings.t=C.settings.t||{
   $$('[data-tl]').forEach(i=>{const [l,k,id]=i.dataset.tl.split('|');const d=o[l]=o[l]||{};
     if(id){const lv=d.lv=d.lv||{};(lv[id]=lv[id]||{})[k]=i.value}else d[k]=i.value})}
 function tlPick(l){tlSnap();TLL=l;tlRender()}
+async function tlAi(){const b=$('#tlAi'),m=$('#tlAiMsg'),l=TLL;
+  const filled=$$('[data-tl]').some(i=>i.value.trim());
+  if(filled&&!confirm('להחליף את מה שכתוב כאן בתרגום חדש?'))return;
+  b.disabled=true;const t0=b.textContent;b.textContent='✦ מתרגם…';m.textContent='זה לוקח כמה שניות';
+  try{const r=await api(`/campaigns/${C.id}/translate`,{method:'POST',body:{lang:l}});
+    const o=C.settings.t=C.settings.t||{};o[l]={...(o[l]||{}),...r.t,lv:{...((o[l]||{}).lv||{}),...(r.t.lv||{})}};
+    if(TLL===l)tlRender();setDirty(true);toast('✦ תורגם – עברו על הטקסט ושמרו')}
+  catch(e){m.textContent=e.message||'התרגום נכשל';b.disabled=false;b.textContent=t0}}
 function tlCopy(){$$('[data-tl]').forEach(i=>{if(!i.value.trim())i.value=i.placeholder||''});setDirty(true)}
 function tlRender(){const box=$('#tlBox');if(!box)return;const ls=tlOther(),main=C.lang||'he';
   if(!ls.length){box.innerHTML='<div class="hint">בחרו שפה נוספת למעלה כדי לכתוב לה טקסט משלה.</div>';return}
@@ -1114,6 +1124,7 @@ function tlRender(){const box=$('#tlBox');if(!box)return;const ls=tlOther(),main
   box.innerHTML=`<b class="small">הטקסט של הקמפיין בכל שפה</b>
   <div class="mmtabs" style="margin-top:6px">${ls.map(l=>`<button type="button" class="${l===TLL?'on':''}" onclick="tlPick('${l}')">${TLN[l]||l}<small>${has(l)?'טקסט משלה':'כמו הראשית'}</small></button>`).join('')}</div>
   <div class="hint" style="margin:-4px 0 10px">מה שתשאירו ריק יוצג ב${TLN[main]||main}. <button type="button" class="b s" onclick="tlCopy()">מילוי מ${TLN[main]||main} לעריכה</button></div>
+  <div class="row" style="margin:0 0 12px"><button type="button" class="b p" id="tlAi" onclick="tlAi()">✦ תרגום אוטומטי ל${TLN[TLL]||TLL}</button><span class="small muted" id="tlAiMsg" style="align-self:center">מתרגם את הכותרת, הסיפור ושמות הכפתורים – ואתם עורכים ושומרים.</span></div>
   <div class="grid">
     <label>כותרת<input dir="${D1}" data-tl="${TLL}|title" value="${esc(t.title||'')}" placeholder="${esc(C.title||'')}"></label>
     <label>כותרת משנה<input dir="${D1}" data-tl="${TLL}|subtitle" value="${esc(t.subtitle||'')}" placeholder="${esc(C.subtitle||'')}"></label>
@@ -1174,7 +1185,7 @@ function pickEmo(e){navigator.clipboard.writeText(e);toast('הועתק '+e)}
 const mtrRow=m=>`<div class="mtr"><input data-m="name" value="${esc(m.name)}" placeholder="שם השותף"><input data-m="logo" value="${esc(m.logo||'')}" placeholder="קישור ללוגו (אפשר להעלות בעיצוב ולהדביק)" dir="ltr"><button class="b s r" onclick="this.parentElement.remove()">✕</button></div>`;
 function addLevel(){$('#levels').insertAdjacentHTML('beforeend',lvlRow({name:'',amount:'',descr:''}))}
 function addMatcher(){$('#matchers').insertAdjacentHTML('beforeend',mtrRow({name:'',logo:''}))}
-pages.c_basic=()=>pages.c_edit('basic');pages.c_design=()=>pages.c_edit('design');pages.c_levels=()=>pages.c_edit('levels');pages.c_settings=()=>pages.c_edit('settings');
+pages.c_basic=()=>pages.c_edit('basic');pages.c_design=()=>pages.c_edit('design');pages.c_levels=()=>pages.c_edit('levels');pages.c_settings=()=>pages.c_edit('settings');pages.c_langs=()=>pages.c_edit('langs');
 async function saveCamp(){const b={};$$('[data-f]').forEach(i=>b[i.dataset.f]=i.value);const settings={};$$('[data-s]').forEach(i=>settings[i.dataset.s]=i.type==='checkbox'?i.checked:(i.type==='number'?+i.value:i.value));
   const langs=$$('[data-lang]:checked').map(i=>i.dataset.lang);if(langs.length)settings.langs=langs;
   if($('[data-tl]')){tlSnap();const out={};for(const [l,d] of Object.entries(C.settings.t||{})){const o={};

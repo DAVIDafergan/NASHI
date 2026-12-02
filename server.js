@@ -552,6 +552,27 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
 });
 const safeUrl = v => { const u = String(v || '').trim().slice(0, 500); return /^(https?:\/\/|\/u\/)[^\s"'<>`\\]*$/i.test(u) ? u : ''; };
 const NO_PAY_OK = c => c.slug === 'nyalchun' || /נחלים\s*מהלכים/.test(String(c.title || ''));
+// the campaign's own words in another language it offers: translated once, then the nonprofit edits and saves
+const translator = require('./lib/translate');
+app.post('/api/campaigns/:id/translate', auth, own, limit(30, 3600e3), async (req, res) => {
+  const lang = String(req.body?.lang || '').slice(0, 2);
+  if (!translator.LANGS[lang]) return bad(res, 'שפה לא נתמכת');
+  const c = req.c, s = J(c.settings);
+  if (lang === (c.lang || 'he')) return bad(res, 'זו השפה הראשית של הקמפיין');
+  const src = { lang: c.lang || 'he', title: c.title || '', subtitle: c.subtitle || '', story: c.story || '', ctaText: s.ctaText || '', levels: db.prepare('SELECT id,name,descr FROM levels WHERE campaign_id=? ORDER BY pos,id').all(c.id).map(l => ({ id: String(l.id), name: l.name || '', descr: l.descr || '' })) };
+  if (!src.title && !src.story) return bad(res, 'אין עדיין טקסט לתרגם');
+  try {
+    const t = await translator.translate({ lang, src });
+    logEvent('campaign.translate', { uid: req.user.id, cid: c.id, msg: `${c.title} → ${translator.LANGS[lang]}` });
+    res.json({ t });
+  } catch (e) {
+    if (e.off) return bad(res, 'התרגום האוטומטי לא זמין כרגע', 503);
+    console.error('translate', e.message, e.detail || '');
+    logEvent('campaign.translate.error', { level: 'warn', uid: req.user.id, cid: c.id, msg: e.message });
+    bad(res, 'התרגום נכשל, אפשר לנסות שוב בעוד רגע', 502);
+  }
+});
+app.get('/api/translate/status', auth, (_, res) => res.json({ on: translator.on() }));
 app.post('/api/campaigns/:id/status', auth, own, (req, res) => {
   const s = req.body?.status; if (!['draft', 'test', 'live', 'ended'].includes(s)) return bad(res, 'status');
   const force = req.user.role === 'admin' && req.body?.force === true && NO_PAY_OK(req.c); // one specific campaign may go live without payments (donations closed)
