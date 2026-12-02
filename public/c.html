@@ -91,8 +91,6 @@ html[data-theme=dark] .cover .lbl{background:rgba(14,15,20,.82);color:#fff}html[
 .bar{height:12px;background:var(--soft);border-radius:999px;overflow:hidden;margin:20px auto 12px;max-width:900px;position:relative}
 .bar i{display:block;height:100%;background:var(--grad);border-radius:999px;width:0;transition:width 1.4s cubic-bezier(.22,1,.36,1);position:relative}
 .bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:sh 2.6s linear infinite}
-.mtabs{display:none}
-@media(max-width:900px){
   .layout{display:flex!important;flex-direction:column!important;align-items:stretch!important}
   .layout>.maincol>*,.layout>.side>*{width:100%;box-sizing:border-box;min-width:0}
   .layout>.maincol,.layout>.side{display:contents!important}
@@ -105,7 +103,7 @@ html[data-theme=dark] .cover .lbl{background:rgba(14,15,20,.82);color:#fff}html[
   .layout[data-first=donors] #donors,.layout[data-first=teams] #teams,.layout[data-first=about] #about{order:1}
   .layout .mfade{animation:mfade .45s cubic-bezier(.22,1,.36,1)}
   @keyframes mfade{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-}
+@media(min-width:901px){.layout{max-width:1000px;width:100%;margin-inline:auto}.mtabs button{font-size:16.5px;padding:17px 8px 15px}.mtabs button:hover{color:var(--ink);background:var(--soft)}.mtabs button.on:hover{color:var(--v)}}
 .ctcs{display:flex;flex-wrap:wrap;gap:10px}
 .ctcs a{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:10px 16px;font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;transition:.15s}
 .ctcs a:hover{border-color:var(--v);transform:translateY(-1px)}
@@ -651,6 +649,7 @@ function mtabs(){const nav=$('#mtabs');if(!nav)return;const L=nav.parentElement;
   nav.querySelectorAll('button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});
   const sec=$('#'+MTAB);sec.classList.add('in');sec.classList.remove('mfade');void sec.offsetWidth;sec.classList.add('mfade');
   const y=nav.getBoundingClientRect().top+scrollY-($('header').offsetHeight+8);if(scrollY>y)scrollTo({top:y,behavior:'smooth'})})}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('header .nav a[href^="#"]');if(!a)return;const b=document.querySelector(`#mtabs:not([hidden]) [data-mt="${a.getAttribute('href').slice(1)}"]`);if(!b)return;e.preventDefault();b.click();const n=$('#mtabs');scrollTo({top:n.getBoundingClientRect().top+scrollY-($('header').offsetHeight+8),behavior:'smooth'})});
 function renderContact(){const s=(D.campaign.settings)||{};const box=$('#contact');if(!box)return;
  const tel=String(s.cPhone||'').trim(),mail=String(s.cEmail||'').trim(),wa=String(s.cWa||'').replace(/\D/g,''),site=String(s.cSite||'').trim(),note=String(s.cNote||'').trim();
  const on=s.cShow!==false&&(tel||mail||wa||site);box.hidden=!on;if(!on)return;
