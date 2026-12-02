@@ -1085,6 +1085,8 @@ app.get('/pay/return/:token', (req, res) => { const d = db.prepare('SELECT d.*, 
 async function gwSettle(d, c, input, raw = '') {
   const cfg = PV_(c.provider); const P = providers[cfg.type]; if (!P?.gateway || P !== providers[d.provider] || d.status === 'paid') return d.status === 'paid';
   const r = await P.verify({ cfg, donation: d, input, rawQuery: raw });
+  // which parameters came back and what was decided – names and outcome only, never the donor's details
+  if (cfg.type === 'kesher') console.log('kesher settle', JSON.stringify({ did: d.id, keys: Object.keys(input || {}), state: r.state, verified: !!r.verified, amount: r.amount, note: String(r.note || '').slice(0, 160) }));
   const note = n => n && db.prepare('UPDATE donations SET note=? WHERE id=?').run(String(n).slice(0, 300), d.id);
   if (r.state === 'failed') { db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); note(r.note); return false; }
   if (r.state !== 'paid') { note(r.note); return false; }
