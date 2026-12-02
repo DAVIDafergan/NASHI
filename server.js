@@ -72,6 +72,9 @@ db.exec("CREATE INDEX IF NOT EXISTS vev_vid ON vev(vid, id)");
 db.exec("CREATE INDEX IF NOT EXISTS ev_type ON events(type, id)"); db.exec("CREATE INDEX IF NOT EXISTS ev_at ON events(at)");
 for (const col of ["blocked INTEGER DEFAULT 0", "block_note TEXT DEFAULT ''", "tv INTEGER DEFAULT 0", "last_seen TEXT DEFAULT ''", "last_ip TEXT DEFAULT ''", "logins INTEGER DEFAULT 0"]) { try { db.exec('ALTER TABLE users ADD COLUMN ' + col); } catch { } }
 try { db.exec('ALTER TABLE donations ADD COLUMN resumed_from INTEGER'); } catch { }
+try { db.exec('ALTER TABLE donations ADD COLUMN likes INTEGER NOT NULL DEFAULT 0'); } catch { }
+// one heart per visitor per donation: the visitor id is the cookie the page already carries
+db.exec('CREATE TABLE IF NOT EXISTS likes(donation_id INTEGER NOT NULL, vid TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime(\'now\')), PRIMARY KEY(donation_id,vid))');
 try { db.exec('CREATE INDEX IF NOT EXISTS d_team ON donations(team_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS d_camp ON donations(campaign_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS t_camp ON teams(campaign_id)'); db.exec('CREATE INDEX IF NOT EXISTS d_level ON donations(level_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS d_team_amt ON donations(team_id, status, test, amount)'); db.exec('CREATE INDEX IF NOT EXISTS d_camp_amt ON donations(campaign_id, status, test, amount)'); db.exec('CREATE INDEX IF NOT EXISTS d_feed ON donations(campaign_id, status, test, paid_at)'); } catch { }
 const EVT = db.prepare('INSERT INTO events(type,level,user_id,campaign_id,ip,msg,meta) VALUES(?,?,?,?,?,?,?)');
 function logEvent(type, o = {}) { try { EVT.run(type, o.level || 'info', o.uid || null, o.cid || null, String(o.ip || '').slice(0, 64), String(o.msg || '').slice(0, 300), JSON.stringify(o.meta || {}).slice(0, 2000)); } catch { } if (NOTIFY_T[type]) setImmediate(() => adminNotify(type, o).catch(e => console.error('notify', e.message))); }
@@ -148,7 +151,7 @@ function stats(c, test) {
   const mult = 1; // multipliers removed from the product
   return { count: r.n, raised: r.s, total: Math.round(r.s * mult), goal: c.goal, bonus_goal: c.bonus_goal, multiplier: mult, pct: c.goal ? Math.min(999, Math.round(r.s * mult / c.goal * 1000) / 10) : 0 };
 }
-function publicDonation(d) { return { id: d.id, name: d.anonymous ? '' : d.name, amount: d.amount, currency: d.currency, dedication: d.dedication, team_id: d.team_id, anonymous: !!d.anonymous, created: d.paid_at || d.created, monthly: !!d.monthly, months: d.monthly && d.installments > 1 ? d.installments : undefined }; }
+function publicDonation(d) { return { id: d.id, name: d.anonymous ? '' : d.name, amount: d.amount, currency: d.currency, dedication: d.dedication, team_id: d.team_id, anonymous: !!d.anonymous, created: d.paid_at || d.created, monthly: !!d.monthly, months: d.monthly && d.installments > 1 ? d.installments : undefined, likes: d.likes || 0 }; }
 function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   const d = db.prepare('SELECT * FROM donations WHERE id=?').get(id); if (!d) return null;
   if (d.status === 'paid') return d;
@@ -895,6 +898,30 @@ app.get('/api/c/:slug', (req, res) => {
   });
 });
 app.get('/api/c/:slug/donations', (req, res) => { const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404); const off = +req.query.offset || 0; const team = +req.query.team || 0; const q = String(req.query.q || '').slice(0, 60); const p = [c.id, isTest(c) ? 1 : 0]; let w = ''; if (team) { w += ' AND team_id=?'; p.push(team); } if (q) { w += " AND anonymous=0 AND (name LIKE ? OR dedication LIKE ?)"; p.push('%' + q + '%', '%' + q + '%'); } p.push(off); res.json(db.prepare(`SELECT * FROM donations WHERE campaign_id=? AND status='paid' AND test=?${w} ORDER BY ${req.query.sort === 'top' ? 'amount DESC, id DESC' : 'paid_at DESC, id DESC'} LIMIT 60 OFFSET ?`).all(...p).map(publicDonation)); });
+// a heart on someone else's gift. No cookie on a campaign page: the browser keeps its own random id in
+// localStorage and sends it here, so one viewer counts once and nothing identifying is stored.
+app.post('/api/c/:slug/donations/:did/like', limit(300, 60000), (req, res) => {
+  const c = getC(req.params.slug); if (!c || offAir(req, c)) return bad(res, 'not found', 404);
+  const vid = String(req.body?.vid || ''); if (!/^[a-f0-9]{16,40}$/.test(vid)) return bad(res, 'vid');
+  const d = db.prepare("SELECT id,likes FROM donations WHERE id=? AND campaign_id=? AND status='paid'").get(+req.params.did || 0, c.id);
+  if (!d) return bad(res, 'not found', 404);
+  const off = req.body?.off === true;
+  try {
+    if (off) { const r = db.prepare('DELETE FROM likes WHERE donation_id=? AND vid=?').run(d.id, vid); if (r.changes) db.prepare('UPDATE donations SET likes=MAX(0,likes-1) WHERE id=?').run(d.id); }
+    else { const r = db.prepare('INSERT OR IGNORE INTO likes(donation_id,vid) VALUES(?,?)').run(d.id, vid); if (r.changes) db.prepare('UPDATE donations SET likes=likes+1 WHERE id=?').run(d.id); }
+  } catch { return bad(res, 'busy', 503); }
+  const likes = db.prepare('SELECT likes FROM donations WHERE id=?').get(d.id).likes;
+  emit(c.id, 'like', { id: d.id, likes }); pubCache.clear();
+  res.json({ ok: true, likes, on: !off });
+});
+// which of the donations on the page this browser has already hearted
+app.post('/api/c/:slug/likes', limit(120, 60000), (req, res) => {
+  const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404);
+  const vid = String(req.body?.vid || ''); if (!/^[a-f0-9]{16,40}$/.test(vid)) return res.json({ mine: [] });
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Boolean).slice(0, 300);
+  if (!ids.length) return res.json({ mine: [] });
+  res.json({ mine: db.prepare(`SELECT donation_id FROM likes WHERE vid=? AND donation_id IN (${ids.map(() => '?').join(',')})`).all(vid, ...ids).map(r => r.donation_id) });
+});
 app.get('/api/c/:slug/stream', (req, res) => {
   const c = getC(req.params.slug); if (!c) return res.status(404).end();
   const ipN = sseIp.get(req.ip) || 0; if (ipN >= 1500) return res.status(429).end(); sseIp.set(req.ip, ipN + 1);
