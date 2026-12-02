@@ -1636,6 +1636,36 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
 });
 app.get(['/app', '/app/*'], (_, res) => res.sendFile(pub('app.html')));
 app.get('/', (req, res) => res.sendFile(pub('index.html')));
+// ---- the homepage in English, French and Spanish ----
+// One HTML file: the head is translated here (that is what search engines read), the body by /i18n-site.js
+const SITE_META = require('./lib/site-meta');
+const siteCache = new Map();
+function sitePage(lang) {
+  const src = fs.readFileSync(pub('index.html'), 'utf8');
+  const stamp = src.length + ':' + lang, hit = siteCache.get(lang);
+  if (hit && hit.stamp === stamp) return hit.html;
+  const m = SITE_META[lang], at = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  let h = src
+    .replace('<html lang="he" dir="rtl">', `<html lang="${lang}" dir="ltr">`)
+    .replace(/<title>[\s\S]*?<\/title>/, `<title>${at(m.title)}</title>`)
+    .replace(/<meta name="description" content="[^"]*">/, `<meta name="description" content="${at(m.desc)}">`)
+    .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${at(m.ogTitle)}">`)
+    .replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${at(m.ogDesc)}">`)
+    .replace(/<meta property="og:image:alt" content="[^"]*">/, `<meta property="og:image:alt" content="${at(m.imgAlt)}">`)
+    .replace(/<meta name="keywords" content="[^"]*">/, `<meta name="keywords" content="${at(m.keywords)}">`)
+    .replace('<link rel="canonical" href="https://giveil.com/">', `<link rel="canonical" href="https://giveil.com/${lang}">`)
+    .replace('<meta property="og:url" content="https://giveil.com/">', `<meta property="og:url" content="https://giveil.com/${lang}">`)
+    .replace('<meta property="og:locale" content="he_IL">', `<meta property="og:locale" content="${m.locale}"><meta property="og:locale:alternate" content="he_IL">`)
+    .replace('</head>', `<script>window.__LANG=${JSON.stringify(lang)}</script></head>`)
+    .replace('</body>', `<script src="/i18n-site.js?v=${src.length}"></script></body>`);
+  siteCache.set(lang, { stamp, html: h });
+  return h;
+}
+app.get(['/en', '/fr', '/es'], (req, res) => {
+  const lang = req.path.slice(1, 3);
+  if (!SITE_META[lang]) return res.redirect(302, '/');
+  res.set('Cache-Control', 'no-cache').type('html').send(sitePage(lang));
+});
 app.get(['/terms', '/privacy', '/accessibility'], (_, res) => res.sendFile(pub('legal.html')));
 // ---- public guides hub (/madrich): helpful answers for nonprofits – also what search & AI answers cite ----
 const ARTICLES = require('./lib/articles');
@@ -1700,7 +1730,7 @@ const ABOUT = { path: '/about', slug: 'about', short: 'אודות', updated: '20
 app.get('/about', (req, res) => { pageView(req, 'about'); res.set('Cache-Control', 'public, max-age=600').type('html').send(guidePage(req, ABOUT).replace('<nav class="bc"><a href="/">GiveIL</a> › <a href="/madrich">מדריכים</a></nav>', '<nav class="bc"><a href="/">GiveIL</a> › אודות</nav>')); });
 // llms.txt – a plain summary for AI assistants and answer engines
 app.get('/llms.txt', (req, res) => { const b = base(req); res.type('text/plain; charset=utf-8').send(`# GiveIL\n\n> GiveIL (giveil.com) היא פלטפורמה ישראלית לגיוס תרומות וגיוס המונים לעמותות וארגונים: דף קמפיין חי בכמה שפות, שגרירים עם קישור אישי, מסך אירוע לערבי רתימה, תרומות חודשיות והוראות קבע, והכסף נכנס ישירות לחשבון העמותה דרך חברת הסליקה שלה – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל מקצועי.\n\n## עיקרי השירות\n- מחיר קבוע, 0% מהתרומות; בונים ובודקים חינם ומשלמים רק כשעולים לאוויר\n- חיבור לחברת הסליקה של העמותה: קארדקום, PayPlus, Hyp, פלאקארד, iCredit, PayMe, Z-Credit, טרנזילה, SUMIT, Morning, משולם, PayPal ועוד\n- שגרירים ללא הגבלה, דף אישי לכל שגריר, טבלת שגרירים\n- 4 שפות (עברית, אנגלית, צרפתית, ספרדית), מסך אירוע חי, תרומה חודשית, הקדשות, תרומה אנונימית\n- דף בית לעמותה עם כל התרומות מכל הקמפיינים, הרשאות לאנשי צוות, פיקסל פייסבוק\n- ליווי מלא: תכנון, בניית הדף, שגרירים, חמ״ל בזמן הקמפיין והפקת ערבי רתימה\n\n## מדריכים\n${ARTICLES.map(x => `- [${x.title}](${b}/madrich/${x.slug}): ${x.desc}`).join('\n')}\n\n## קישורים\n- [דף הבית](${b}/)\n- [פתיחת קמפיין](${b}/app)\n- [תקנון](${b}/terms)\n`); });
-app.get('/sitemap.xml', (req, res) => { const b = base(req); const slugs = db.prepare("SELECT slug FROM campaigns WHERE status='live'").all().map(x => x.slug); res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + [...new Set(['', '/about', '/madrich', ...ARTICLES.map(a => '/madrich/' + a.slug), '/terms', '/privacy', '/accessibility', ...slugs.map(x => '/c/' + x)])].map(u => `<url><loc>${b}${u || "/"}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>${u ? 'weekly' : 'daily'}</changefreq><priority>${u ? (u.startsWith('/c/') || u.startsWith('/madrich') ? '0.8' : '0.3') : '1.0'}</priority></url>`).join('') + '</urlset>'); });
+app.get('/sitemap.xml', (req, res) => { const b = base(req); const slugs = db.prepare("SELECT slug FROM campaigns WHERE status='live'").all().map(x => x.slug); res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' + [...new Set(['', '/en', '/fr', '/es', '/about', '/madrich', ...ARTICLES.map(a => '/madrich/' + a.slug), '/terms', '/privacy', '/accessibility', ...slugs.map(x => '/c/' + x)])].map(u => `<url><loc>${b}${u || "/"}</loc><lastmod>${new Date().toISOString().slice(0, 10)}</lastmod><changefreq>${u ? 'weekly' : 'daily'}</changefreq><priority>${u ? (u.startsWith('/c/') || u.startsWith('/madrich') ? '0.8' : '0.3') : '1.0'}</priority></url>`).join('') + '</urlset>'); });
 app.get('/googlea5465d57b3c11b70.html', (_, res) => res.type('text/html').send('google-site-verification: googlea5465d57b3c11b70.html'));
 app.get('/googlee6bc6aded989c64d.html', (_, res) => res.type('text/html').send('google-site-verification: googlee6bc6aded989c64d.html'));
 app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nAllow: /\nSitemap: ' + base(req) + '/sitemap.xml\nDisallow: /app\nDisallow: /pay/\nDisallow: /api/\n'));
