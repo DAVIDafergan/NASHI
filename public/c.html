@@ -88,39 +88,21 @@ html[data-theme=dark] .cover .lbl{background:rgba(14,15,20,.82);color:#fff}html[
 .hero .big{font-weight:900;font-size:clamp(46px,7.5vw,84px);line-height:1;letter-spacing:-.04em;background:var(--gtxt);-webkit-background-clip:text;background-clip:text;color:transparent;display:inline-block;padding-bottom:.06em}
 .hero .big .cur{font-size:.5em;vertical-align:top;margin-inline-end:4px}
 .hero .of{color:var(--mut);font-size:15px;margin-top:6px}.hero .of b{color:var(--ink)}
-.bar{height:14px;background:var(--soft);border-radius:999px;margin:20px auto 12px;max-width:900px;position:relative;box-shadow:inset 0 1px 3px rgba(16,14,12,.09)}
-.bar i{display:block;height:100%;border-radius:999px;width:0;transition:width 1.4s cubic-bezier(.22,1,.36,1);position:relative;overflow:hidden;
-  --bstops:var(--c2,#5b3df5) 0%,var(--c,#7c5cff) 38%,var(--g3,#22d3ee) 74%,var(--g4,#a3ff6f) 100%;
-  background:linear-gradient(to left,var(--bstops));
-  box-shadow:0 1px 3px rgba(16,14,12,.18),0 0 12px -4px color-mix(in srgb,var(--c,#7c5cff) 60%,transparent)}
-.bar i::before{content:"";position:absolute;inset:0 0 50%;border-radius:999px 999px 40% 40%/999px 999px 100% 100%;background:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,.05))}
-.bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sh 2.6s linear infinite}
-.bar .cap{position:absolute;top:50%;width:6px;height:6px;border-radius:50%;background:#fff;transform:translate(50%,-50%);box-shadow:0 0 0 3px color-mix(in srgb,var(--c,#7c5cff) 35%,transparent),0 1px 4px rgba(0,0,0,.25);opacity:0;transition:inset-inline-start 1.4s cubic-bezier(.22,1,.36,1),opacity .4s;pointer-events:none}
-html[dir=ltr] .bar i{background:linear-gradient(to right,var(--bstops))}
-.bar .tk{position:absolute;top:50%;width:2px;height:7px;transform:translate(50%,-50%);background:color-mix(in srgb,var(--ink) 16%,transparent);border-radius:2px;z-index:2;pointer-events:none;transition:background .4s,height .4s}
-.bar .tk.hit{background:rgba(255,255,255,.75);height:9px}
-.bar i::after{border-radius:999px}
-@media(max-width:720px){
-  .bar{height:18px;margin:18px auto 10px}
-  .bar .tk{height:9px}.bar .tk.hit{height:11px}
-  .bar .cap{width:10px;height:10px;box-shadow:0 0 0 4px color-mix(in srgb,var(--c,#7c5cff) 30%,transparent),0 2px 6px rgba(0,0,0,.28)}
-  .bar.go .cap{animation:capp 2.4s ease-out infinite}
-  @keyframes capp{0%,55%,100%{box-shadow:0 0 0 4px color-mix(in srgb,var(--c,#7c5cff) 30%,transparent),0 2px 6px rgba(0,0,0,.28)}28%{box-shadow:0 0 0 9px color-mix(in srgb,var(--c,#7c5cff) 0%,transparent),0 2px 6px rgba(0,0,0,.28)}}
-}
-.bar.full i{--bstops:#f0b429 0%,#ffd76e 45%,#a3ff6f 100%;box-shadow:0 1px 3px rgba(16,14,12,.18),0 0 14px -4px rgba(240,180,41,.65)}
-.bar.full .cap{box-shadow:0 0 0 4px rgba(240,180,41,.4),0 2px 6px rgba(0,0,0,.25)}
-@media(prefers-reduced-motion:reduce){.bar.go .cap{animation:none}}
-.bar.go .cap{opacity:1}
+.bar{height:12px;background:var(--soft);border-radius:999px;overflow:hidden;margin:20px auto 12px;max-width:900px;position:relative}
+.bar i{display:block;height:100%;background:var(--grad);border-radius:999px;width:0;transition:width 1.4s cubic-bezier(.22,1,.36,1);position:relative}
+.bar i::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:sh 2.6s linear infinite}
 .ctcs{display:flex;flex-wrap:wrap;gap:10px}
 .ctcs a{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:10px 16px;font-weight:600;font-size:14.5px;color:var(--ink);text-decoration:none;transition:.15s}
 .ctcs a:hover{border-color:var(--v);transform:translateY(-1px)}
 .ctcs a svg{width:18px;height:18px;flex:none;color:var(--v)}
-.lk{display:inline-flex;align-items:center;gap:4px;align-self:flex-end;margin-top:3px;background:none;border:0;padding:3px 5px;cursor:pointer;color:var(--mut);font:inherit;font-size:12px;font-weight:700;line-height:1;border-radius:999px;transition:color .18s,background .18s}
-.lk svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;transition:fill .18s,transform .18s}
-.lk:hover{color:#e0392b;background:color-mix(in srgb,#e0392b 8%,transparent)}
-.lk.on{color:#e0392b}.lk.on svg{fill:#e0392b;stroke:#e0392b}
+.dn .mt{display:flex;align-items:center;gap:8px;margin-top:1px}
+.lk{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--mut);font:inherit;font-size:11.5px;font-weight:700;line-height:1;cursor:pointer;transition:color .18s,background .18s,border-color .18s;-webkit-tap-highlight-color:transparent}
+.lk svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;transition:fill .18s}
+.lk:hover{color:#e0392b;border-color:color-mix(in srgb,#e0392b 35%,var(--line))}
+.lk.on{color:#e0392b;background:color-mix(in srgb,#e0392b 7%,transparent);border-color:color-mix(in srgb,#e0392b 30%,transparent)}
+.lk.on svg{fill:#e0392b}
 .lk.pop svg{animation:lkpop .42s cubic-bezier(.22,1.6,.36,1)}
-@keyframes lkpop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+@keyframes lkpop{0%{transform:scale(1)}40%{transform:scale(1.4)}100%{transform:scale(1)}}
 .lk span:empty{display:none}
 @media(prefers-reduced-motion:reduce){.lk.pop svg{animation:none}}
 .ctcs a span{direction:ltr;unicode-bidi:plaintext}
@@ -514,7 +496,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 
 <section class="card pcard" id="donate">
     <div class="prow"><div><div class="big"><span class="cur" id="cur">₪</span><span id="raised">0</span></div><div class="of"><span data-i="ofGoal">מתוך יעד של</span> <b id="goal"></b></div></div><div class="pct ring"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="rgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--v)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--v) 55%,#ffb400)"/></linearGradient></defs><circle class="rt" cx="32" cy="32" r="27"/><circle class="rf" id="ringF" cx="32" cy="32" r="27"/></svg><div class="rv"><b id="pct">0%</b><span data-i="ofGoalShort">מהיעד</span></div></div></div>
-    <div class="bar"><span class="tk" style="inset-inline-start:25%"></span><span class="tk" style="inset-inline-start:50%"></span><span class="tk" style="inset-inline-start:75%"></span><i id="bar"></i><span class="bonus" id="bonusMark" hidden></span></div>
+    <div class="bar"><i id="bar"></i><span class="bonus" id="bonusMark" hidden></span></div>
     <div class="meta"><span><b id="count">0</b> <span data-i="donors">תורמים</span></span><span id="multWrap" hidden><span class="mult">✕<span id="mult"></span> <span data-i="multiplied">כל תרומה מוכפלת</span></span></span><span id="bonusTxt" hidden></span><span class="live" id="liveV" hidden><i></i><span id="liveN"></span></span></div>
     <div class="timer" id="timer"></div>
     <div class="mcta"><div class="dpx"><div class="cust pc"><span id="curSymP">₪</span><input type="number" id="custAmtP" data-ip="otherAmount" placeholder="הזינו סכום" inputmode="numeric" min="1"></div><button class="btn grad" id="pDonate"><span data-i="donateNow">תרמו עכשיו</span><span class="ar">←</span></button></div></div>
@@ -712,13 +694,8 @@ function rerender(){if(!D)return;applyText();const s=D.campaign.settings||{};ren
 let shown=0;function countUp(el,to){const from=shown;shown=to;if(from===to){el.textContent=fmt(to);return}const t0=performance.now(),d=Math.min(1400,400+Math.abs(to-from)/50);const step=n=>{const k=Math.min(1,(n-t0)/d);const e=1-Math.pow(1-k,3);el.textContent=fmt(from+(to-from)*e);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function endBan(){if(!D||!D.campaign.ended)return;const s=D.stats||{};$('#endT').textContent=T('ended');$('#endS').textContent=T('endS',{raised:cur+fmt(s.total||0),goal:cur+fmt(s.goal||D.campaign.goal||0),pct:Math.round(s.pct||0),n:fmt(s.count||0)});const f=document.querySelector('.cover .fr');if(f)f.dataset.end='🏁 '+T('ended')}
 let lastPct=-1;function goalFx(s,w){const rf=$('#ringF');if(rf)rf.style.strokeDashoffset=169.65*(1-Math.min(1,(s.pct||0)/100));const r=$('.pct.ring');if(r&&lastPct>=0&&s.pct>lastPct){r.classList.remove('pop');void r.offsetWidth;r.classList.add('pop')}lastPct=s.pct||0}
-// the little bead that rides the end of the bar
-function barCap(w){const b=$('#bar')&&$('#bar').parentElement;if(!b)return;let c=b.querySelector('.cap');
- if(!c){c=document.createElement('i');c.className='cap';b.appendChild(c)}
- const p=Math.max(0,Math.min(100,w));c.style.insetInlineStart=p+'%';b.classList.toggle('go',p>0.5);b.classList.toggle('full',p>=99.5);
- b.querySelectorAll('.tk').forEach((t,i)=>setTimeout(()=>t.classList.toggle('hit',p>=(i+1)*25),400+i*160))}
 function renderStats(s){const c=D.campaign;setTimeout(endBan);countUp($('#raised'),s.total);$('#goal').textContent=cur+fmt(s.goal);{const pv=Math.min(+s.pct||0,999),pt=(pv>0&&pv<10?(Math.round(pv*10)/10):Math.round(pv))+'%',pe=$('#pct');pe.textContent=pt;pe.dataset.len=pt.length}$('#count').textContent=s.count;
-  const goalAll=s.bonus_goal>s.goal?s.bonus_goal:s.goal;requestAnimationFrame(()=>{const w=Math.min(100,s.total/goalAll*100);$('#bar').style.width=w+'%';barCap(w);goalFx(s,w)});
+  const goalAll=s.bonus_goal>s.goal?s.bonus_goal:s.goal;requestAnimationFrame(()=>{const w=Math.min(100,s.total/goalAll*100);$('#bar').style.width=w+'%';goalFx(s,w)});
   if(s.bonus_goal>s.goal){$('#bonusMark').hidden=false;$('#bonusMark').style.insetInlineStart=(s.goal/goalAll*100)+'%';$('#bonusTxt').hidden=false;$('#bonusTxt').innerHTML=s.total>=s.goal?T('bonusHit',{b:cur+fmt(s.bonus_goal)}):T('bonus',{b:cur+fmt(s.bonus_goal)})}
   if(c.multiplier>1){$('#multWrap').hidden=false;$('#mult').textContent=c.multiplier;$('#multIc').textContent=c.multiplier}
   $('#sRaised2').textContent=cur+fmt(s.total);$('#sPct2').textContent=s.pct+'% '+T('ofGoalShort');if(!D.team)$('#dCount').textContent=s.count?`(${s.count})`:''}
@@ -730,7 +707,7 @@ function timer(){const c=D.campaign;const el=$('#timer');const end=new Date(c.en
   if(el.dataset.k!==key||!el.querySelector('.tb')){el.dataset.k=key;el.className=cls;el.innerHTML=`<span class="tl"><i></i>${lbl||T('timeLeft')}</span><div class="tb">`+U.map(([v,l])=>`<div><b></b><span>${l}</span></div>`).join('<em aria-hidden="true">:</em>')+'</div>'}
   el.querySelectorAll('.tb b').forEach((e,i)=>{const t=String(U[i][0]).padStart(2,'0');if(e.textContent!==t)e.textContent=t})}
 function ago(s){if(!s)return '';const t=new Date(s.includes('T')?s:s.replace(' ','T')+'Z');const m=Math.max(0,Math.round((Date.now()-t)/6e4));if(m<60)return T('minAgo',{n:m});const h=Math.round(m/60);if(h<48)return T('hrAgo',{n:h});return T('dayAgo',{n:Math.round(h/24)})}
-function donorRow(d){const name=d.anonymous||!d.name?T('anonDonor'):d.name;const t=d.team_id&&D.teams.find(x=>x.id===d.team_id);return `<div class="dn"><div class="av">${esc(name[0])}</div><div class="i"><b>${esc(name)}</b><small>${ago(d.created)}</small>${t?`<span class="tg">${T('forT')} ${esc(t.name)}</span>`:''}</div><div class="a">${D.campaign.settings.hideAmounts?'❤':cur+fmt(d.amount)}${D.campaign.multiplier>1&&!D.campaign.settings.hideAmounts?`<small>= ${cur}${fmt(d.amount*D.campaign.multiplier)}</small>`:''}${d.monthly?`<small>${d.months>1&&!D.campaign.settings.hideAmounts?T('monthlyX',{a:cur+fmt(Math.round(d.amount/d.months)),m:d.months}):T('monthlyTag')}</small>`:''}<button class="lk ${LIKED.has(d.id)?'on':''}" data-lk="${d.id}" aria-label="${esc(T('like'))}" title="${esc(T('like'))}"><svg viewBox="0 0 24 24"><path d="M12 20.2 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 1 1 19.4 13z"/></svg><span>${d.likes||''}</span></button></div>${d.dedication?`<div class="ded">“${esc(d.dedication)}”</div>`:''}</div>`}
+function donorRow(d){const name=d.anonymous||!d.name?T('anonDonor'):d.name;const t=d.team_id&&D.teams.find(x=>x.id===d.team_id);return `<div class="dn"><div class="av">${esc(name[0])}</div><div class="i"><b>${esc(name)}</b><div class="mt"><small>${ago(d.created)}</small><button class="lk ${LIKED.has(d.id)?'on':''}" data-lk="${d.id}" aria-label="${esc(T('like'))}" title="${esc(T('like'))}"><svg viewBox="0 0 24 24"><path d="M12 20.2 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 1 1 19.4 13z"/></svg><span>${d.likes||''}</span></button></div>${t?`<span class="tg">${T('forT')} ${esc(t.name)}</span>`:''}</div><div class="a">${D.campaign.settings.hideAmounts?'❤':cur+fmt(d.amount)}${D.campaign.multiplier>1&&!D.campaign.settings.hideAmounts?`<small>= ${cur}${fmt(d.amount*D.campaign.multiplier)}</small>`:''}${d.monthly?`<small>${d.months>1&&!D.campaign.settings.hideAmounts?T('monthlyX',{a:cur+fmt(Math.round(d.amount/d.months)),m:d.months}):T('monthlyTag')}</small>`:''}</div>${d.dedication?`<div class="ded">“${esc(d.dedication)}”</div>`:''}</div>`}
 const LIKED=new Set();let LKID='';
 function lkId(){if(LKID)return LKID;try{LKID=localStorage.getItem('gx_lk')||''}catch{}
  if(!/^[a-f0-9]{16,40}$/.test(LKID)){LKID=[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem('gx_lk',LKID)}catch{}}
