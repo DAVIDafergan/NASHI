@@ -808,7 +808,13 @@ app.get('/api/admin/live', auth, adm, (req, res) => {
       endingSoon: db.prepare("SELECT id,title,slug,end_at FROM campaigns WHERE status='live' AND end_at!='' AND end_at<=strftime('%Y-%m-%dT%H:%M','now','+2 day') ORDER BY end_at LIMIT 10").all()
     },
     alerts: evRows("WHERE e.level IN ('error','warn')", [], 12),
-    feed: evRows("WHERE e.type NOT IN ('donation.test')", [], 40)
+    feed: evRows("WHERE e.type NOT IN ('donation.test')", [], 40),
+    board: {
+      camps: db.prepare("SELECT c.id,c.slug,c.title,c.goal,c.paid,c.end_at,c.settings,u.plan_until,u.org_name,u.org,u.email,u.id uid,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) sToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) nToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='pending' AND d.test=0 AND d.created<datetime('now','-30 minute') AND d.created>=datetime('now','-7 day')) stuck,(SELECT MAX(paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) last FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' ORDER BY sToday DESC, raised DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, provider: st.provider?.type || '', providerOk: !!st.providerOk, providerWait: st.providerReview?.status === 'pending', unpaid: !c.paid && !(c.plan_until && c.plan_until >= new Date().toISOString().slice(0, 10)), viewers: (subs.get(c.id) || { size: 0 }).size }; }),
+      stuck: q1("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE status='pending' AND test=0 AND created<datetime('now','-30 minute') AND created>=datetime('now','-7 day')"),
+      payFail: q1("SELECT COUNT(*) n FROM events WHERE type='payment.error' AND at>=datetime('now','-1 day')").n,
+      pays: db.prepare("SELECT p.id,p.kind,p.amount,p.ref,p.created,p.user_id,u.org_name,u.org,u.email,c.title FROM payments p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN campaigns c ON c.id=p.campaign_id WHERE p.status='pending' ORDER BY p.id DESC LIMIT 12").all()
+    }
   });
 });
 app.get('/api/admin/events', auth, adm, (req, res) => {
