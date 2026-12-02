@@ -956,7 +956,9 @@ function tourOff(){tset('gx_tour_off','1');tourDone();toast('בלי הדרכות
 function nextNudge(){if(!C)return;const cur=(location.hash.split('/')[3]||'').split('?')[0];const nx=FLOW[FLOW.indexOf(cur)+1];if(!nx||tget('gx_nudge_off'))return;$('#trNx')?.remove();
   document.body.insertAdjacentHTML('beforeend',`<div class="tr-nx" id="trNx"><span>✓ נשמר</span><a href="#/c/${C.id}/${nx}" onclick="$('#trNx').remove()">הבא: ${FNAME[nx]} ←</a><button aria-label="סגירה" onclick="this.parentElement.remove()">×</button></div>`);requestAnimationFrame(()=>$('#trNx')?.classList.add('on'));setTimeout(()=>$('#trNx')?.classList.remove('on'),9000)}
 addEventListener('hashchange',()=>{$('#trNx')?.remove();tourEnd()});
-const setTop=(t,sub='',acts='')=>{$('#pgTitle').innerHTML=esc(t)+(sub?`<small>${sub}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive()};
+// sub is escaped: it is almost always a campaign's own title, and a title is written by the nonprofit.
+// A page that needs markup under the heading passes it as subHtml, having escaped its own text.
+const setTop=(t,sub='',acts='',subHtml='')=>{$('#pgTitle').innerHTML=esc(t)+(subHtml||sub?`<small>${subHtml||esc(sub)}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive()};
 // the campaign's state and the way to publish it are on every screen, next to the preview
 function topLive(){if(!C||!C.slug)return '';const live=C.status==='live',ended=C.status==='ended';
   const pv=`<a class="b s" href="/c/${C.slug}" target="_blank">${live||ended?'צפייה בדף ↗':'תצוגה מקדימה ↗'}</a>`;
@@ -1080,7 +1082,7 @@ pages.account=async()=>{setTop('החשבון שלי','פרטים אישיים, �
 
 // ---- campaign: overview ----
 let chartData=[];
-pages.c_overview=async()=>{C=await api('/campaigns/'+C.id);const s=C.stats,cur=SYM[C.currency];const url=`${location.origin}/c/${C.slug}`;setTop(C.title,`${st(C.status)} · <a href="${url}" target="_blank" style="color:var(--p)">${url.replace(/^https?:\/\//,'')}</a>`,`<button class="b" onclick="navigator.clipboard.writeText('${url}');toast('הקישור הועתק')">🔗 העתקת קישור</button>${U.sub||C.status!=='live'?'':`<button class="b p" onclick="openAdd()">+ תרומה</button>`}`);
+pages.c_overview=async()=>{C=await api('/campaigns/'+C.id);const s=C.stats,cur=SYM[C.currency];const url=`${location.origin}/c/${C.slug}`;setTop(C.title,'',`<button class="b" onclick="navigator.clipboard.writeText('${url}');toast('הקישור הועתק')">🔗 העתקת קישור</button>${U.sub||C.status!=='live'?'':`<button class="b p" onclick="openAdd()">+ תרומה</button>`}`,`${st(C.status)} · <a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--p)">${esc(url.replace(/^https?:\/\//,''))}</a>`);
   const dons=await api(`/campaigns/${C.id}/donations?status=paid&test=${C.status==='live'||C.status==='ended'?0:1}`);
   const ts=x=>new Date((x.paid_at||x.created).replace(' ','T')+'Z');
   const byDay={};dons.forEach(d=>{const k=ts(d).toISOString().slice(0,10);byDay[k]=(byDay[k]||0)+d.amount});const days=[];for(let i=13;i>=0;i--){const k=new Date(Date.now()-i*864e5).toISOString().slice(0,10);days.push([k.slice(5).replace('-','/'),byDay[k]||0])}
@@ -1202,7 +1204,7 @@ function mmPanel(l,dev){const sp=MMSPEC[dev];const list=mmList(l,dev);let src=li
   if(!src&&dev==='mobile'){src=mmList(l,'desktop')[0]||(l!==MM.main?mmList(MM.main,'mobile')[0]||mmList(MM.main,'desktop')[0]:'');if(src)note='כרגע מוצגת תמונת המחשב, חתוכה'}
   if(!src&&l!==MM.main){src=mmList(MM.main,dev)[0];if(src)note='כרגע מוצגות התמונות של '+MLN[MM.main]}
   return `<div class="mmp ${dev}"><div class="mmh"><b>${sp.ic} ${sp.t}</b><span class="small muted">מומלץ ${sp.size}</span></div>
-  <div class="mmf" style="aspect-ratio:${sp.ratio}" data-drop="${l}:${dev}">${src?`<img src="${esc(src)}" alt=""><div class="mmo"><b>${esc(C.title)}</b><span>${esc(C.subtitle||'')}</span></div>${note?`<div class="mmn">${note}</div>`:''}`:`<label class="mme"><input type="file" accept="image/*" multiple data-mma="${l}:${dev}"><span class="mmi">⬆</span><b>גררו לכאן תמונה</b><span>או לחצו לבחירה</span></label>`}</div>
+  <div class="mmf" style="aspect-ratio:${sp.ratio}" data-drop="${l}:${dev}">${src?`<img src="${esc(src)}" alt=""><div class="mmo"><b>${esc(C.title)}</b><span>${esc(C.subtitle||'')}</span></div>${note?`<div class="mmn">${esc(note)}</div>`:''}`:`<label class="mme"><input type="file" accept="image/*" multiple data-mma="${l}:${dev}"><span class="mmi">⬆</span><b>גררו לכאן תמונה</b><span>או לחצו לבחירה</span></label>`}</div>
   <div class="small muted" style="margin:8px 0 6px">${sp.tip}${list.length>1?' התמונות מתחלפות כל 5 שניות לפי הסדר.':''}</div>
   <div class="mmt">${list.map((u,i)=>`<div class="mmth ${i===0?'first':''}"><img src="${esc(u)}" alt=""><span class="no">${i===0?'ראשית':i+1}</span><div class="mma">${i>0?`<button title="להעביר קדימה" onclick="mmMove('${l}','${dev}',${i},-1)">→</button>`:''}${i<list.length-1?`<button title="להעביר אחורה" onclick="mmMove('${l}','${dev}',${i},1)">←</button>`:''}${i>0?`<button title="לקבוע כראשית" onclick="mmMove('${l}','${dev}',${i},-${i})">★</button>`:''}<button class="del" title="מחיקה" onclick="mmDel('${l}','${dev}',${i})">✕</button></div></div>`).join('')}<label class="mmadd" data-drop="${l}:${dev}"><input type="file" accept="image/*" multiple data-mma="${l}:${dev}"><span>+</span>${list.length?'עוד תמונה':'הוספה'}</label></div></div>`}
 function ytId(u){const m=String(u||'').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/);return m?m[1]:''}
@@ -1545,7 +1547,7 @@ pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id==
     $$('[data-ev]').forEach(a=>a.onclick=ev=>{ev.preventDefault();EVS.id=+a.dataset.ev;EVS.sub='screen';pages.c_event();scrollTo(0,0)});return}
   const e=EVS.e=await evApi('/'+EVS.id);const s=e.settings;
   const pl=e.pledges.filter(p=>p.status!=='cancelled');const plSum=pl.reduce((a,p)=>a+p.amount,0);const paidSum=pl.filter(p=>p.status==='paid').reduce((a,p)=>a+p.amount,0);
-  setTop(e.name,`<a href="#" id="evBack">← כל האירועים</a> · ${esc(C.title)}`,`<a class="b" href="/api/campaigns/${C.id}/events/${e.id}/pledges.xlsx">⬇ ייצוא לאקסל</a><button class="b" id="evDup">שכפול</button><a class="b p" href="${evUrl(e)}" target="_blank">פתיחת המסך ↗</a>`);
+  setTop(e.name,'',`<a class="b" href="/api/campaigns/${C.id}/events/${e.id}/pledges.xlsx">⬇ ייצוא לאקסל</a><button class="b" id="evDup">שכפול</button><a class="b p" href="${evUrl(e)}" target="_blank">פתיחת המסך ↗</a>`,`<a href="#" id="evBack">← כל האירועים</a> · ${esc(C.title)}`);
   const tabs=[['screen','📺 מסך ועיצוב'],['pledges',`🙋 מתחייבים <i class="bd">${pl.length}</i>`],['send','💬 שליחת הודעות'],['live','⚡ שליטה בזמן האירוע']];
   $('#content').innerHTML=`
   <div class="card evtop"><div class="evt-m"><div class="evt-n"><input id="evName" value="${esc(e.name)}" aria-label="שם האירוע"><input id="evAt" type="date" value="${esc(e.at||'')}" aria-label="תאריך"><span class="evlive ${e.screens?'on':''}">${e.screens?`● ${e.screens} מסכים מחוברים`:'○ אין מסך מחובר'}</span></div>
