@@ -691,7 +691,7 @@ app.post('/api/campaigns/:id/donations/bulk', auth, own, (req, res) => {
 
 app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT test FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
-app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, unverified: ['tranzila', 'morning'].includes(k) }))));
+app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, unverified: ['tranzila', 'morning', 'kesher'].includes(k) }))));
 
 // ---------- superadmin ----------
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
@@ -1258,6 +1258,12 @@ async function provTest(c, req) {
       try { await sumit.ping(cfg); return res.json({ ok: true, msg: `SUMIT אישר את המפתחות (חברה ${cfg.companyId}).` }); } catch (e) { return res.json({ ok: false, msg: e.message }); }
     }
     if (t === 'link') { const ok = /^https:\/\//.test(cfg.url || ''); return res.json({ ok, msg: ok ? 'הקישור תקין. זכרו: אישור התרומות ידני.' : 'הקישור חייב להתחיל ב-https://' }); }
+    if (t === 'kesher') {
+      const id = String(cfg.pageId || '').trim(); if (!/^[\w-]{1,24}$/.test(id)) return res.json({ ok: false, msg: 'חסר מזהה דף תשלום (Page ID) תקין' });
+      const r = await new Promise(resolve => { const q = https.request({ hostname: 'ultra.kesherhk.info', path: `/external/paymentPage/${encodeURIComponent(id)}?total=1`, method: 'GET' }, rs => { rs.resume(); resolve({ status: rs.statusCode }); }); q.on('error', () => resolve({ status: 0 })); q.setTimeout(12000, () => { q.destroy(); resolve({ status: 0 }); }); q.end(); });
+      if (!r.status) return res.json({ ok: false, msg: 'לא הצלחנו להגיע לשרת של קשר. נסו שוב בעוד רגע.' });
+      return res.json({ ok: r.status < 400, msg: r.status < 400 ? 'דף התשלום של קשר נפתח – המזהה נכון. שימו לב: קשר לא מחזירה אישור אוטומטי, ולכן כל תרומה ממתינה לאישור שלכם.' : `קשר החזירה ${r.status} על המזהה הזה – בדקו את מספר דף התשלום.` });
+    }
     return { ok: false, msg: 'ספק לא מוכר' };
   } catch (e) { return { ok: false, msg: e.message }; }
 }
