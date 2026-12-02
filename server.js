@@ -612,6 +612,16 @@ app.delete('/api/campaigns/:id/teams/:tid', auth, own, (req, res) => { db.prepar
 app.get('/api/campaigns/:id/updates', auth, own, (req, res) => res.json(db.prepare('SELECT * FROM updates WHERE campaign_id=? ORDER BY id DESC').all(req.c.id)));
 app.post('/api/campaigns/:id/updates', auth, own, (req, res) => { const b = req.body || {}; if (!String(b.title || b.body || '').trim()) return bad(res, 'נא להזין תוכן'); const r = db.prepare('INSERT INTO updates(campaign_id,title,body,image) VALUES(?,?,?,?)').run(req.c.id, String(b.title || '').slice(0, 120), String(b.body || '').slice(0, 4000), String(b.image || '').slice(0, 300)); emit(req.c.id, 'update', { id: r.lastInsertRowid }); res.json({ ok: true, id: r.lastInsertRowid }); });
 app.delete('/api/campaigns/:id/updates/:uid', auth, own, (req, res) => { db.prepare('DELETE FROM updates WHERE id=? AND campaign_id=?').run(req.params.uid, req.c.id); res.json({ ok: true }); });
+// how a donation was paid, in one word: through the processor (and with which wallet), or off-line
+const PAY_WAYS = ['cash', 'transfer', 'check', 'standing', 'card', 'bit', 'paybox', 'applepay', 'googlepay', 'other'];
+function payWay(d) {
+  const m = J(d.meta) || {};
+  if (PAY_WAYS.includes(m.payMethod)) return m.payMethod;
+  if (d.provider === 'manual') return 'other';
+  if (d.provider === 'import') return 'import';
+  if (d.provider === 'test') return 'test';
+  return PAY_WAYS.includes(m.method) ? m.method : 'card';
+}
 app.get('/api/campaigns/:id/donations', auth, own, (req, res) => {
   const { q, status, test } = req.query; let sql = 'SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=?'; const p = [req.c.id];
   // "active" = started in the last 20 minutes and not paid yet; "abandoned" = started earlier and never finished
@@ -622,18 +632,19 @@ app.get('/api/campaigns/:id/donations', auth, own, (req, res) => {
   if (req.query.id) { sql += ' AND d.id=?'; p.push(+req.query.id || 0); }
   if (q) { sql += ' AND (d.name LIKE ? OR d.phone LIKE ? OR d.email LIKE ? OR d.dedication LIKE ?)'; p.push(...Array(4).fill('%' + q + '%')); }
   sql += ' ORDER BY d.id DESC LIMIT 2000'; const lite = req.user.sub && !req.user.sub.donations; // members without donor access get amounts & times only (for the live charts)
-  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id } : ({ ...d, meta: undefined })));
+  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id } : ({ ...d, how: payWay(d), meta: undefined })));
 });
 const XLSX = require('./lib/xlsx');
 const ST_HE = { paid: 'שולם', pending: 'ממתין', failed: 'נכשל', refunded: 'הוחזר', cancelled: 'בוטל' };
 const PROV_HE = { manual: 'ידני', import: 'ייבוא', test: 'בדיקה', nedarim: 'נדרים פלוס', meshulam: 'Grow', paypal: 'PayPal', link: 'דף תשלום', bit: 'ביט', paybox: 'PayBox' };
+const HOW_HE = { cash: 'מזומן', transfer: 'העברה בנקאית', check: 'צ׳ק', standing: 'הוראת קבע בנקאית', card: 'כרטיס אשראי', bit: 'ביט', paybox: 'פייבוקס', applepay: 'Apple Pay', googlepay: 'Google Pay', other: 'אחר', import: 'ייבוא', test: 'בדיקה' };
 const xlsxSend = (res, name, buf) => { res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}.xlsx`); res.send(buf); };
 const today = () => new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' });
 app.get('/api/campaigns/:id/donations.xlsx', auth, own, (req, res) => {
   const c = req.c; const all = db.prepare("SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND (d.test=? OR d.provider='import') ORDER BY COALESCE(d.paid_at,d.created), d.id").all(c.id, isTest(c) ? 1 : 0);
   const kind = d => d.monthly ? 'הוראת קבע' : (d.installments > 1 ? 'תשלומים' : 'חד-פעמי');
-  const cols = [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'סכום כולל', t: 'money', w: 13, sum: 1 }, { h: 'סוג', w: 12 }, { h: 'לחודש', t: 'money', w: 11 }, { h: 'חודשים / תשלומים', t: 'int', w: 11 }, { h: 'הקדשה', t: 'wrap', w: 28 }, { h: 'שגריר', w: 16 }, { h: 'טלפון', w: 14 }, { h: 'אימייל', w: 24 }, { h: 'ת.ז.', w: 11 }, { h: 'אמצעי', w: 11 }, { h: 'סטטוס', w: 9 }, { h: 'אסמכתא', w: 14 }, { h: 'אנונימי', w: 8 }];
-  const row = (d, i) => [i + 1, d.paid_at || d.created, d.name, d.amount, kind(d), d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments * 100) / 100 : '', d.installments > 1 ? d.installments : '', d.dedication, d.team || '', d.phone, d.email, d.id_number || '', PROV_HE[d.provider] || d.provider, ST_HE[d.status] || d.status, d.ref && !/^import:/.test(d.ref) ? d.ref : '', d.anonymous ? 'כן' : ''];
+  const cols = [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'סכום כולל', t: 'money', w: 13, sum: 1 }, { h: 'סוג', w: 12 }, { h: 'לחודש', t: 'money', w: 11 }, { h: 'חודשים / תשלומים', t: 'int', w: 11 }, { h: 'הקדשה', t: 'wrap', w: 28 }, { h: 'שגריר', w: 16 }, { h: 'טלפון', w: 14 }, { h: 'אימייל', w: 24 }, { h: 'ת.ז.', w: 11 }, { h: 'אופן התשלום', w: 14 }, { h: 'דרך', w: 11 }, { h: 'סטטוס', w: 9 }, { h: 'אסמכתא', w: 14 }, { h: 'אנונימי', w: 8 }];
+  const row = (d, i) => [i + 1, d.paid_at || d.created, d.name, d.amount, kind(d), d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments * 100) / 100 : '', d.installments > 1 ? d.installments : '', d.dedication, d.team || '', d.phone, d.email, d.id_number || '', HOW_HE[payWay(d)] || '', PROV_HE[d.provider] || d.provider, ST_HE[d.status] || d.status, d.ref && !/^import:/.test(d.ref) ? d.ref : '', d.anonymous ? 'כן' : ''];
   const paid = all.filter(d => d.status === 'paid'), other = all.filter(d => d.status !== 'paid');
   const teams = teamStats(c, isTest(c)); const noTeam = paid.filter(d => !d.team_id);
   const sheets = [{ name: 'תרומות', title: `תרומות – ${c.title} · הופק ${today()}`, cols, rows: paid.map(row), totals: { label: 'סה"כ' } }];
@@ -654,7 +665,8 @@ app.get('/api/campaigns/:id/donations.csv', auth, own, (req, res) => {
 });
 app.post('/api/campaigns/:id/donations', auth, own, (req, res) => {
   const b = req.body || {}; const amt = Math.round(+b.amount || 0); if (amt <= 0) return bad(res, 'סכום');
-  const r = db.prepare("INSERT INTO donations(campaign_id,team_id,amount,currency,name,phone,email,dedication,anonymous,status,test,provider,ref,installments,monthly,token,paid_at) VALUES(?,?,?,?,?,?,?,?,?,'paid',?,'manual',?,?,?,?,datetime('now'))").run(req.c.id, +b.team_id || null, amt, req.c.currency, String(b.name || 'תורם').slice(0, 80), String(b.phone || '').slice(0, 20), String(b.email || '').slice(0, 120), String(b.dedication || '').slice(0, 300), b.anonymous ? 1 : 0, isTest(req.c) ? 1 : 0, String(b.ref || '').slice(0, 80), +b.installments || 1, b.monthly ? 1 : 0, crypto.randomBytes(12).toString('hex'));
+  const way = PAY_WAYS.includes(b.method) ? b.method : 'cash';
+  const r = db.prepare("INSERT INTO donations(campaign_id,team_id,amount,currency,name,phone,email,dedication,anonymous,status,test,provider,ref,installments,monthly,token,meta,paid_at) VALUES(?,?,?,?,?,?,?,?,?,'paid',?,'manual',?,?,?,?,?,datetime('now'))").run(req.c.id, +b.team_id || null, amt, req.c.currency, String(b.name || 'תורם').slice(0, 80), String(b.phone || '').slice(0, 20), String(b.email || '').slice(0, 120), String(b.dedication || '').slice(0, 300), b.anonymous ? 1 : 0, isTest(req.c) ? 1 : 0, String(b.ref || '').slice(0, 80), +b.installments || 1, b.monthly ? 1 : 0, crypto.randomBytes(12).toString('hex'), JSON.stringify({ payMethod: way }));
   const d = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
   emit(req.c.id, 'donation', { donation: publicDonation(d), stats: stats(req.c, d.test) }); emitTeams(req.c, d.test); res.json({ id: d.id });
 });
@@ -676,7 +688,7 @@ app.post('/api/campaigns/:id/donations/import', auth, own, limit(10, 60000), (re
   ev(req, 'donation.import', { cid: req.c.id, msg: `${req.c.title}: ${added} תרומות · ₪${sum}${skipped ? ` · ${skipped} דולגו` : ''}` });
   res.json({ ok: true, added, skipped, sum, live: !isTest(req.c) });
 });
-app.get('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.id=? AND d.campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404); res.json(d); });
+app.get('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.id=? AND d.campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404); res.json({ ...d, how: payWay(d), meta: undefined }); });
 function donUpdate(c, d, b, user) {
   if (b.status === 'paid' && d.status !== 'paid') { markPaid(d.id, { ref: b.ref || d.ref || 'manual', meta: { ...J(d.meta), manualBy: user.email, manualAt: new Date().toISOString(), verified: 1 } }); if (!b.note) b.note = `אושר ידנית על ידי ${user.email}`; delete b.status; }
   const f = {};
@@ -684,6 +696,7 @@ function donUpdate(c, d, b, user) {
   if (b.amount !== undefined && +b.amount > 0) f.amount = Math.round(+b.amount);
   for (const [k, n] of [['phone', 20], ['email', 120], ['dedication', 300], ['ref', 80], ['note', 300], ['id_number', 12]]) if (b[k] !== undefined) f[k] = String(b[k] ?? '').trim().slice(0, n);
   if (b.anonymous !== undefined) f.anonymous = b.anonymous ? 1 : 0;
+  if (b.method !== undefined && PAY_WAYS.includes(b.method)) f.meta = JSON.stringify({ ...J(d.meta), payMethod: b.method }).slice(0, 4000);
   if (b.team_id !== undefined) f.team_id = +b.team_id && db.prepare('SELECT 1 FROM teams WHERE id=? AND campaign_id=?').get(+b.team_id, c.id) ? +b.team_id : null;
   if (b.status !== undefined && ['paid', 'pending', 'failed', 'refunded', 'cancelled'].includes(b.status)) f.status = b.status;
   if (b.kind !== undefined) { const n = Math.min(120, Math.max(1, Math.round(+b.months || 1))); if (b.kind === 'monthly') { f.monthly = 1; f.installments = Math.max(2, n); } else if (b.kind === 'installments') { f.monthly = 0; f.installments = Math.max(2, n); } else { f.monthly = 0; f.installments = 1; } }
@@ -888,7 +901,7 @@ app.get('/api/c/:slug/stream', (req, res) => {
   // no-transform stops the edge proxy from compressing (and so buffering) the stream; the 2KB comment pushes past any initial buffer
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' }); res.flushHeaders && res.flushHeaders(); res.write(':' + ' '.repeat(2048) + '\n\n:ok\n\n');
   if (!subs.has(c.id)) subs.set(c.id, new Set()); res.__ip = req.ip; subs.get(c.id).add(res); viewersSoon(c.id);
-  const ping = setInterval(() => { try { res.write(':p\n\n'); } catch { } }, 25000);
+  const ping = setInterval(() => { try { res.write(':p\n\n'); } catch { } }, 10000); // the edge proxy drops a stream that is quiet for ~15s
   req.on('close', () => { clearInterval(ping); subs.get(c.id)?.delete(res); viewersSoon(c.id); const n = (sseIp.get(req.ip) || 1) - 1; if (n > 0) sseIp.set(req.ip, n); else sseIp.delete(req.ip); });
 });
 // live "people viewing now" (unique IPs on the campaign stream), throttled
