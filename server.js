@@ -1153,9 +1153,21 @@ async function gwSettle(d, c, input, raw = '') {
   if (r.state === 'failed') { db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); note(r.note); return false; }
   if (r.state !== 'paid') { note(r.note); if (r.ref && !d.ref) db.prepare("UPDATE donations SET ref=? WHERE id=? AND status='pending'").run(String(r.ref).slice(0, 80), d.id); return false; }
   const per = d.monthly && d.installments > 1 ? d.amount / d.installments : d.amount;
-  if (r.amount !== undefined && r.amount !== null && r.amount !== '' && Math.abs(+r.amount - per) > 1) { note(`⚠ סכום לא תואם (${r.amount} מול ${per}) – לא נספר`); logEvent('pay.mismatch', { level: 'warn', cid: c.id, msg: `${cfg.type} תרומה #${d.id}: ${r.amount}≠${per}` }); return false; }
-  markPaid(d.id, { ref: r.ref || '', meta: { ...(r.meta || {}), gateway: cfg.type, verified: r.verified ? 1 : 0 } });
-  if (r.verified) db.prepare("UPDATE donations SET note='' WHERE id=?").run(d.id);
+  // The provider is the source of truth for money. When it reports a different sum than we recorded, a
+  // confirmed report (its own server answering us, or its webhook on this account's private address)
+  // corrects the donation to what was actually charged, so the campaign's books match the bank. An
+  // unconfirmed one only raises a flag and nothing is counted.
+  let fixed = 0, wasAmt = d.amount;
+  if (r.amount !== undefined && r.amount !== null && r.amount !== '' && Math.abs(+r.amount - per) > 1) {
+    if (!(r.verified || r.meta?.hook)) { note(`⚠ סכום לא תואם (${r.amount} מול ${per}) – לא נספר`); logEvent('pay.mismatch', { level: 'warn', cid: c.id, msg: `${providers[cfg.type].label}: הספק דיווח ${r.amount} מול ${per} שנרשם – התרומה לא נספרה`, meta: { did: d.id } }); return false; }
+    fixed = Math.round(+r.amount * (d.monthly && d.installments > 1 ? d.installments : 1) * 100) / 100;
+    db.prepare('UPDATE donations SET amount=? WHERE id=?').run(fixed, d.id);
+    logEvent('pay.amount_fixed', { level: 'warn', cid: c.id, msg: `${providers[cfg.type].label}: הסכום תוקן מ-${d.amount} ל-${fixed} לפי מה שנגבה בפועל`, meta: { did: d.id, was: d.amount, now: fixed } });
+    d = { ...d, amount: fixed };
+  }
+  markPaid(d.id, { ref: r.ref || '', meta: { ...(r.meta || {}), gateway: cfg.type, verified: r.verified ? 1 : 0, ...(fixed ? { fixedFrom: wasAmt } : {}) } });
+  if (r.verified && !fixed) db.prepare("UPDATE donations SET note='' WHERE id=?").run(d.id);
+  if (fixed) note(`\u26a0 \u05d4\u05e1\u05db\u05d5\u05dd \u05ea\u05d5\u05e7\u05df \u05dc\u05e4\u05d9 ${providers[cfg.type].label}: \u05e0\u05d2\u05d1\u05d4 ${fixed} \u05d5\u05dc\u05d0 ${per}. ${r.note || ''}`.trim());
   if (!r.verified) { note(r.note || 'לא אומת מול הספק – בדקו שהתשלום התקבל'); logEvent('pay.unverified', { level: 'warn', cid: c.id, msg: `${providers[cfg.type].label}: תרומה #${d.id} נספרה בלי אימות שרת` }); }
   return true;
 }
