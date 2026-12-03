@@ -1044,10 +1044,11 @@ app.post('/api/c/:slug/join', limit(40, 600000), (req, res) => {
   res.json({ ok: true, slug, area: `/c/${c.slug}/${slug}` });
 });
 app.get('/api/public/campaigns', (_, res) => {
-  const rows = db.prepare("SELECT * FROM campaigns WHERE status IN ('live','ended') OR (status='test' AND settings LIKE '%\"demo\":true%') ORDER BY status='live' DESC, id DESC LIMIT 30").all().map(c => ({ c, e: isEnded(c), demo: !!J(c.settings).demo })).sort((a, b) => a.e - b.e);
-  // real campaigns first; the sample campaign always closes the row
-  const real = rows.filter(x => !x.demo).slice(0, 8), demo = rows.filter(x => x.demo).slice(0, 1);
-  rows.length = 0; rows.push(...[...real, ...demo].map(x => x.c));
+  const rows = db.prepare("SELECT * FROM campaigns WHERE status IN ('live','ended') OR (status='test' AND settings LIKE '%\"demo\":true%') ORDER BY status='live' DESC, id DESC LIMIT 90").all().map(c => ({ c, e: isEnded(c), demo: !!J(c.settings).demo })).sort((a, b) => a.e - b.e);
+  // every campaign that is on the air, then the ones that finished, and the sample always closes the row
+  const real = rows.filter(x => !x.demo), demo = rows.filter(x => x.demo).slice(0, 1);
+  const on = real.filter(x => !x.e).slice(0, 60), off = real.filter(x => x.e).slice(0, 12);
+  rows.length = 0; rows.push(...[...on, ...off, ...demo].map(x => x.c));
   res.json(rows.map(c => { const st = stats(c, isTest(c)); const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
 });
 app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug, c.title, c.settings FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return bad(res, 'not found', 404); res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider }); });
