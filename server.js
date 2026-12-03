@@ -1808,7 +1808,8 @@ let homeC = { k: '', html: '', t: 0 };
 app.get('/', (req, res) => {
   const now = Date.now();
   if (homeC.html && now - homeC.t < 30000) { res.setHeader('Cache-Control', 'no-cache'); return res.type('html').send(homeC.html); }
-  let rows = []; try { rows = db.prepare("SELECT slug,title,cover,settings FROM campaigns WHERE status='live' ORDER BY id DESC").all(); } catch { }
+  // the same set the visitor sees: on the air first, then the ones that finished
+  let rows = []; try { rows = db.prepare("SELECT slug,title,cover,settings FROM campaigns WHERE status IN ('live','ended') ORDER BY status='live' DESC, id DESC").all(); } catch { }
   rows = rows.filter(c => !J(c.settings).demo).concat(rows.filter(c => J(c.settings).demo));
   const k = fs.statSync(pub('index.html')).mtimeMs + '|' + rows.map(c => c.slug + ':' + c.title).join('|');
   homeC.t = now;
