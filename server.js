@@ -474,8 +474,8 @@ app.post('/api/upload', auth, limit(60, 600000), upload.single('file'), (req, re
 app.use('/u', SANDBOX, express.static(path.join(DATA_DIR, 'uploads'), { maxAge: '30d', immutable: true }));
 
 // ---------- campaigns (owner) ----------
-// ---- one-time campaign plan: up to 45 days live; an active subscription (or admin) has no limit ----
-const CAMP_DAYS = 45;
+// ---- one-time campaign plan: up to two months live; an active subscription (or admin) has no limit ----
+const CAMP_DAYS = 60;
 const ilLocal = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
 const campLimit = c => { const u = db.prepare('SELECT role,plan_until,acct,plan_org FROM users WHERE id=?').get(c.user_id) || {}; if (u.role === 'admin' || planCovers(u, c)) return null; const from = c.live_at ? Date.parse(c.live_at.replace(' ', 'T') + (c.live_at.endsWith('Z') ? '' : 'Z')) : Date.now(); return { days: CAMP_DAYS, maxEnd: ilLocal(from + CAMP_DAYS * 864e5), live: !!c.live_at }; };
 try { db.prepare("UPDATE campaigns SET live_at=datetime('now') WHERE status IN ('live','ended') AND (live_at IS NULL OR live_at='')").run(); } catch { }
@@ -528,7 +528,7 @@ const provSummary = cfg => Object.entries(cfg || {}).filter(([k, v]) => v && (PR
 app.put('/api/campaigns/:id', auth, own, (req, res) => {
   const b = req.body || {}; const c = req.c; if (req.user.sub) delete b.provider;
   if (b.provider && NO_MANUAL.includes(b.provider.type)) return bad(res, 'אפשר לחבר רק ספק סליקה עם חיבור API מאומת. תרומות במזומן מוסיפים מהניהול (תרומות ← הוספת תרומה).');
-  if (b.end_at && c.live_at && (c.status === 'live')) { const L = campLimit(c); if (L && String(b.end_at).slice(0, 16) > L.maxEnd) return bad(res, `בתוכנית קמפיין חד-פעמי הקמפיין יכול להיות באוויר עד ${CAMP_DAYS} יום – כלומר עד ${L.maxEnd.slice(8, 10)}.${L.maxEnd.slice(5, 7)}.${L.maxEnd.slice(0, 4)}. במנוי שנתי אין הגבלה.`); }
+  if (b.end_at && c.live_at && (c.status === 'live')) { const L = campLimit(c); if (L && String(b.end_at).slice(0, 16) > L.maxEnd) return bad(res, `בתוכנית קמפיין חד-פעמי הקמפיין יכול להיות באוויר עד חודשיים – כלומר עד ${L.maxEnd.slice(8, 10)}.${L.maxEnd.slice(5, 7)}.${L.maxEnd.slice(0, 4)}. במנוי שנתי אין הגבלה.`); }
   if (req.user.role !== 'admin' && b.settings && typeof b.settings === 'object') { for (const k of ADMIN_KEYS) delete b.settings[k]; }
   if (b.settings && typeof b.settings === 'object' && 'fbPixel' in b.settings) { const px = String(b.settings.fbPixel || '').replace(/\D/g, ''); if (px && (px.length < 10 || px.length > 20)) return bad(res, 'מזהה הפיקסל צריך להיות מספר של 10–20 ספרות (מ-Events Manager)'); b.settings.fbPixel = px; }
   if (b.provider && typeof b.provider === 'object') { for (const k of Object.keys(b.provider)) if (isMasked(b.provider[k])) delete b.provider[k]; }
