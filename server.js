@@ -626,17 +626,25 @@ function payWay(d) {
   if (d.provider === 'test') return 'test';
   return PAY_WAYS.includes(m.method) ? m.method : 'card';
 }
+// An attempt the same person later completed in this campaign is not an unfinished donation any more:
+// it is not counted as one, not listed as one, and no reminder goes out for it. Matched by the recovery
+// link it came from, or by the same phone or the same email, and only a success that came after it counts.
+const DONE_LATER = `EXISTS (SELECT 1 FROM donations p WHERE p.campaign_id=d.campaign_id AND p.status='paid' AND p.test=d.test AND p.id>d.id AND (p.resumed_from=d.id
+  OR (COALESCE(d.phone,'')<>'' AND REPLACE(REPLACE(COALESCE(p.phone,''),'-',''),' ','')=REPLACE(REPLACE(d.phone,'-',''),' ',''))
+  OR (COALESCE(d.email,'')<>'' AND LOWER(COALESCE(p.email,''))=LOWER(d.email))))`;
 app.get('/api/campaigns/:id/donations', auth, own, (req, res) => {
-  const { q, status, test } = req.query; let sql = 'SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=?'; const p = [req.c.id];
+  const { q, status, test } = req.query; let sql = `SELECT d.*, t.name team, ${DONE_LATER} doneLater FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=?`; const p = [req.c.id];
   // "active" = started in the last 20 minutes and not paid yet; "abandoned" = started earlier and never finished
-  if (status === 'active') sql += " AND d.status='pending' AND d.created >= datetime('now','-20 minutes')";
-  else if (status === 'abandoned') sql += " AND d.status='pending' AND d.created < datetime('now','-20 minutes')";
+  if (status === 'active') sql += ` AND d.status='pending' AND d.created >= datetime('now','-20 minutes') AND NOT ${DONE_LATER}`;
+  else if (status === 'abandoned') sql += ` AND d.status='pending' AND d.created < datetime('now','-20 minutes') AND NOT ${DONE_LATER}`;
+  else if (status === 'failed' || status === 'pending') { sql += ` AND d.status=? AND NOT ${DONE_LATER}`; p.push(status); }
+  else if (status === 'donelater') sql += ` AND d.status IN ('pending','failed') AND ${DONE_LATER}`;
   else if (status) { sql += ' AND d.status=?'; p.push(status); }
   if (test !== undefined && test !== '') { sql += ' AND d.test=?'; p.push(test === '1' ? 1 : 0); }
   if (req.query.id) { sql += ' AND d.id=?'; p.push(+req.query.id || 0); }
   if (q) { sql += ' AND (d.name LIKE ? OR d.phone LIKE ? OR d.email LIKE ? OR d.dedication LIKE ?)'; p.push(...Array(4).fill('%' + q + '%')); }
   sql += ' ORDER BY d.id DESC LIMIT 2000'; const lite = req.user.sub && !req.user.sub.donations; // members without donor access get amounts & times only (for the live charts)
-  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id } : ({ ...d, how: payWay(d), meta: undefined })));
+  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id, doneLater: d.doneLater } : ({ ...d, how: payWay(d), meta: undefined })));
 });
 const XLSX = require('./lib/xlsx');
 const ST_HE = { paid: 'שולם', pending: 'ממתין', failed: 'נכשל', refunded: 'הוחזר', cancelled: 'בוטל' };
@@ -847,8 +855,8 @@ app.get('/api/admin/live', auth, adm, (req, res) => {
     alerts: evRows("WHERE e.level IN ('error','warn')", [], 12),
     feed: evRows("WHERE e.type NOT IN ('donation.test')", [], 40),
     board: {
-      camps: db.prepare("SELECT c.id,c.slug,c.title,c.goal,c.paid,c.end_at,c.settings,u.plan_until,u.org_name,u.org,u.email,u.id uid,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) sToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) nToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='pending' AND d.test=0 AND d.created<datetime('now','-30 minute') AND d.created>=datetime('now','-7 day')) stuck,(SELECT MAX(paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) last FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' ORDER BY sToday DESC, raised DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, provider: st.provider?.type || '', providerOk: !!st.providerOk, providerWait: st.providerReview?.status === 'pending', unpaid: !c.paid && !(c.plan_until && c.plan_until >= new Date().toISOString().slice(0, 10)), viewers: (subs.get(c.id) || { size: 0 }).size }; }),
-      stuck: q1("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE status='pending' AND test=0 AND created<datetime('now','-30 minute') AND created>=datetime('now','-7 day')"),
+      camps: db.prepare("SELECT c.id,c.slug,c.title,c.goal,c.paid,c.end_at,c.settings,u.plan_until,u.org_name,u.org,u.email,u.id uid,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) sToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) nToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='pending' AND d.test=0 AND d.created<datetime('now','-30 minute') AND d.created>=datetime('now','-7 day') AND NOT EXISTS (SELECT 1 FROM donations p WHERE p.campaign_id=d.campaign_id AND p.status='paid' AND p.test=d.test AND p.id>d.id AND (p.resumed_from=d.id OR (COALESCE(d.phone,'')<>'' AND REPLACE(REPLACE(COALESCE(p.phone,''),'-',''),' ','')=REPLACE(REPLACE(d.phone,'-',''),' ','')) OR (COALESCE(d.email,'')<>'' AND LOWER(COALESCE(p.email,''))=LOWER(d.email))))) stuck,(SELECT MAX(paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) last FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' ORDER BY sToday DESC, raised DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, provider: st.provider?.type || '', providerOk: !!st.providerOk, providerWait: st.providerReview?.status === 'pending', unpaid: !c.paid && !(c.plan_until && c.plan_until >= new Date().toISOString().slice(0, 10)), viewers: (subs.get(c.id) || { size: 0 }).size }; }),
+      stuck: q1(`SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations d WHERE status='pending' AND test=0 AND created<datetime('now','-30 minute') AND created>=datetime('now','-7 day') AND NOT ${DONE_LATER}`),
       payFail: q1("SELECT COUNT(*) n FROM events WHERE type='payment.error' AND at>=datetime('now','-1 day')").n,
       pays: db.prepare("SELECT p.id,p.kind,p.amount,p.ref,p.created,p.user_id,u.org_name,u.org,u.email,c.title FROM payments p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN campaigns c ON c.id=p.campaign_id WHERE p.status='pending' ORDER BY p.id DESC LIMIT 12").all()
     }
@@ -1551,11 +1559,9 @@ const recipients = (c, audience, byEmail = false, opts = {}) => {
   const push = r => { const ph = String(r.phone || '').replace(/\D/g, ''); const em = String(r.email || '').trim().toLowerCase(); const k = byEmail ? em : ph; if (byEmail ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) : ph.length < 9) return; if (seen.has(k)) return; seen.add(k); out.push({ name: r.name, phone: ph, email: em, amount: r.amount || 0, link: r.link || '', did: r.did || undefined }); };
   if (audience === 'ambassadors') db.prepare('SELECT name,phone,email,slug FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).forEach(t => push({ ...t, link: '/c/' + c.slug + '/' + t.slug }));
   else if (audience === 'pending' || audience === 'unfinished' || audience === 'selected') {
-    const paid = new Set(db.prepare("SELECT phone,email FROM donations WHERE campaign_id=? AND status='paid' AND test=?").all(c.id, test).flatMap(d => [String(d.phone || '').replace(/\D/g, ''), String(d.email || '').toLowerCase()]).filter(x => x.length > 4));
     const ids = audience === 'selected' ? String(opts.ids || '').split(',').map(Number).filter(Boolean) : null;
     // someone already reminded leaves the waiting list; picking donations by hand can still reach them again
-    db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token,status FROM donations WHERE campaign_id=? AND test=? AND status IN ('pending','failed') ${ids ? '' : 'AND reminded_at IS NULL'} ${ids ? `AND id IN (${ids.map(() => '?').join(',') || 'NULL'})` : ''} ORDER BY id DESC`).all(c.id, test, ...(ids || []))
-      .filter(d => ids || !(paid.has(String(d.phone || '').replace(/\D/g, '')) || paid.has(String(d.email || '').toLowerCase())))
+    db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token,status FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') ${ids ? '' : `AND reminded_at IS NULL AND NOT ${DONE_LATER}`} ${ids ? `AND id IN (${ids.map(() => '?').join(',') || 'NULL'})` : ''} ORDER BY id DESC`).all(c.id, test, ...(ids || []))
       .forEach(d => push({ ...d, did: d.id, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
   }
   else db.prepare("SELECT name,phone,email,amount FROM donations WHERE campaign_id=? AND status='paid' AND test=? ORDER BY id DESC").all(c.id, test).forEach(push);
@@ -1607,9 +1613,10 @@ app.get('/api/support', (_, res) => { const s = getKV('support'); if (!s.phone) 
 app.put('/api/admin/support', auth, adm, (req, res) => { const b = req.body || {}; setKV('support', { phone: String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20), email: String(b.email || '').slice(0, 120), text: String(b.text || '').slice(0, 200) }); res.json({ ok: true }); });
 app.get('/api/campaigns/:id/unfinished', auth, own, (req, res) => {
   const test = isTest(req.c) ? 1 : 0; const list = recipients(req.c, 'unfinished', false);
-  const all = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=? AND status IN ('pending','failed')").get(req.c.id, test);
+  const all = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') AND NOT ${DONE_LATER}`).get(req.c.id, test);
+  const later = db.prepare(`SELECT COUNT(*) n FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') AND ${DONE_LATER}`).get(req.c.id, test).n;
   const rec = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND resumed_from IS NOT NULL").get(req.c.id, test);
-  res.json({ n: all.n, sum: all.s, reachable: list.length, reachableSum: list.reduce((a, r) => a + (r.amount || 0), 0), recovered: rec });
+  res.json({ n: all.n, sum: all.s, doneLater: later, reachable: list.length, reachableSum: list.reduce((a, r) => a + (r.amount || 0), 0), recovered: rec });
 });
 app.get('/api/campaigns/:id/channels', auth, own, (req, res) => res.json(Object.fromEntries(['email', 'wa', 'sms'].map(ch => [ch, { allowed: chAllowed(req.c, ch), ready: chReady(ch) }]))));
 app.get('/api/msg-channels', auth, (_, res) => { const m = getKV('msg'); res.json({ sms: !!(m.sms && m.sms.type), wa: !!(m.wa && m.wa.type) }); });
