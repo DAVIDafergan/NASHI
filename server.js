@@ -1159,6 +1159,14 @@ async function gwSettle(d, c, input, raw = '') {
   // unconfirmed one only raises a flag and nothing is counted.
   let fixed = 0, wasAmt = d.amount;
   if (r.amount !== undefined && r.amount !== null && r.amount !== '' && Math.abs(+r.amount - per) > 1) {
+    // a difference of exactly a hundred times is a unit mistake somewhere, not a donor who paid 100x more:
+    // such a report never rewrites a donation, it stops it and asks for human eyes
+    const ratio = per > 0 ? +r.amount / per : 0;
+    if (+r.amount <= 0 || Math.abs(ratio - 100) < 1 || Math.abs(ratio - 0.01) < 0.0005) {
+      note(`⚠ ${providers[cfg.type].label} דיווח ${r.amount} מול ${per} – פער שנראה כמו שגיאת יחידות, התרומה לא נספרה. בדקו בדוח של הספק.`);
+      logEvent('pay.unit_suspect', { level: 'error', cid: c.id, msg: `${providers[cfg.type].label}: דיווח ${r.amount} מול ${per} – חשד לשגיאת יחידות`, meta: { did: d.id } });
+      return false;
+    }
     if (!(r.verified || r.meta?.hook)) { note(`⚠ סכום לא תואם (${r.amount} מול ${per}) – לא נספר`); logEvent('pay.mismatch', { level: 'warn', cid: c.id, msg: `${providers[cfg.type].label}: הספק דיווח ${r.amount} מול ${per} שנרשם – התרומה לא נספרה`, meta: { did: d.id } }); return false; }
     fixed = Math.round(+r.amount * (d.monthly && d.installments > 1 ? d.installments : 1) * 100) / 100;
     db.prepare('UPDATE donations SET amount=? WHERE id=?').run(fixed, d.id);
