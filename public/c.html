@@ -120,6 +120,27 @@ html[data-theme=dark] .cover .lbl{background:rgba(14,15,20,.82);color:#fff}html[
 @media(prefers-reduced-motion:reduce){.lk.pop svg{animation:none}}
 .ctcs a span{direction:ltr;unicode-bidi:plaintext}
 #contact p{margin:-4px 0 12px}
+.torBuy{display:grid;gap:12px;background:#faf7f0;border:1px solid #e6dcc4;border-radius:14px;padding:13px 14px;margin:4px 0 2px}
+.tq{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tq>span{font-weight:600;font-size:14.5px}
+.tq em{font-style:normal;color:var(--mut);font-size:13.5px}
+.tqb{display:flex;align-items:center;gap:2px;background:#fff;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.tqb button{width:36px;height:34px;border:0;background:none;font-size:19px;line-height:1;cursor:pointer;color:var(--ink)}
+.tqb button:active{background:#f1ece0}
+.tqb b{min-width:36px;text-align:center;font-size:16px}
+.tleft{font-size:12.5px;color:#8a6a2f}
+.tpar{display:grid;gap:5px;font-size:13.5px;font-weight:600}
+.tpar select{font:inherit;font-weight:400;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;width:100%}
+.tnote{font-weight:400;font-size:12px;color:var(--muted);line-height:1.5}
+.tded>span{display:block;font-size:13.5px;font-weight:600;margin-bottom:6px}
+.tdk{display:flex;gap:6px;flex-wrap:wrap}
+.tdk button{font:inherit;font-size:13px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+.tdk button.on{background:#8a6a2f;border-color:#8a6a2f;color:#fff}
+.torBar{max-width:900px;margin:-4px auto 14px;text-align:center}
+.tbt{font-size:13px;color:var(--mut);margin-bottom:6px}
+.tbt b{color:#8a6a2f}
+.tbb{height:5px;border-radius:999px;background:#ece7db;overflow:hidden;max-width:420px;margin:0 auto}
+.tbb i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#c9a44c,#8a6a2f)}
 .orgl{font-size:12.5px;color:var(--mut);line-height:1.6;max-width:640px;margin:0 auto 16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
 .orgl b{color:var(--ink);font-weight:600}
 .orgl span{white-space:nowrap}
@@ -519,6 +540,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 <section class="card pcard" id="donate">
     <div class="prow"><div><div class="big"><span class="cur" id="cur">₪</span><span id="raised">0</span></div><div class="of"><span data-i="ofGoal">מתוך יעד של</span> <b id="goal"></b></div></div><div class="pct ring"><svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="rgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--v)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--v) 55%,#ffb400)"/></linearGradient></defs><circle class="rt" cx="32" cy="32" r="27"/><circle class="rf" id="ringF" cx="32" cy="32" r="27"/></svg><div class="rv"><b id="pct">0%</b><span data-i="ofGoalShort">מהיעד</span></div></div></div>
     <div class="bar"><i id="bar"></i><span class="bonus" id="bonusMark" hidden></span></div>
+    <div class="torBar" id="torBar" hidden></div>
     <div class="meta"><span><b id="count">0</b> <span data-i="donors">תורמים</span></span><span id="multWrap" hidden><span class="mult">✕<span id="mult"></span> <span data-i="multiplied">כל תרומה מוכפלת</span></span></span><span id="bonusTxt" hidden></span><span class="live" id="liveV" hidden><i></i><span id="liveN"></span></span></div>
     <div class="timer" id="timer"></div>
     <div class="mcta"><div class="dpx"><div class="cust pc"><span id="curSymP">₪</span><input type="number" id="custAmtP" data-ip="otherAmount" placeholder="הזינו סכום" inputmode="numeric" min="1"></div><button class="btn grad" id="pDonate"><span data-i="donateNow">תרמו עכשיו</span><span class="ar">←</span></button></div></div>
@@ -570,6 +592,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
       <label><span><span data-i="fullName">שם מלא</span><i>*</i></span><input id="fName" autocomplete="name" data-ip="namePh" placeholder="כפי שיופיע ברשימת התורמים"></label>
       <div class="row"><label><span data-i="phone">טלפון</span><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr"></label><label><span data-i="email">אימייל</span><input id="fEmail" type="email" autocomplete="email" dir="ltr"></label></div>
       <label id="idWrap" hidden><span data-i="idNum">תעודת זהות (לקבלה)</span><input id="fId" inputmode="numeric" maxlength="9" dir="ltr" autocomplete="off"></label>
+      <div id="torBuy" class="torBuy" hidden></div>
       <label><span data-i="dedication">הקדשה / ברכה (לא חובה)</span><input id="fDed" maxlength="300" data-ip="dedPh" placeholder="לעילוי נשמת… / לרפואת… / בהצלחה!"></label>
       <label id="teamSelWrap" hidden><span data-i="forTeam">לזכות שגריר</span><select id="fTeam"><option value="">ללא</option></select></label>
       <div class="how" id="howWrap"><label><input type="radio" name="how" value="once" checked><b data-i="howOnce">תשלום אחד</b><span data-i="howOnceD">כל הסכום עכשיו</span></label><label id="instWrap" hidden><input type="radio" name="how" value="split"><b data-i="howSplit">תשלומים</b><span data-i="howSplitD">פיצול בכרטיס האשראי</span></label><label id="monthlyWrap" hidden><input type="radio" name="how" value="monthly"><b data-i="howMonthly">הוראת קבע</b><span data-i="howMonthlyD">הסכום הזה כל חודש</span></label></div>
@@ -665,12 +688,44 @@ function renderContact(){const s=(D.campaign.settings)||{};const box=$('#contact
   mail?`<a href="mailto:${esc(mail)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><path d="m3 7 8.1 5.7a2 2 0 0 0 2 0L21 7"/></svg>${T('ctcMail')} <span>${esc(mail)}</span></a>`:'',
   site?`<a href="${esc(/^https?:/.test(site)?site:'https://'+site)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.9 5.6 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.6-3.9-9S9.5 5.6 12 3z"/></svg>${T('ctcSite')}</a>`:''
  ].join('')}
+// ---- selling letters in a Torah scroll ----
+let TQ=1, DEDK='', PARSEL='';
+const TOR=()=>(D&&D.torah)||null;
+const tLevel=()=>(D.levels||[]).find(l=>l.id===selLevel)||null;
+const tUnit=(k,n)=>({letter:['אות','אותיות'],word:['תיבה','תיבות'],verse:['פסוק','פסוקים'],portion:['פרשה','פרשות'],column:['עמוד','עמודים'],sheet:['יריעה','יריעות']}[k]||['יחידה','יחידות'])[n===1?0:1];
+function torBox(){const el=$('#torBuy');if(!el)return;const t=TOR(),l=tLevel();
+ if(!t||!l||!l.kind){el.hidden=true;TQ=1;return}
+ const u1=tUnit(l.kind,1), un=tUnit(l.kind,2), whole=l.kind==='portion';
+ const taken=t.taken||[], all=t.parashot||[], free=all.filter(x=>!taken.includes(x));
+ // a whole portion is one named portion; everything else is counted
+ const left=whole?free.length:(l.stock?Math.max(0,l.stock-l.used):null);
+ if(whole)TQ=1; else if(left!==null&&TQ>left)TQ=Math.max(1,left);
+ el.hidden=false;
+ el.innerHTML=`${whole?'':`<div class="tq"><span>כמה ${un}?</span>
+   <div class="tqb"><button type="button" onclick="torQty(-1)" aria-label="פחות">−</button><b id="tqN">${TQ}</b><button type="button" onclick="torQty(1)" aria-label="עוד">+</button></div>
+   <em>${TQ} ${TQ===1?u1:un} · ${cur}${fmt(l.amount*TQ)}</em></div>`}
+  ${left!==null?`<div class="tleft">${left>0?`נותרו ${fmt(left)} ${left===1?u1:un} מתוך ${fmt(whole?all.length:l.stock)}`:'אזל המלאי'}</div>`:''}
+  ${whole?`<label class="tpar">איזו פרשה? <select id="fPar" onchange="torPar()"><option value="">בחרו פרשה</option>${free.map(x=>`<option${x===PARSEL?' selected':''}>${x}</option>`).join('')}</select>
+    <small class="tnote">מוצגות רק הפרשות שעדיין פנויות. פרשה שנרכשה נעלמת מהרשימה.</small></label>`
+   :(t.parasha&&['letter','word','verse'].includes(l.kind)?`<label class="tpar">באיזו פרשה? <select id="fPar" onchange="torPar()"><option value="">שהמוסד יבחר</option>${all.map(x=>`<option${x===PARSEL?' selected':''}>${x}</option>`).join('')}</select></label>`:'')}
+  <div class="tded"><span>נוסח ההקדשה</span><div class="tdk">${['לזכות','לעילוי נשמת','לרפואת','להצלחת'].map(k=>`<button type="button" class="${DEDK===k?'on':''}" onclick="torDed('${k}')">${k}</button>`).join('')}</div></div>`;
+ const f=$('#fDed');if(f&&DEDK)f.placeholder=DEDK+' …';}
+function torQty(d){const l=tLevel();if(!l)return;const left=l.stock?Math.max(0,l.stock-l.used):9999;
+ TQ=Math.min(Math.max(1,TQ+d),Math.max(1,Math.min(left||9999,500)));
+ sel=l.amount*TQ;torBox();eq();}
+function torDed(k){DEDK=(DEDK===k?'':k);torBox();const f=$('#fDed');if(f){f.focus()}}
+function torPar(){PARSEL=($('#fPar')||{}).value||''}
+function torBar(){const t=TOR(),el=$('#torBar');if(!el)return;if(!t){el.hidden=true;return}
+ const k=['letter','word','verse','portion','column','sheet'].find(x=>(t.sold||{})[x]);
+ if(!k){el.hidden=true;return}
+ const sold=t.sold[k],tot=(t.totals||{})[k]||0,pct=tot?Math.min(100,sold/tot*100):0;
+ el.hidden=false;el.innerHTML=`<div class="tbt">נמכרו <b>${fmt(sold)}</b> ${tUnit(k,2)} מתוך ${fmt(tot)}</div><div class="tbb"><i style="width:${pct<0.6&&sold?0.6:pct}%"></i></div>`;}
 // the nonprofit behind the campaign, in small print at the very bottom
 function renderOrg(){const el=$('#orgLine');if(!el)return;const o=(D.campaign||{}).org;
  const name=String(o&&o.name||'').trim(),num=String(o&&o.number||'').trim();
  el.hidden=!(name||num);if(el.hidden)return;
  el.innerHTML=[T('byOrg'),' ',name?`<b>${esc(name)}</b>`:'',name&&num?' · ':'',num?`<span>${T('regNo')} ${esc(num)}</span>`:''].join('')}
-function applyText(){if(!D)return;const t=txt();renderContact();renderOrg();
+function applyText(){if(!D)return;const t=txt();renderContact();renderOrg();torBar();
  document.title=t.title;$('#hTitle').textContent=t.title;$('#title').textContent=t.title;$('#subtitle').textContent=t.subtitle||'';
  $('#story').innerHTML=storyHtml(t.story);storyReveal();
  (D.levels||[]).forEach(l=>{const x=t.lv(l.id);
@@ -703,8 +758,8 @@ async function load(){
   const amtHtml=presets.map(a=>`<button class="amt" data-a="${a}">${cur}${fmt(a)}${c.multiplier>1?`<small>= ${cur}${fmt(a*c.multiplier)}</small>`:''}</button>`).join('');
   const lvHtml=D.levels.map(l=>{const left=l.stock?l.stock-l.used:null;return `<button class="amt lvb ${left!==null&&left<=0?'off':''}" data-a="${l.monthly?l.amount*(l.months||12):l.amount}" data-id="${l.id}" data-tip="${esc(l.descr||'')}"><span class="ln">${esc(l.name)}</span><span class="la">${cur}${fmt(l.monthly?l.amount*(l.months||12):l.amount)}</span>${l.monthly?`<span class="lm">${T('perMonthX',{a:cur+fmt(l.amount),n:l.months||12})}</span>`:''}${left!==null?`<small class="st">${left>0?T('left',{n:left}):T('soldOut')}</small>`:''}</button>`}).join('');
   $('#amts').innerHTML=D.levels.length?lvHtml:amtHtml;$('#amtsM').innerHTML=amtHtml;
-  $$('#amts .lvb').forEach(b=>{b.onclick=()=>{sel=+b.dataset.a;selLevel=+b.dataset.id;$$('.amt').forEach(x=>x.classList.toggle('on',x===b));eq();const lv=D.levels.find(x=>x.id==b.dataset.id);$$('input[name=how]').forEach(r=>r.checked=r.value===(lv&&lv.monthly?'monthly':'once'));go1()};let tt;b.onmouseenter=()=>{if(!b.dataset.tip)return;tt=document.createElement('div');tt.className='tip';tt.textContent=b.dataset.tip;document.body.appendChild(tt);const r=b.getBoundingClientRect();tt.style.left=(r.left+r.width/2)+'px';tt.style.top=(r.top-8+scrollY)+'px'};b.onmouseleave=()=>{tt&&tt.remove()};b.addEventListener('contextmenu',e=>{e.preventDefault();if(b.dataset.tip)toast(b.dataset.tip)})});$('#curSymM').textContent=cur;
-  $$('.amt:not(.lvb)').forEach(b=>b.onclick=()=>{sel=+b.dataset.a;selLevel=null;$('#custAmt').value='';$('#custAmtM').value='';$$('.amt').forEach(x=>x.classList.toggle('on',x.dataset.a===b.dataset.a));eq()});
+  $$('#amts .lvb').forEach(b=>{b.onclick=()=>{sel=+b.dataset.a;selLevel=+b.dataset.id;$$('.amt').forEach(x=>x.classList.toggle('on',x===b));eq();TQ=1;torBox();const lv=D.levels.find(x=>x.id==b.dataset.id);$$('input[name=how]').forEach(r=>r.checked=r.value===(lv&&lv.monthly?'monthly':'once'));go1()};let tt;b.onmouseenter=()=>{if(!b.dataset.tip)return;tt=document.createElement('div');tt.className='tip';tt.textContent=b.dataset.tip;document.body.appendChild(tt);const r=b.getBoundingClientRect();tt.style.left=(r.left+r.width/2)+'px';tt.style.top=(r.top-8+scrollY)+'px'};b.onmouseleave=()=>{tt&&tt.remove()};b.addEventListener('contextmenu',e=>{e.preventDefault();if(b.dataset.tip)toast(b.dataset.tip)})});$('#curSymM').textContent=cur;
+  $$('.amt:not(.lvb)').forEach(b=>b.onclick=()=>{sel=+b.dataset.a;selLevel=null;TQ=1;torBox();$('#custAmt').value='';$('#custAmtM').value='';$$('.amt').forEach(x=>x.classList.toggle('on',x.dataset.a===b.dataset.a));eq()});
   $('#curSymP').textContent=cur;$('#pDonate').onclick=()=>{const v=+$('#custAmtP').value||0;if(v>0){sel=v;selLevel=null;$$('.amt').forEach(x=>x.classList.remove('on'))}openDonate()};$('#custAmtP').onkeydown=e=>{if(e.key==='Enter')$('#pDonate').click()};
   $('#custAmt').oninput=$('#custAmtM').oninput=$('#custAmtP').oninput=e=>{sel=+e.target.value||0;selLevel=null;$$('.amt').forEach(x=>x.classList.remove('on'));eq()};
   {const st=$('#story');st.classList.remove('clamp','open');const long=st.scrollHeight>300&&innerWidth<901;st.classList.toggle('clamp',long);$('#readMore').hidden=!long}$('#readMore').onclick=()=>{$('#story').classList.add('open');$('#readMore').hidden=true};
@@ -799,7 +854,9 @@ $('#jGo').onclick=async()=>{const b=$('#jGo');b.disabled=true;$('#jErr').textCon
   const u=`${location.origin}/c/${slug}/${j.slug}`;$('#jLink').textContent=u;$('#jWa').href=`https://wa.me/?text=${encodeURIComponent(T('joinMsg',{t:D.campaign.title,u}))}`;$('#jOpen').href=u;$('#jCopy').onclick=()=>{navigator.clipboard?.writeText(u);toast(T('copied'))};$('#jForm').hidden=true;$('#jDone').hidden=false;
   const ts=await fetch(`/api/c/${slug}`).then(r=>r.json());renderTeams(ts.teams);$('#navTeams').hidden=false;$('#teamsChip').hidden=false;$('#teamSelWrap').hidden=false;$('#fTeam').innerHTML=`<option value="">${T('none')}</option>`+ts.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}catch{$('#jErr').textContent=T('netErr')}finally{b.disabled=false}};
 $('#pay').onclick=async()=>{const b=$('#pay');b.disabled=true;$('#err').textContent='';
-  const how=(document.querySelector('input[name=how]:checked')||{}).value||'once';const body={resume:RESUME||undefined,method:payMethod,amount:sel,level_id:selLevel,name:$('#fName').value,phone:$('#fPhone').value,id_number:$('#fId').value,email:$('#fEmail').value,dedication:$('#fDed').value,team_id:$('#fTeam').value||null,installments:how==='split'?($('#fInst').value||1):1,monthly:how==='monthly',months:how==='monthly'?(+$('#fMonths').value||12):undefined,anonymous:$('#fAnon').checked};
+  {const l=tLevel();if(l&&l.kind==='portion'&&!(($('#fPar')||{}).value||'')){$('#err').textContent='נא לבחור פרשה';b.disabled=false;const s=$('#fPar');if(s)s.focus();return}}
+
+const how=(document.querySelector('input[name=how]:checked')||{}).value||'once';const body={resume:RESUME||undefined,method:payMethod,amount:sel,level_id:selLevel,name:$('#fName').value,phone:$('#fPhone').value,id_number:$('#fId').value,email:$('#fEmail').value,dedication:$('#fDed').value,qty:TQ,parasha:($('#fPar')||{}).value||undefined,ded_kind:DEDK||undefined,team_id:$('#fTeam').value||null,installments:how==='split'?($('#fInst').value||1):1,monthly:how==='monthly',months:how==='monthly'?(+$('#fMonths').value||12):undefined,anonymous:$('#fAnon').checked};
   try{localStorage.setItem('gx_u',JSON.stringify({name:body.name,phone:body.phone,email:body.email}))}catch{}
   try{const r=await fetch(`/api/c/${slug}/donate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok){$('#err').textContent=j.error||'שגיאה';return}startPay(j)}catch{$('#err').textContent=T('netErr')}finally{b.disabled=false}};
 let payMethod='card';

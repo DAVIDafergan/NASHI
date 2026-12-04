@@ -23,6 +23,8 @@ app.use((req, res, next) => {
   next();
 });
 const mail = require('./lib/mail');
+const CERT = require('./lib/cert');
+const PARASHA = CERT.PARASHOT;
 const contract = require('./lib/contract');
 const sumit = require('./lib/sumit');
 app.use(express.json({ limit: '2mb' }));
@@ -74,6 +76,10 @@ for (const col of ["blocked INTEGER DEFAULT 0", "block_note TEXT DEFAULT ''", "t
 try { db.exec('ALTER TABLE donations ADD COLUMN resumed_from INTEGER'); } catch { }
 try { db.exec('ALTER TABLE donations ADD COLUMN likes INTEGER NOT NULL DEFAULT 0'); } catch { }
 try { db.exec('ALTER TABLE donations ADD COLUMN reminded_at TEXT'); } catch { }
+// selling letters in a Torah scroll: how many units this gift bought, where, and its certificate
+try { db.exec("ALTER TABLE levels ADD COLUMN kind TEXT DEFAULT ''"); } catch { }
+for (const col of ['qty INTEGER NOT NULL DEFAULT 1', 'parasha TEXT', 'ded_kind TEXT', 'cert_no INTEGER', 'cert_at TEXT'])
+  try { db.exec('ALTER TABLE donations ADD COLUMN ' + col); } catch {}
 // one heart per visitor per donation: the visitor id is the cookie the page already carries
 db.exec('CREATE TABLE IF NOT EXISTS likes(donation_id INTEGER NOT NULL, vid TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime(\'now\')), PRIMARY KEY(donation_id,vid))');
 try { db.exec('CREATE INDEX IF NOT EXISTS d_team ON donations(team_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS d_camp ON donations(campaign_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS t_camp ON teams(campaign_id)'); db.exec('CREATE INDEX IF NOT EXISTS d_level ON donations(level_id, status, test)'); db.exec('CREATE INDEX IF NOT EXISTS d_team_amt ON donations(team_id, status, test, amount)'); db.exec('CREATE INDEX IF NOT EXISTS d_camp_amt ON donations(campaign_id, status, test, amount)'); db.exec('CREATE INDEX IF NOT EXISTS d_feed ON donations(campaign_id, status, test, paid_at)'); } catch { }
@@ -164,8 +170,46 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   logEvent(nd.test ? 'donation.test' : 'donation.paid', { cid: c.id, msg: `${nd.name || 'ללא שם'}${nd.anonymous ? ' (אנונימי בדף)' : ''} ·₪${nd.amount}${nd.monthly ? ' (הו״ק)' : ''} · ${c.title}`, meta: { did: nd.id, provider: nd.provider } });
   if (nd.resumed_from) { db.prepare("UPDATE donations SET status='recovered' WHERE id=? AND status IN ('pending','failed')").run(nd.resumed_from); logEvent('donation.recovered', { cid: c.id, msg: `${nd.name} · ₪${nd.amount} · ${c.title}`, meta: { did: nd.id, from: nd.resumed_from } }); }
   thankMail(c, nd).catch(() => { });
+  certMail(c, nd).catch(e => logEvent('cert.error', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }));
   ambassadorFlow(c, nd).catch(e => logEvent('wa.error', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }));
   return nd;
+}
+// Torah-scroll settings of a campaign, with every default filled in
+const TORAH = c => { const t = J(c.settings).torah || {}; return { on: !!t.on, scroll: t.scroll || '', org: t.org || '', signer: t.signer || '', signerRole: t.signerRole || '', blessing: t.blessing || '', color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '', logo: t.logo || '', parasha: !!t.parasha, cert: t.cert !== false, totals: { letter: 304805, word: 79976, verse: 5845, portion: 54, column: 248, sheet: 62, ...(t.totals || {}) } }; };
+// Which whole portions are already gone. A portion is taken once it is paid for, and held for 20
+// minutes from the moment someone starts paying for it, so two buyers can never land on the same one.
+// Letters, words and verses never take a portion: a portion holds thousands of them.
+function takenParashot(c, test) {
+  return db.prepare(`SELECT DISTINCT d.parasha p FROM donations d JOIN levels l ON l.id=d.level_id
+    WHERE d.campaign_id=? AND d.test=? AND l.kind='portion' AND d.parasha IS NOT NULL AND d.parasha<>''
+      AND (d.status='paid' OR (d.status='pending' AND d.created > datetime('now','-20 minutes')))`)
+    .all(c.id, test ? 1 : 0).map(r => r.p);
+}
+const certNo = (c, d) => { if (d.cert_no) return d.cert_no; const n = (db.prepare("SELECT COALESCE(MAX(cert_no),0) m FROM donations WHERE campaign_id=?").get(c.id).m || 0) + 1; db.prepare('UPDATE donations SET cert_no=?, cert_at=datetime(\'now\') WHERE id=?').run(n, d.id); d.cert_no = n; return n; };
+function certData(c, d) {
+  const t = TORAH(c), lv = d.level_id ? db.prepare('SELECT name,kind FROM levels WHERE id=?').get(d.level_id) : null;
+  const owner = db.prepare('SELECT org_name,org FROM users WHERE id=?').get(c.user_id) || {};
+  return {
+    org: t.org || owner.org_name || owner.org || '', scroll: t.scroll, donor: d.name || 'ידידנו', kind: (lv && lv.kind) || 'letter',
+    qty: Math.max(1, +d.qty || 1), unitName: lv && lv.name, dedication: [d.ded_kind, d.dedication].filter(Boolean).join(' '),
+    parasha: d.parasha || '', no: String(certNo(c, d)).padStart(4, '0'), date: CERT.hebDate(new Date(String(d.paid_at || '').replace(' ', 'T') + 'Z')),
+    signer: t.signer, signerRole: t.signerRole, blessing: t.blessing, logo: t.logo || c.logo || '', color: t.color,
+    campaign: (process.env.BASE_URL || '') + '/c/' + c.slug,
+  };
+}
+async function certMail(c, d) {
+  const t = TORAH(c); if (!t.on || !t.cert || !mail.enabled() || !d.email || d.test) return;
+  const o = certData(c, d), url = (process.env.BASE_URL || '') + '/cert/' + d.token;
+  const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
+  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#efe9dc;padding:22px 10px;font-family:Rubik,Arial,sans-serif">
+   <div style="max-width:620px;margin:0 auto">
+    <p style="font-size:16px;line-height:1.7;color:#2b2419;margin:0 0 16px">שלום ${mail.esc(d.name || '')}, תודה רבה. זו תעודת הרכישה שלך — היא שלך לשמור, להדפיס ולשלוח.</p>
+    ${CERT.certificate(o)}
+    <p style="text-align:center;margin:20px 0 6px"><a href="${url}" style="background:#2b2419;color:#fff;text-decoration:none;padding:13px 26px;border-radius:999px;display:inline-block;font-weight:600;font-size:15px">להדפסה או שמירה כ-PDF</a></p>
+    <p style="text-align:center;font-size:13px;color:#6b6762">${mail.esc(o.org)}</p>
+   </div></body></html>`;
+  await mail.send({ to: d.email, subject: `תעודת רכישה — ${o.org || c.title}`, html, replyTo: owner.email });
+  logEvent('cert.sent', { cid: c.id, msg: `תעודה ${o.no} נשלחה ל${d.name || ''}`, meta: { did: d.id } });
 }
 async function thankMail(c, d) {
   if (!mail.enabled() || !d.email || d.test) return;
@@ -949,7 +993,8 @@ app.get('/api/c/:slug', (req, res) => {
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   res.json({
     campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly, org: orgOf(c) },
-    levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,(SELECT COUNT(*) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id),
+    levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id),
+    torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
     teams: teamStats(c, test), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
     stats: stats(c, test),
     donations: db.prepare("SELECT * FROM donations WHERE campaign_id=? AND status='paid' AND test=? ORDER BY paid_at DESC, id DESC LIMIT 60").all(c.id, test ? 1 : 0).map(publicDonation)
@@ -1005,7 +1050,22 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20); const email = String(b.email || '').trim().slice(0, 120);
   if (phone.replace(/\D/g, '').length < 9 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 'נא להזין טלפון או אימייל');
   const level = b.level_id ? db.prepare('SELECT * FROM levels WHERE id=? AND campaign_id=?').get(b.level_id, c.id) : null;
-  if (level && level.stock > 0) { const used = db.prepare("SELECT COUNT(*) n FROM donations WHERE level_id=? AND status='paid' AND test=?").get(level.id, isTest(c) ? 1 : 0).n; if (used >= level.stock) return bad(res, 'הרמה הזו אזלה'); }
+  // one gift may buy several letters, so stock counts units and not gifts
+  let qty = Math.min(500, Math.max(1, Math.round(+b.qty || 1)));
+  // a whole portion is one named portion, and only one buyer can have it
+  let parasha = String(b.parasha || '').trim().slice(0, 40);
+  if (parasha && !PARASHA.includes(parasha)) return bad(res, 'פרשה לא מוכרת');
+  if (level && level.kind === 'portion') {
+    qty = 1;
+    if (!parasha) return bad(res, 'נא לבחור פרשה');
+    if (takenParashot(c, isTest(c)).includes(parasha)) return bad(res, `פרשת ${parasha} כבר נתפסה — נא לבחור פרשה אחרת`);
+  }
+  if (level && level.stock > 0) {
+    const used = db.prepare("SELECT COALESCE(SUM(COALESCE(qty,1)),0) n FROM donations WHERE level_id=? AND status='paid' AND test=?").get(level.id, isTest(c) ? 1 : 0).n;
+    const free = level.stock - used;
+    if (free <= 0) return bad(res, 'הרמה הזו אזלה');
+    if (qty > free) return bad(res, free === 1 ? 'נותרה יחידה אחת בלבד ברמה הזו' : `נותרו ${free} יחידות בלבד ברמה הזו`);
+  }
   if (level && !level.monthly && amount < level.amount) return bad(res, `הסכום ברמה הזו הוא לפחות ₪${level.amount}`);
   const team = b.team_id ? db.prepare('SELECT id FROM teams WHERE id=? AND campaign_id=?').get(b.team_id, c.id) : null;
   const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay'].includes(b.method) ? b.method : 'card';
@@ -1015,6 +1075,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   let inst = Math.min(Math.max(1, +b.installments || 1), (s.installments === undefined || s.installments === '' ? 12 : +s.installments) || 1);
   // monthly quick button: the donor pledges amount × months; the processor charges `amount` every month for `months` months
   let finalAmount = amount, isMonthly = !!(b.monthly || (level && level.monthly)) && s.allowMonthly !== false;
+  if (level && level.kind && qty > 1 && !level.monthly) finalAmount = level.amount * qty;   // three letters at ₪36 are ₪108
   if (level && level.monthly) { inst = Math.max(1, +level.months || 12); finalAmount = level.amount * inst; isMonthly = true; }
   else if (isMonthly) { inst = Math.min(Math.max(1, +b.months || 12), 120); finalAmount = amount * inst; }
   if (finalAmount > 20000000) return bad(res, 'סכום גבוה מדי');
@@ -1022,7 +1083,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND status IN ('pending','failed')").get(String(b.resume), c.id) : null;
   const token = crypto.randomBytes(16).toString('hex');
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
-  const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token);
+  const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null);
   if (resumed) db.prepare('UPDATE donations SET resumed_from=? WHERE id=?').run(resumed.id, r.lastInsertRowid);
   try { const set = subs.get(c.id); if (set) for (const s2 of set) s2.write('event: started\ndata: {}\n\n'); } catch { } // the dashboard shows the donation as "in process" right away
   const donation = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
@@ -1982,6 +2043,54 @@ const ABOUT = { path: '/about', slug: 'about', short: 'אודות', updated: '20
 app.get('/about', (req, res) => { pageView(req, 'about'); res.set('Cache-Control', 'public, max-age=600').type('html').send(guidePage(req, ABOUT).replace('<nav class="bc"><a href="/">GiveIL</a> › <a href="/madrich">מדריכים</a></nav>', '<nav class="bc"><a href="/">GiveIL</a> › אודות</nav>')); });
 // llms.txt – a plain summary for AI assistants and answer engines
 app.get('/llms.txt', (req, res) => { const b = base(req); res.type('text/plain; charset=utf-8').send(`# GiveIL\n\n> GiveIL (giveil.com) היא פלטפורמה ישראלית לגיוס תרומות וגיוס המונים לעמותות וארגונים: דף קמפיין חי בכמה שפות, שגרירים עם קישור אישי, מסך אירוע לערבי רתימה, תרומות חודשיות והוראות קבע, והכסף נכנס ישירות לחשבון העמותה דרך חברת הסליקה שלה – בלי עמלה מהתרומות. אפשר גם ניהול קמפיין מלא בליווי צוות וחמ״ל מקצועי.\n\n## עיקרי השירות\n- מחיר קבוע, 0% מהתרומות; בונים ובודקים חינם ומשלמים רק כשעולים לאוויר\n- חיבור לחברת הסליקה של העמותה: קארדקום, PayPlus, Hyp, פלאקארד, iCredit, PayMe, Z-Credit, טרנזילה, SUMIT, Morning, משולם, PayPal ועוד\n- שגרירים ללא הגבלה, דף אישי לכל שגריר, טבלת שגרירים\n- 4 שפות (עברית, אנגלית, צרפתית, ספרדית), מסך אירוע חי, תרומה חודשית, הקדשות, תרומה אנונימית\n- דף בית לעמותה עם כל התרומות מכל הקמפיינים, הרשאות לאנשי צוות, פיקסל פייסבוק\n- ליווי מלא: תכנון, בניית הדף, שגרירים, חמ״ל בזמן הקמפיין והפקת ערבי רתימה\n\n## מדריכים\n${ARTICLES.map(x => `- [${x.title}](${b}/madrich/${x.slug}): ${x.desc}`).join('\n')}\n\n## קישורים\n- [דף הבית](${b}/)\n- [פתיחת קמפיין](${b}/app)\n- [תקנון](${b}/terms)\n`); });
+// the buyer's certificate, at an address only their own donation link holds
+app.get('/cert/:token', (req, res) => {
+  const d = db.prepare("SELECT * FROM donations WHERE token=?").get(String(req.params.token || ''));
+  if (!d) return res.status(404).type('html').send('<meta charset=utf-8><p dir=rtl style="font-family:sans-serif;padding:30px">התעודה לא נמצאה.</p>');
+  const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
+  const t = c ? TORAH(c) : { on: false };
+  if (!t.on || !t.cert) return res.status(404).type('html').send('<meta charset=utf-8><p dir=rtl style="font-family:sans-serif;padding:30px">אין תעודה לתרומה הזו.</p>');
+  if (d.status !== 'paid') return res.status(402).type('html').send('<meta charset=utf-8><p dir=rtl style="font-family:sans-serif;padding:30px">התעודה תונפק לאחר אישור התשלום.</p>');
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('html').send(CERT.certificate({ ...certData(c, d), page: true }));
+});
+// the tiers of a Torah-scroll campaign, ready to edit: real counts, suggested prices
+app.post('/api/campaigns/:id/torah/levels', auth, own, (req, res) => {
+  const t = TORAH(req.c), keep = !!req.body?.keep;
+  const rows = [
+    ['letter', 'אות בספר התורה', 54, t.totals.letter, 'שם אחד בספר התורה — המתנה הקטנה שנשארת לדורות'],
+    ['word', 'תיבה שלמה', 180, t.totals.word, 'תיבה שלמה בספר התורה, על שם מי שתבחרו'],
+    ['verse', 'פסוק', 360, t.totals.verse, 'פסוק שלם בספר התורה'],
+    ['portion', 'פרשה', 5200, t.totals.portion, 'פרשה שלמה — אחת מחמישים וארבע'],
+    ['column', 'עמוד', 1800, t.totals.column, 'עמוד שלם בספר התורה'],
+    ['sheet', 'יריעה', 3600, t.totals.sheet, 'יריעה שלמה, כמה עמודים יחד'],
+  ];
+  const ins = db.prepare('INSERT INTO levels(campaign_id,name,amount,descr,stock,kind,pos) VALUES(?,?,?,?,?,?,?)');
+  db.transaction(() => {
+    if (!keep) db.prepare('DELETE FROM levels WHERE campaign_id=?').run(req.c.id);
+    rows.forEach(([kind, name, amount, stock, descr], i) => ins.run(req.c.id, name, amount, descr, stock, kind, i));
+  })();
+  logEvent('torah.levels', { cid: req.c.id, msg: 'נוצרו רמות מכירת אותיות' });
+  res.json({ ok: true, levels: db.prepare('SELECT * FROM levels WHERE campaign_id=? ORDER BY pos,id').all(req.c.id) });
+});
+// what the certificate will look like, with the campaign's own wording
+app.get('/api/campaigns/:id/cert-preview', auth, own, (req, res) => {
+  const t = TORAH(req.c), owner = db.prepare('SELECT org_name,org FROM users WHERE id=?').get(req.c.user_id) || {};
+  res.type('html').send(CERT.certificate({
+    page: true, org: t.org || owner.org_name || owner.org || '', scroll: t.scroll, donor: 'משפחת ישראלי', kind: 'letter', qty: 3,
+    dedication: 'לעילוי נשמת\nר׳ יעקב בן שרה ז״ל', no: '0001', signer: t.signer, signerRole: t.signerRole, blessing: t.blessing,
+    logo: t.logo || req.c.logo || '', color: t.color, campaign: base(req) + '/c/' + req.c.slug,
+  }));
+});
+// sending a certificate again, by hand, from the donations screen
+app.post('/api/campaigns/:id/donations/:did/cert', auth, own, async (req, res) => {
+  const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id);
+  if (!d) return bad(res, 'not found', 404);
+  if (d.status !== 'paid') return bad(res, 'התעודה תונפק לאחר אישור התשלום');
+  if (!d.email) return bad(res, 'אין כתובת מייל לתרומה הזו');
+  try { await certMail(req.c, d); } catch (e) { return bad(res, 'שליחת התעודה נכשלה: ' + String(e.message || e).slice(0, 80)); }
+  res.json({ ok: true, url: (process.env.BASE_URL || '') + '/cert/' + d.token });
+});
 app.get('/sitemap.xml', (req, res) => {
   const b = base(req), today = new Date().toISOString().slice(0, 10), day = s => String(s || '').slice(0, 10) || today;
   // a campaign's lastmod is the day it actually changed - the last gift or update on it - so a crawler
