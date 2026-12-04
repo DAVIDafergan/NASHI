@@ -557,6 +557,21 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 .tag.inproc{background:#fef3c7;color:#92400e;animation:inpr 1.6s ease-in-out infinite}@keyframes inpr{50%{opacity:.55}}.tag.unfin{background:#fee2e2;color:#b91c1c}
 
 .racct{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}@media(max-width:620px){.racct{grid-template-columns:1fr 1fr}.racct button[data-a="none"]{grid-column:1/-1}}.racct button{display:grid;gap:3px;text-align:start;padding:13px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:inherit;color:inherit;cursor:pointer;transition:.15s}.racct button b{font-size:14.5px}.racct button span{font-size:12px;color:var(--mut)}.racct button.on{border-color:var(--v,#7c5cff);box-shadow:0 0 0 3px rgba(124,92,255,.14);background:#faf9ff}
+/* what is still missing, before anything else on the screen */
+.card.todo{margin-bottom:14px;border-color:#d9d0ff;background:linear-gradient(180deg,#faf8ff,#fff)}
+.card.todo .chk a.ok{opacity:.55}
+.chartbox>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}
+.chartbox>summary::-webkit-details-marker{display:none}
+.chartbox>summary::after{content:"▾";margin-inline-start:auto;color:var(--mut);transition:transform .15s}
+.chartbox[open]>summary::after{transform:rotate(180deg)}
+.chartbox>summary b{font-size:15px;font-weight:800}
+/* anything technical or rarely touched folds away until it is asked for */
+.advbox>summary{display:flex;align-items:baseline;gap:10px;cursor:pointer;list-style:none}
+.advbox>summary::-webkit-details-marker{display:none}
+.advbox>summary::after{content:"▾";margin-inline-start:auto;color:var(--mut);transition:transform .15s}
+.advbox[open]>summary::after{transform:rotate(180deg)}
+.advbox>summary b{font-size:15px;font-weight:800}
+.advbox.gdbox{margin-top:12px}
 /* ===== ux2: one set of sizes for buttons and fields, compact phone layouts ===== */
 .b{min-height:38px;padding:0 16px;white-space:nowrap;max-height:52px;flex-shrink:0}.b.s{min-height:32px;padding:0 12px;max-height:40px}.acts{align-items:center}
 .lvl .stk{display:contents}.lvl .stk span{display:none}
@@ -566,6 +581,17 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   #pgActs{flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;margin:10px -14px 0!important;padding:0 14px 2px!important;gap:8px}
   #pgActs::-webkit-scrollbar{display:none}#pgActs>*{flex:none}#pgActs .b.p{order:-1}
   #pgActs .thelp{order:9;width:40px;padding:0}#pgActs .thelp .tx{display:none}
+  /* the campaign's state already reads in the line under the title, so the header keeps one row:
+     the page's own actions, and the link to see the page. Nothing else competes for the first screen. */
+  .top .acts.camp{margin-top:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px}
+  .top .acts.camp::-webkit-scrollbar{display:none}.top .acts.camp>*{flex:none}
+  .top h1{font-size:19px}
+  .top h1 small{margin-top:3px;font-size:12.5px}
+  .top h1 small .urlbit,.top h1 small>.tag{display:none}
+  .top .acts .thelp{width:40px;padding:0}.top .acts .thelp .tx{display:none}
+  /* the connection banner reads as a sentence, not as three words squeezed beside a button */
+  .conn{flex-wrap:wrap;align-items:flex-start}.conn .ci{flex:1 1 100%;order:2}.conn .cdot{order:1}
+  .conn>.b{order:3;margin-inline-start:auto}
   /* overview numbers: total on top, three small tiles under it */
   .ov{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ov .stat.big{grid-column:1/-1}
   .ov .stat:not(.big){padding:12px 10px}.ov .stat:not(.big) .v{font-size:19px}.ov .stat:not(.big) .l{font-size:11px}.ov .stat:not(.big) .d{font-size:10.5px;line-height:1.35}
@@ -610,10 +636,15 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   #ctabs>a svg,#ctabs>button svg{width:21px;height:21px}
   #ctabs>a span,#ctabs>button span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
   #ctabs>a.on,#ctabs>button.on{background:#f1eeff;color:var(--p2);border:0}
-  #ctabs .ctmore{display:none;position:absolute;inset:auto 10px calc(100% + 8px) 10px;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 50px -18px rgba(0,0,0,.35)}
-  #ctabs.mo .ctmore{display:grid}
-  #ctabs .ctmore a{display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink);white-space:nowrap}
-  #ctabs .ctmore a svg{width:18px;height:18px;flex:none;opacity:.7}#ctabs .ctmore a.on{background:#f1eeff;border-color:#d9d0ff;color:var(--p2)}
+  /* one screen per line, spelled out, the way a phone's own settings list reads */
+  #ctabs .ctmore{display:none;position:absolute;inset:auto 8px calc(100% + 8px) 8px;grid-template-columns:1fr;gap:2px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:0 24px 60px -20px rgba(0,0,0,.4)}
+  #ctabs .ctmore.on{display:grid;animation:ctup .16s ease-out}
+  @keyframes ctup{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  #ctabs .ctmore>b{padding:6px 12px 8px;font-size:12px;font-weight:700;color:var(--mut)}
+  #ctabs .ctmore a{display:flex;align-items:center;gap:12px;height:52px;padding:0 12px;border-radius:14px;border:0;background:none;font-size:15.5px;font-weight:600;color:var(--ink);white-space:nowrap}
+  #ctabs .ctmore a svg{width:20px;height:20px;flex:none;opacity:.55}
+  #ctabs .ctmore a.on{background:#f1eeff;color:var(--p2)}#ctabs .ctmore a.on svg{opacity:1}
+  #ctabs[data-open]:not([data-open=""])::after{content:"";position:fixed;inset:0;background:rgba(15,15,20,.35);z-index:-1}
   body:has(#ctabs:not([hidden])) main{padding-bottom:150px}
   body:has(#ctabs:not([hidden])) .hbtn{bottom:calc(74px + env(safe-area-inset-bottom))!important}
   body:has(#ctabs:not([hidden])) .a11y-btn{bottom:calc(128px + env(safe-area-inset-bottom))!important;top:auto!important}
@@ -871,7 +902,30 @@ $('#sbSave').onclick=()=>{const b=findSave();if(b)b.click();else toast('לא נ�
 $('#sbUndo').onclick=()=>{setDirty(false);route()};
 addEventListener('beforeunload',e=>{if(DIRTY){e.preventDefault();e.returnValue=''}});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&DIRTY){e.preventDefault();$('#sbSave').click()}});
-document.addEventListener('click',e=>{const n=document.getElementById('ctabs');if(!n)return;const b=e.target.closest('#ctMoreB');if(b){const on=n.classList.toggle('mo');b.setAttribute('aria-expanded',on);return}if(n.classList.contains('mo'))n.classList.remove('mo')});
+// On a phone the eleven screens of a campaign become four places: how it is doing, the gifts that came
+// in, the page the donor sees, and everything else. The last two open a plain list, the way a phone's
+// own settings do - one line per screen, with its name spelled out.
+const CT_PAGE=['basic','design','levels','langs'], CT_MORE=['teams','messages','share','event','payment','settings'];
+function buildCtabs(cur){const n=$('#ctabs');if(!n||!C)return;
+ const all=$$('#campNav a').filter(x=>!x.hidden).map(x=>({k:x.dataset.p.split('/')[1],i:x.querySelector('svg').outerHTML,n:x.textContent.trim()}));
+ const pick=ks=>ks.map(k=>all.find(t=>t.k===k)).filter(Boolean);
+ const page=pick(CT_PAGE), more=pick(CT_MORE);
+ const tab=t=>t?`<a href="#/c/${C.id}/${t.k}" class="${t.k===cur?'on':''}">${t.i}<span>${SHORT[t.k]||t.k}</span></a>`:'';
+ const row=t=>`<a href="#/c/${C.id}/${t.k}" class="${t.k===cur?'on':''}">${t.i}<span>${esc(t.n)}</span></a>`;
+ const sheet=(id,list,title)=>list.length?`<div class="ctmore" id="${id}"><b>${title}</b>${list.map(row).join('')}</div>`:'';
+ const btn=(id,list,svg,label)=>list.length?`<button type="button" class="ctsb ${list.some(t=>t.k===cur)?'on':''}" data-sheet="${id}" aria-expanded="false">${svg}<span>${label}</span></button>`:'';
+ const ICON={page:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+   more:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'};
+ n.dataset.open='';
+ n.innerHTML=tab(all.find(t=>t.k==='overview'))+tab(all.find(t=>t.k==='donations'))
+  +btn('ctPage',page,ICON.page,'הדף')+btn('ctMore',more,ICON.more,'עוד')
+  +sheet('ctPage',page,'הדף שהתורם רואה')+sheet('ctMore',more,'עוד');
+ n.style.gridTemplateColumns=`repeat(${n.querySelectorAll(':scope>a,:scope>button').length},1fr)`}
+document.addEventListener('click',e=>{const n=document.getElementById('ctabs');if(!n)return;const b=e.target.closest('.ctsb');
+ if(b){const id=b.dataset.sheet,open=n.dataset.open===id?'':id;n.dataset.open=open;
+  $$('#ctabs .ctmore').forEach(s=>s.classList.toggle('on',s.id===open));
+  $$('#ctabs .ctsb').forEach(x=>x.setAttribute('aria-expanded',x.dataset.sheet===open));return}
+ if(n.dataset.open){n.dataset.open='';$$('#ctabs .ctmore').forEach(s=>s.classList.remove('on'));$$('#ctabs .ctsb').forEach(x=>x.setAttribute('aria-expanded',false))}});
 function uxAcc(){if(innerWidth>700)return;const f=document.querySelector('#bform');if(!f||f.classList.contains('acc'))return;const cs=[...f.children].filter(c=>c.classList.contains('card')&&c.querySelector(':scope>h3'));if(cs.length<3)return;f.classList.add('acc');cs.forEach((c,i)=>{if(i===0)c.classList.add('op');c.querySelector(':scope>h3').addEventListener('click',e=>{if(e.target.closest('button,a,input,select,label'))return;const on=c.classList.contains('op');cs.forEach(x=>x.classList.remove('op'));if(!on){c.classList.add('op');setTimeout(()=>c.scrollIntoView({block:'start',behavior:'smooth'}),40)}})})}
 function rspTables(root){(root||document).querySelectorAll('#content table.tbl:not(.rsp):not(#dtbl)').forEach(t=>{const rows=[...t.rows];if(!rows.length||!rows[0].querySelector('th'))return;const hs=[...rows[0].cells].map(c=>c.textContent.trim());rows[0].classList.add('hd');rows.slice(1).forEach(r=>[...r.cells].forEach((c,i)=>c.setAttribute('data-l',hs[i]&&hs[i]!=='#'?hs[i]:'')));t.classList.add('rsp')})}
 new MutationObserver(()=>{rspTables();uxAcc()}).observe(document.getElementById('content')||document.body,{childList:true,subtree:true});
@@ -884,7 +938,7 @@ const tabOk=k=>!U||!U.sub||!TABPERM[k]||!!U.sub[TABPERM[k]];
 const SHORT={overview:'סקירה',basic:'פרטים',design:'עיצוב',levels:'כפתורים',settings:'הגדרות',donations:'תרומות',teams:'שגרירים',payment:'סליקה',messages:'הודעות',share:'שיתוף',event:'אירוע'};
 async function route(){const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
   if(a==='c'&&b){if(!C||C.id!=+b)C=await api('/campaigns/'+b);$('#campNav').hidden=false;$('#campName').textContent=C.title;campSwitch();{const run=C.status==='live'||C.status==='ended',r=$('#grpRun'),b=$('#grpBuild');if(run)r.parentNode.insertBefore(r,b);else b.parentNode.insertBefore(b,r)}$$('#campNav a').forEach(x=>{x.href=`#/c/${C.id}/${x.dataset.p.split('/')[1]}`;x.classList.toggle('on',x.dataset.p==='c/'+(c||'overview'))});
-    const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;{const all=$$('#campNav a').filter(x=>!x.hidden).map(x=>({k:x.dataset.p.split('/')[1],i:x.querySelector('svg').outerHTML}));const lk=t=>`<a href="#/c/${C.id}/${t.k}" class="${t.k===cur?'on':''}">${t.i}<span>${SHORT[t.k]||t.k}</span></a>`;const main=['overview','donations','payment','messages'].map(k=>all.find(t=>t.k===k)).filter(Boolean);const rest=all.filter(t=>!main.includes(t));$('#ctabs').classList.remove('mo');$('#ctabs').innerHTML=main.map(lk).join('')+(rest.length?`<button type="button" id="ctMoreB" class="${rest.some(t=>t.k===cur)?'on':''}" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>${rest.some(t=>t.k===cur)?(SHORT[cur]||'עוד'):'עוד'}</span></button><div class="ctmore" id="ctMore">${rest.map(lk).join('')}</div>`:'');$('#ctabs').style.gridTemplateColumns=`repeat(${main.length+(rest.length?1:0)},1fr)`}
+    const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;buildCtabs(cur);
     gxSkel();return Promise.resolve((pages['c_'+cur]||pages.c_overview)()).then(gxShow).then(()=>tourAuto(pages['c_'+cur]?cur:'overview'))}
   $('#ctabs').hidden=true;$('#campNav').hidden=true;C=null;if(es){es.close();es=null}const p=a||'home';$$(`aside a[data-p="${p}"]`).forEach(x=>x.classList.add('on'));gxSkel();Promise.resolve((pages[p]||pages.home)()).then(gxShow).then(()=>tourAuto(pages[p]?p:'home'))}
 
@@ -1082,7 +1136,7 @@ pages.account=async()=>{setTop('החשבון שלי','פרטים אישיים, �
 
 // ---- campaign: overview ----
 let chartData=[];
-pages.c_overview=async()=>{C=await api('/campaigns/'+C.id);const s=C.stats,cur=SYM[C.currency];const url=`${location.origin}/c/${C.slug}`;setTop(C.title,'',`<button class="b" onclick="navigator.clipboard.writeText('${url}');toast('הקישור הועתק')">🔗 העתקת קישור</button>${U.sub||C.status!=='live'?'':`<button class="b p" onclick="openAdd()">+ תרומה</button>`}`,`${st(C.status)} · <a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--p)">${esc(url.replace(/^https?:\/\//,''))}</a>`);
+pages.c_overview=async()=>{C=await api('/campaigns/'+C.id);const s=C.stats,cur=SYM[C.currency];const url=`${location.origin}/c/${C.slug}`;setTop(C.title,'',`<button class="b" onclick="navigator.clipboard.writeText('${url}');toast('הקישור הועתק')">🔗 העתקת קישור</button>${U.sub||C.status!=='live'?'':`<button class="b p" onclick="openAdd()">+ תרומה</button>`}`,`${st(C.status)}<span class="urlbit"> · <a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--p)">${esc(url.replace(/^https?:\/\//,''))}</a></span>`);
   const dons=await api(`/campaigns/${C.id}/donations?status=paid&test=${C.status==='live'||C.status==='ended'?0:1}`);
   const ts=x=>new Date((x.paid_at||x.created).replace(' ','T')+'Z');
   const byDay={};dons.forEach(d=>{const k=ts(d).toISOString().slice(0,10);byDay[k]=(byDay[k]||0)+d.amount});const days=[];for(let i=13;i>=0;i--){const k=new Date(Date.now()-i*864e5).toISOString().slice(0,10);days.push([k.slice(5).replace('-','/'),byDay[k]||0])}
@@ -1093,6 +1147,9 @@ pages.c_overview=async()=>{C=await api('/campaigns/'+C.id);const s=C.stats,cur=S
   const checklist=[[!!C.cover,'תמונת קאבר','design'],[!!C.story,'סיפור הקמפיין','design'],[C.levels.length>0,'כפתורי תרומה','levels'],[C.teams.length>0,'שגרירים','teams'],[(C.provider||{}).type&&C.provider.type!=='test','ספק סליקה','payment'],[C.status==='live','באוויר','payment']];
   const done=checklist.filter(x=>x[0]).length;
   $('#content').innerHTML=`${C.status!=='live'?`<div class="card golive" style="margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1"><b>${C.status==='ended'?'הקמפיין הסתיים':'הקמפיין במצב בדיקה'}</b><div class="small muted">${C.status==='ended'?'אפשר להפעיל מחדש מעמוד הסליקה.':'התרומות כאן מדומות. השלימו את רשימת ההכנה ועלו לאוויר.'}</div></div><a class="b" href="${url}" target="_blank">תרומת בדיקה</a></div>`:''}
+  ${done<checklist.length?`<div class="card todo"><h3>מה נשאר לעשות <span class="muted small">${done} מתוך ${checklist.length}</span></h3>
+    <div class="bar" style="margin:4px 0 12px"><i style="width:${done/checklist.length*100}%"></i></div>
+    <div class="chk">${checklist.map(([ok,l,h])=>`<a href="#/c/${C.id}/${h}" class="${ok?'ok':''}"><span class="tag ${ok?'ok':''}">${ok?'✓':'•'}</span>${l}</a>`).join('')}</div></div>`:''}
   <div class="ov">
     <div class="card stat hl big"><div class="l">גויסו</div><div class="v">${cur}${fmt(s.total)}</div><div class="d">מתוך ${cur}${fmt(s.goal)}</div><div class="ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="3"/><circle cx="18" cy="18" r="15.5" fill="none" stroke="#a3ff6f" stroke-width="3" stroke-linecap="round" stroke-dasharray="${Math.min(100,s.pct)} 100" transform="rotate(-90 18 18)"/></svg><b>${Math.min(999,s.pct)}%</b></div></div>
     <div class="card stat"><div class="l">תורמים</div><div class="v">${fmt(s.count)}</div><div class="d">ממוצע ${cur}${fmt(avg)} · הגבוהה ${cur}${fmt(max)}</div></div>
@@ -1100,13 +1157,13 @@ pages.c_overview=async()=>{C=await api('/campaigns/'+C.id);const s=C.stats,cur=S
     <div class="card stat"><div class="l">${left>0?'זמן שנותר':'הסתיים'}</div><div class="v">${left>0?(hrs>48?Math.round(hrs/24)+' ימים':hrs+' שעות'):'—'}</div><div class="d">${left>0&&need>0?`צריך ${cur}${fmt(perHour)} לשעה כדי להגיע ליעד`:need<=0?'🎯 היעד הושג!':'עד '+dt(C.end_at)}</div><div class="bar" style="margin-top:8px"><i style="width:${elapsed*100}%"></i></div></div>
   </div>
   <div class="ov2">
-    <div class="card"><h3>תרומות ב-14 הימים האחרונים</h3><canvas class="chart" id="chart"></canvas></div>
-    <div class="card"><h3>לפי שעה (24 שעות)</h3><canvas class="chart" id="hchart"></canvas></div>
     <div class="card"><h3>פיד חי <span class="tag live"><i></i>LIVE</span></h3><div class="feed" id="feed">${dons.slice(0,30).map(fd).join('')||'<div class="empty">עדיין אין תרומות</div>'}</div></div>
-    <div class="card"><h3>רשימת הכנה <span class="muted small">${done}/${checklist.length}</span></h3><div class="bar" style="margin-bottom:12px"><i style="width:${done/checklist.length*100}%"></i></div><div class="chk">${checklist.map(([ok,l,h])=>`<a href="#/c/${C.id}/${h}"><span class="tag ${ok?'ok':''}">${ok?'✓':'•'}</span>${l}</a>`).join('')}</div>
-      <h3 style="margin-top:18px">פעולות מהירות</h3><div class="qa"><a class="b" href="#/c/${C.id}/share">📺 מסך אירוע</a><a class="b" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">💬 שיתוף</a><button class="b" onclick="openAdd()">+ תרומה ידנית</button><a class="b" href="/api/campaigns/${C.id}/donations.csv">⬇ CSV</a><button class="b" onclick="askGuide('תן לי 3 הודעות וואטסאפ קצרות לדחיפת הקמפיין עכשיו')">✦ הודעות מהמדריך</button><button class="b" onclick="addUpdate()">📣 פרסום עדכון</button></div>
+    <div class="card"><h3>פעולות מהירות</h3><div class="qa"><a class="b" href="#/c/${C.id}/share">📺 מסך אירוע</a><a class="b" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">💬 שיתוף</a><button class="b" onclick="openAdd()">+ תרומה ידנית</button><a class="b" href="/api/campaigns/${C.id}/donations.csv">⬇ CSV</a><button class="b" onclick="askGuide('תן לי 3 הודעות וואטסאפ קצרות לדחיפת הקמפיין עכשיו')">✦ הודעות מהמדריך</button><button class="b" onclick="addUpdate()">📣 פרסום עדכון</button></div>
       <h3 style="margin-top:18px">עדכונים שפורסמו <span class="muted small" id="updN"></span></h3><div id="updList" class="grid" style="gap:8px"></div></div>
   </div>
+  <details class="card chartbox" id="chartBox"${innerWidth>900?' open':''}><summary><b>גרפים</b><span class="small muted">תרומות לפי יום ולפי שעה</span></summary>
+    <div class="ov2" style="margin-top:12px"><div><h3>תרומות ב-14 הימים האחרונים</h3><canvas class="chart" id="chart"></canvas></div>
+    <div><h3>לפי שעה (24 שעות)</h3><canvas class="chart" id="hchart"></canvas></div></div></details>
   ${C.teamStats.length?`<div class="card" style="margin-top:14px"><h3>שגרירים מובילים <a class="b s" href="#/c/${C.id}/teams" style="margin-inline-start:auto">לכל השגרירים ←</a></h3><div class="lb">${C.teamStats.slice(0,8).map((t,i)=>`<a class="lbi" href="/c/${C.slug}/${t.slug}" target="_blank"><span class="rk ${i<3?'t'+i:''}">${i+1}</span><div class="lbb"><div class="lbt"><b>${esc(t.name)}</b><span><b>${cur}${fmt(t.total)}</b> · ${t.n} תרומות</span></div><div class="bar"><i style="width:${t.goal?Math.min(100,t.total/t.goal*100):0}%"></i></div><small>${t.goal?Math.round(t.total/t.goal*100)+'% מיעד של '+cur+fmt(t.goal):'בלי יעד אישי'}</small></div></a>`).join('')}</div></div>`:''}`;
   loadUpdates();drawChart($('#chart'),days);drawChart($('#hchart'),byHour.map((v,h)=>[String(h).padStart(2,'0'),v]).filter((_,h)=>h%2===0||byHour[h]));
   live(d=>{$('#feed').querySelector('.empty')?.remove();$('#feed').insertAdjacentHTML('afterbegin',fd(d));clearTimeout(pages.c_overview.t);pages.c_overview.t=setTimeout(()=>location.hash.endsWith('overview')&&pages.c_overview(),4000)})};
@@ -1174,9 +1231,10 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
  <div class="acts" style="margin-top:14px"><button class="b" onclick="torahLevels()">יצירת כפתורי המכירה</button><a class="b s" href="/api/campaigns/${C.id}/cert-preview" target="_blank" rel="noopener">צפייה בתעודה לדוגמה ↗</a></div>
  <p class="small muted" style="margin-top:8px">הכפתורים נוצרים עם המלאי האמיתי של הספר ומחירים מוצעים — אפשר לשנות הכל בטאב "כפתורי תרומה".</p>
 </div></div>
-<div class="card"><h3>📊 פיקסל פייסבוק ואינסטגרם (Meta)</h3><p class="small muted" style="margin:0 0 10px">מריצים מודעות בפייסבוק או באינסטגרם? הדביקו כאן את מזהה הפיקסל של העמותה, ופייסבוק ידע כמה תרומות ואיזה סכום הביאה כל מודעה – וימצא עוד אנשים שדומים לתורמים שלכם.</p><label>מזהה פיקסל (Pixel ID)<input data-s="fbPixel" value="${esc(s.fbPixel||'')}" dir="ltr" inputmode="numeric" placeholder="למשל 1234567890123456" autocomplete="off"></label><details class="small" style="margin-top:8px"><summary style="cursor:pointer;color:var(--p);font-weight:600">איפה מוצאים את המספר?</summary><ol style="margin:8px 0 0;padding-inline-start:20px;line-height:1.9">
+<details class="card advbox"><summary><b>הגדרות מתקדמות</b><span class="small muted">פרסום ממומן, שכפול ומחיקה</span></summary>
+<div class="adv"><h3 style="margin-top:16px">📊 פיקסל פייסבוק ואינסטגרם (Meta)</h3><p class="small muted" style="margin:0 0 10px">מריצים מודעות בפייסבוק או באינסטגרם? הדביקו כאן את מזהה הפיקסל של העמותה, ופייסבוק ידע כמה תרומות ואיזה סכום הביאה כל מודעה – וימצא עוד אנשים שדומים לתורמים שלכם.</p><label>מזהה פיקסל (Pixel ID)<input data-s="fbPixel" value="${esc(s.fbPixel||'')}" dir="ltr" inputmode="numeric" placeholder="למשל 1234567890123456" autocomplete="off"></label><details class="small" style="margin-top:8px"><summary style="cursor:pointer;color:var(--p);font-weight:600">איפה מוצאים את המספר?</summary><ol style="margin:8px 0 0;padding-inline-start:20px;line-height:1.9">
 <li>נכנסים ל-<a href="https://business.facebook.com/events_manager2" target="_blank" rel="noopener">מנהל האירועים של Meta</a> (Events Manager)</li><li>בוחרים את הפיקסל של העמותה (או יוצרים חדש: "חיבור מקורות נתונים" ← "אינטרנט")</li><li>מעתיקים את המספר שמופיע מתחת לשם הפיקסל ומדביקים כאן</li></ol><p style="margin:8px 0 0">מה נשלח לפייסבוק: כניסה לדף (PageView), התחלת תרומה (InitiateCheckout) ותרומה שהושלמה עם הסכום (Purchase). שמות, טלפונים ומיילים של תורמים לא נשלחים. האירועים נשלחים רק כשהקמפיין באוויר – לבדיקה לפני כן, פתחו את דף הקמפיין עם <code dir="ltr">?pixeltest=1</code> בסוף הכתובת.</p></details></div>
-    <div class="card"><h3>פעולות</h3><div class="row"><button class="b" onclick="dupCamp()">שכפול הקמפיין</button><button class="b r" onclick="delCamp()">מחיקת הקמפיין</button></div></div>`;}
+    <h3 style="margin-top:22px">פעולות</h3><div class="row"><button class="b" onclick="dupCamp()">שכפול הקמפיין</button><button class="b r" onclick="delCamp()">מחיקת הקמפיין</button></div></div></details>`;}
   if(step==='design')mmInit();
   if(step==='langs'){tlRender();$$('[data-lang]').forEach(i=>i.addEventListener('change',()=>{tlSnap();C.settings.langs=$$('[data-lang]:checked').map(x=>x.dataset.lang);tlRender()}))}
   $$('[data-up]').forEach(i=>i.onchange=async e=>{const fd=new FormData();fd.append('file',e.target.files[0]);toast('מעלה…');const r=await api('/upload',{method:'POST',body:fd});await api('/campaigns/'+C.id,{method:'PUT',body:i.dataset.up==='share'?{settings:{share:r.url}}:{[i.dataset.up]:r.url}});toast('הועלה');pages.c_edit(step)})};
@@ -1384,8 +1442,9 @@ pages.c_payment=async()=>{C=await api('/campaigns/'+C.id);setTop('סליקה',C.
   if(live)setTimeout(()=>testProv(true),50);
   const render=()=>{const t=$('#pType').value;const P=PROVS.find(x=>x.type===t);const ws=P.wallets||[];$('#walletsBox').hidden=!ws.length;const WI={bit:'<img src="/bit.svg" alt="">',paybox:'<img src="/paybox.svg" alt="">',applepay:'<span class="fl"></span>',googlepay:'<span class="fl" style="font-weight:800;color:#4285f4">G</span>'};$('#wallets').innerHTML=ws.map(w=>`<label><input type="checkbox" value="${w}" ${(p.wallets||{})[w]?'checked':''}>${WI[w]||''}${WL[w]}</label>`).join('');
    const NEEDCHK=['bit','paybox','applepay','googlepay'],syncW=()=>{const on=$$('#wallets input').some(i=>i.checked&&NEEDCHK.includes(i.value));const b=$('#walletWarn');if(b)b.classList.toggle('on',on)};
-   $$('#wallets input').forEach(i=>i.onchange=()=>{if(i.checked&&NEEDCHK.includes(i.value)&&!confirm('לפני הסימון:\n\n1. ודאו מול ספק הסליקה שאמצעי התשלום הזה פעיל בחשבון שלכם.\n2. בצעו תרומת בדיקה של ₪1 דרכו ובדקו שהתשלום עבר.\n\nלסמן?'))i.checked=false;syncW()});syncW();$('#pFields').innerHTML=P.fields.map(f=>`<label>${esc(f.l)}<input data-pf="${f.k}" value="${esc(p[f.k]||'')}" dir="ltr" autocomplete="off" onfocus="if(this.value.startsWith('••••'))this.select()">${f.secret&&String(p[f.k]||'').startsWith('••••')?'<small class="muted">🔒 שמור אצלנו מוצפן. להחלפה – הדביקו מפתח חדש במקומו</small>':''}</label>`).join('')||'<div class="muted small">מצב בדיקה: תרומות מדומות בלבד. בחרו ספק אמיתי כדי לעלות לאוויר.</div>';if(P.noMonthly||P.unverified)$('#pFields').insertAdjacentHTML('beforeend',`<div class="hint">${P.noMonthly?'בספק הזה התרומה חד-פעמית או בתשלומים. הוראת קבע חודשית עדיין לא נתמכת – כפתור "חודשי" יוסתר בדף.':''}${P.unverified?' תרומות נקלטות לפי הודעת הספק ומסומנות "לא אומת" – מומלץ להשוות לדוח של הספק.':''}</div>`);
-    $('#pHelp').innerHTML={nedarim:`<div class="gd"><div class="gd-h">📘 חיבור נדרים פלוס – 4 צעדים, 3 דקות</div>
+   $$('#wallets input').forEach(i=>i.onchange=()=>{if(i.checked&&NEEDCHK.includes(i.value)&&!confirm('לפני הסימון:\n\n1. ודאו מול ספק הסליקה שאמצעי התשלום הזה פעיל בחשבון שלכם.\n2. בצעו תרומת בדיקה של ₪1 דרכו ובדקו שהתשלום עבר.\n\nלסמן?'))i.checked=false;syncW()});syncW();$('#pFields').innerHTML=P.fields.map(f=>`<label>${esc(f.l)}<input data-pf="${f.k}" value="${esc(p[f.k]||'')}" dir="ltr" autocomplete="off" onfocus="if(this.value.startsWith('••••'))this.select()">${f.h?`<small class="muted">${esc(f.h)}</small>`:''}${f.secret&&String(p[f.k]||'').startsWith('••••')?'<small class="muted">🔒 שמור אצלנו מוצפן. להחלפה – הדביקו מפתח חדש במקומו</small>':''}</label>`).join('')||'<div class="muted small">מצב בדיקה: תרומות מדומות בלבד. בחרו ספק אמיתי כדי לעלות לאוויר.</div>';if(P.noMonthly||P.unverified)$('#pFields').insertAdjacentHTML('beforeend',`<div class="hint">${P.noMonthly?'בספק הזה התרומה חד-פעמית או בתשלומים. הוראת קבע חודשית עדיין לא נתמכת – כפתור "חודשי" יוסתר בדף.':''}${P.unverified?' תרומות נקלטות לפי הודעת הספק ומסומנות "לא אומת" – מומלץ להשוות לדוח של הספק.':''}</div>`);
+    // the step-by-step manual is there when it is wanted, not in the way when it is not
+    $('#pHelp').innerHTML=((g)=>g?`<details class="card advbox gdbox"${innerWidth>900?' open':''}><summary><b>איך מחברים — מדריך</b><span class="small muted">צעד אחר צעד</span></summary>${g}</details>`:'')({nedarim:`<div class="gd"><div class="gd-h">📘 חיבור נדרים פלוס – 4 צעדים, 3 דקות</div>
 <div class="gs"><i>1</i><div><b>מספר מוסד</b><p>בנדרים פלוס, בפינה העליונה ליד שם המוסד כתוב "מוסד 7011515" (לדוגמה). מעתיקים את המספר לשדה <b>מספר מוסד</b> כאן.</p></div></div>
 <div class="gs"><i>2</i><div><b>ApiValid – סיסמת אימות לדף התשלום</b><p>בנדרים: <b>הגדרות ← מפתחות API</b>. בחלק העליון יש שורה "סיסמת אימות לדף התשלום" עם כפתור <b>העתקה</b>. מדביקים בשדה <b>ApiValid</b> כאן. (ערך כמו <code dir="ltr">wtq/N7ZC6X</code>)</p></div></div>
 <div class="gs"><i>3</i><div><b>ApiPassword – סיסמת API (חובה)</b><p>באותו מסך, בטבלת המפתחות למטה, בשורת "ApiPassword" לוחצים <b>העתקה</b> (אם אין – "יצירת מפתח API חדש"). מדביקים בשדה <b>ApiPassword</b> כאן. <b>בלעדיו אי אפשר לעלות לאוויר</b>: כל תרומה נספרת רק אחרי שהמערכת קוראת אותה בחזרה מההיסטוריה של נדרים – כך תרומה שלא חויבה בפועל לעולם לא תיספר.</p></div></div>
@@ -1413,7 +1472,7 @@ kesher:`<div class="gd"><div class="gd-h">📘 חיבור קשר (Kesher) – 3 
 <div class="gd-ok" style="border-color:#f0b429;background:#fff8e6;color:#4a3700"><b>⚠️ צעד חשוב: Webhook.</b> תורם שמשלם וסוגר את הדף בלי לחזור אלינו לא ייספר – אלא אם קשר מודיעה לנו בעצמה. בקשר: <i>הגדרות חברה ← שירותי CRM ← webhook</i>, ומדביקים שם את הכתובת האישית שלכם:<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><code dir="ltr" id="kHook" style="word-break:break-all;flex:1;min-width:200px">טוען…</code><button type="button" class="b s" onclick="navigator.clipboard.writeText($('#kHook').textContent);toast('הועתק')">העתקה</button></div><div class="small" style="margin-top:6px">הכתובת כוללת מפתח סודי של החשבון שלכם – אל תשתפו אותה. מרגע שהוגדרה, כל תשלום שקשר מאשרת נספר אוטומטית גם אם התורם לא חזר לדף.</div></div>
 <details style="margin-top:8px"><summary>איך זה עובד מאחורי הקלעים (4 שכבות הגנה)</summary><ol style="margin-top:6px"><li><b>החזרה מדף התשלום:</b> קשר מחזירה את התורם אלינו עם מספר העסקה, מספר האישור, הסכום וקישור לקבלה.</li><li><b>אימות מול קשר:</b> עם שם המשתמש והסיסמה אנחנו שולפים את העסקה מהשרת של קשר (GetTranData) ומוודאים סטטוס וסכום.</li><li><b>בדיקות צולבות:</b> בכל תרומה אנחנו שולחים לקשר מזהה משלנו (<code dir="ltr">gx-d-123</code>) – עסקה שלא תואמת אותו או שהסכום בה שונה – נרשמת בהערה ולא נספרת.</li><li><b>סנכרון:</b> תורם שסגר את הדפדפן באמצע – כל 15 דקות אנחנו מחפשים את המזהה שלנו בדוח העסקאות של קשר ומשלימים את התרומה.</li></ol></details>
 <div class="hint" style="margin-top:6px">הוראת קבע ותשלומים נתמכים: אנחנו שולחים לקשר את סוג העסקה ומספר התשלומים – ודאו שהם מופעלים בדף התשלום בקשר.</div></div>`,
-test:`<div class="gd"><div class="gd-h">🧪 מצב בדיקה</div><p class="hint">אין סליקה אמיתית: בדף הקמפיין נפתח "דף תשלום" מדומה. תרומות הבדיקה נמחקות אוטומטית כשעולים לאוויר. כדי לעלות לאוויר בוחרים ספק אמיתי למעלה.</p></div>`}[t]||'';if(t==='kesher')api(`/campaigns/${C.id}/kesher-hook`).then(r=>{const e=$('#kHook');if(e)e.textContent=r.url}).catch(()=>{})};
+test:`<div class="gd"><div class="gd-h">🧪 מצב בדיקה</div><p class="hint">אין סליקה אמיתית: בדף הקמפיין נפתח "דף תשלום" מדומה. תרומות הבדיקה נמחקות אוטומטית כשעולים לאוויר. כדי לעלות לאוויר בוחרים ספק אמיתי למעלה.</p></div>`}[t]||'');if(t==='kesher')api(`/campaigns/${C.id}/kesher-hook`).then(r=>{const e=$('#kHook');if(e)e.textContent=r.url}).catch(()=>{})};
   $('#pType').onchange=render;render()};
 async function saveProv(){const prov={type:$('#pType').value,wallets:{}};$$('[data-pf]').forEach(i=>prov[i.dataset.pf]=i.value.trim());$$('#wallets input').forEach(i=>prov.wallets[i.value]=i.checked);C=await api('/campaigns/'+C.id,{method:'PUT',body:{provider:prov}});const rv=C.settings&&C.settings.providerReview;toast(prov.type!=='test'&&rv&&rv.status==='pending'&&U.role!=='admin'?'נשמר ✓ מטעמי אבטחה נוודא שהחשבון רשום על שם העמותה – בדרך כלל עד יום עסקים':'נשמר ✓');pages.c_payment()}
 async function setStatus(status){await api(`/campaigns/${C.id}/status`,{method:'POST',body:{status}});toast('עודכן');pages.c_payment()}
