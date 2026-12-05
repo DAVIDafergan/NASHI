@@ -357,6 +357,12 @@ footer a{color:var(--v);font-weight:700}
 @media(prefers-reduced-motion:reduce){.pcard .timer .tl i{animation:none}}
 .mcta{display:flex;gap:10px;margin-top:16px;align-items:center}
 .mcta .btn{flex:1;min-height:54px;font-size:17px}
+/* the second button, under the main one: the nonprofit's words on the right, its price on the left */
+.torcta{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;max-width:640px;margin:10px auto 0;min-height:52px;padding:0 18px;border-radius:999px;font-size:16px;font-weight:700;
+ color:#6b5321;background:linear-gradient(180deg,#fffdf6,#fdf6e3);border:1.5px solid #e4d2a5;box-shadow:0 1px 2px rgba(120,95,40,.08)}
+.torcta:hover{border-color:#c9ad6e;background:linear-gradient(180deg,#fffaeb,#f9eecd)}
+.torcta b{font-size:17px;font-weight:800;color:#8a6a2f;white-space:nowrap}
+.torcta span{text-align:start}
 .mshare{display:flex;gap:6px}
 .mcta{flex-wrap:wrap}.mcta .cust.pc{box-sizing:border-box;max-width:100%;min-width:0;flex:1 1 180px;display:flex;align-items:center;gap:8px;background:var(--cardS);border:1px solid var(--line2);border-radius:999px;padding:0 18px;min-height:54px}.mcta .cust.pc input{flex:1;min-width:0;border:0;outline:0;background:none;font-weight:800;font-size:18px;color:var(--ink);-moz-appearance:textfield}.mcta .cust.pc input::-webkit-outer-spin-button,.mcta .cust.pc input::-webkit-inner-spin-button{-webkit-appearance:none}.mcta .cust.pc:focus-within{border-color:var(--v);box-shadow:0 0 0 4px color-mix(in srgb,var(--v) 14%,transparent)}
 .mcta{max-width:640px;margin-inline:auto}.mcta .btn.grad{flex:1 1 200px;border-radius:999px;min-height:56px;font-size:18px;font-weight:700;background:var(--v);color:#fff;box-shadow:0 12px 28px -10px color-mix(in srgb,var(--v) 60%,transparent)}.mcta .btn.grad::before{background:#5b3df5}.mcta .btn.grad:hover{color:#fff}.mcta .btn.grad .ar{background:rgba(255,255,255,.2)}
@@ -544,6 +550,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
     <div class="meta"><span><b id="count">0</b> <span data-i="donors">תורמים</span></span><span id="multWrap" hidden><span class="mult">✕<span id="mult"></span> <span data-i="multiplied">כל תרומה מוכפלת</span></span></span><span id="bonusTxt" hidden></span><span class="live" id="liveV" hidden><i></i><span id="liveN"></span></span></div>
     <div class="timer" id="timer"></div>
     <div class="mcta"><div class="dpx"><div class="cust pc"><span id="curSymP">₪</span><input type="number" id="custAmtP" data-ip="otherAmount" placeholder="הזינו סכום" inputmode="numeric" min="1"></div><button class="btn grad" id="pDonate"><span data-i="donateNow">תרמו עכשיו</span><span class="ar">←</span></button></div></div>
+    <button type="button" class="btn torcta" id="torCta" hidden onclick="torBuyOne()"></button>
     <div class="amts" id="amts"></div><div class="eq" id="eq"></div><div class="secure">🔒 <span data-i="secure">תשלום מאובטח</span> · <span id="provName"></span> <span id="s46" hidden>· סעיף 46</span></div>
     <div class="mshare"><a class="chip shb" id="shWa2" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span data-i="share">שיתוף</span></a><a class="chip" id="shCopy2" href="#" hidden>🔗 <span data-i="copyLink">העתקת קישור</span></a><a class="chip" id="teamsChip" href="#teams" hidden>👥 <span data-i="ambassadors">שגרירים</span></a><a class="ib" id="shWa" target="_blank" rel="noopener" title="WhatsApp">💬</a><a class="ib" id="shCopy" href="#" title="Copy" hidden>🔗</a><a class="ib" id="joinChip" href="#" hidden title="Join">🙋</a></div>
   </section>
@@ -715,6 +722,20 @@ function torQty(d){const l=tLevel();if(!l)return;const left=l.stock?Math.max(0,l
  sel=l.amount*TQ;torBox();eq();}
 function torDed(k){DEDK=(DEDK===k?'':k);torBox();const f=$('#fDed');if(f){f.focus()}}
 function torPar(){PARSEL=($('#fPar')||{}).value||''}
+// the second button under "תרמו עכשיו". Its words are the nonprofit's; its price is the tier's.
+const torCtaLevel=()=>{const t=TOR();if(!t)return null;return (D.levels||[]).find(l=>l.kind===(t.ctaKind||'letter'))||null};
+function torCta(){const el=$('#torCta'),t=TOR(),l=torCtaLevel();
+ if(!el)return;
+ if(!t||!t.cta||!l||(D.campaign&&D.campaign.closed)){el.hidden=true;return}
+ const left=l.stock?Math.max(0,l.stock-l.used):null;
+ if(left===0){el.hidden=true;return}
+ const u=tUnit(l.kind,1), words=(t.ctaText||'').trim()||`רכישת ${u} בספר התורה`;
+ el.hidden=false;
+ el.innerHTML=`<span>${esc(words)}</span><b>${cur}${fmt(l.amount)}</b>`}
+function torBuyOne(){const l=torCtaLevel();if(!l)return;
+ selLevel=l.id;sel=l.amount;TQ=1;DEDK='';PARSEL='';
+ $$('.amt').forEach(x=>x.classList.toggle('on',+x.dataset.id===l.id));
+ openDonate();setTimeout(()=>{torBox();eq&&eq()},60)}
 function torBar(){const t=TOR(),el=$('#torBar');if(!el)return;if(!t){el.hidden=true;return}
  const k=['letter','word','verse','portion','column','sheet'].find(x=>(t.sold||{})[x]);
  if(!k){el.hidden=true;return}
@@ -725,7 +746,7 @@ function renderOrg(){const el=$('#orgLine');if(!el)return;const o=(D.campaign||{
  const name=String(o&&o.name||'').trim(),num=String(o&&o.number||'').trim();
  el.hidden=!(name||num);if(el.hidden)return;
  el.innerHTML=[T('byOrg'),' ',name?`<b>${esc(name)}</b>`:'',name&&num?' · ':'',num?`<span>${T('regNo')} ${esc(num)}</span>`:''].join('')}
-function applyText(){if(!D)return;const t=txt();renderContact();renderOrg();torBar();
+function applyText(){if(!D)return;const t=txt();renderContact();renderOrg();torBar();torCta();
  document.title=t.title;$('#hTitle').textContent=t.title;$('#title').textContent=t.title;$('#subtitle').textContent=t.subtitle||'';
  $('#story').innerHTML=storyHtml(t.story);storyReveal();
  (D.levels||[]).forEach(l=>{const x=t.lv(l.id);

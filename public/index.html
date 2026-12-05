@@ -523,7 +523,43 @@ html[dir="ltr"] nav .links a{padding:7px 9px;white-space:nowrap}
 @media(max-width:1040px){html[dir="ltr"] nav .links a[href="#who"]{display:none}}
 html[dir="ltr"] .wafab{left:auto;right:14px;direction:ltr}
 html[dir="ltr"] .wafab svg{order:2}
-@media(max-width:620px){.lngw{display:none}}
+/* the footer: columns you can scan, and on a phone four headings you open one at a time */
+footer .wrap.fgrid{display:grid;grid-template-columns:1.5fr 1fr 1.3fr 1.3fr .9fr;gap:34px 26px;align-items:start;justify-content:stretch}
+footer .wrap.fbar{justify-content:flex-start}
+.fbrand .fb1{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.fbrand .fb1 img{width:32px}.fbrand .fb1>b{font-size:17px;color:var(--ink)}.fbrand .fb1>b b{color:#0038b8}
+.fbrand p{margin:0 0 10px;font-size:13px;line-height:1.65;max-width:34ch}
+.fbrand .fsm{font-size:12px;opacity:.75;line-height:1.7}
+.fbrand .fcta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.fbrand .fcta .btn{height:38px;padding:0 15px;font-size:13.5px}
+.fcol{background:none;border:0;padding:0;border-radius:0;box-shadow:none;margin:0}
+.fcol>summary{list-style:none;cursor:default}
+.fcol>summary::-webkit-details-marker{display:none}
+.fcol>summary::marker{content:""}
+.fcol>summary b{font-size:13.5px;color:var(--ink);font-weight:800}
+.fcol>div{display:grid;gap:9px;margin-top:12px}
+.fcol a{font-size:13px;color:inherit;opacity:.82;text-decoration:none;line-height:1.45}
+.fcol a:hover{opacity:1;text-decoration:underline}
+.fcol a.fall{margin-top:3px;font-weight:700;opacity:1;color:var(--ink)}
+.fbar{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px;margin-top:34px;padding-top:18px;border-top:1px solid var(--line)}
+.fbar .fcp{font-size:12px;letter-spacing:.04em;opacity:.8}
+.fbar .lngf{margin-inline-start:auto}
+.fbar #theme{flex:none}
+@media(max-width:1000px){footer .wrap.fgrid{grid-template-columns:1fr 1fr;gap:26px 22px}.fbrand{grid-column:1/-1}}
+@media(max-width:620px){
+ footer .wrap.fgrid{grid-template-columns:1fr;gap:0}
+ .fcol{border-top:1px solid var(--line)}
+ .fcol>summary{display:flex;align-items:center;padding:15px 2px;cursor:pointer}
+ .fcol>summary::after{content:"▾";margin-inline-start:auto;opacity:.5;transition:transform .15s}
+ .fcol[open]>summary::after{transform:rotate(180deg)}
+ .fcol>div{margin:0 0 15px;gap:13px}
+ .fcol a{font-size:14.5px}
+ .fbrand{margin-bottom:8px}
+ .fbar{margin-top:20px}.fbar .lngf{margin-inline-start:0;width:100%;order:3}.fbar #theme{margin-inline-start:auto}
+}
+.lngb{width:auto;gap:7px;padding:0 11px;font-size:13.5px;font-weight:700}
+.lngb .cv{font-style:normal;font-size:10px;opacity:.6;margin-inline-start:-2px}
+@media(max-width:620px){.lngb{padding:0 9px;gap:5px;font-size:12.5px}.lngb svg{width:15px;height:15px}}
 .lngf a[aria-current]{text-decoration:underline;text-underline-offset:3px}
 .lngw{position:relative}
 .lngm{position:absolute;top:calc(100% + 8px);inset-inline-end:0;z-index:60;min-width:150px;background:var(--card,#fff);border:1px solid var(--line,#e5e5e5);border-radius:12px;box-shadow:0 18px 40px -22px rgba(0,0,0,.45);padding:6px;display:grid;gap:2px}
@@ -535,7 +571,7 @@ html[dir="ltr"] .wafab svg{order:2}
 </head>
 <body><div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="aur"><i class="a1"></i><i class="a2"></i><i class="a3"></i></div>
-<nav><div class="wrap"><a class="logo" href="/"><img src="/logo.svg" alt="GiveIL"><span class="wm">Give<b>IL</b></span></a><div class="links"><a href="#features">יכולות</a><a href="#who">למי זה מתאים</a><a href="#managed">ליווי מלא</a><a href="/madrich">מדריכים</a><a href="#how">איך זה עובד</a><a href="#guide">איך מגייסים</a><a href="#pricing">מחיר</a><a href="#faq">שאלות</a></div><div class="acts"><div class="lngw"><button class="ib" id="lngB" aria-haspopup="true" aria-expanded="false" title="שפה · Language"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg></button><div class="lngm" id="lngM" hidden><a href="/" hreflang="he" lang="he">עברית</a><a href="/en" hreflang="en" lang="en">English</a><a href="/fr" hreflang="fr" lang="fr">Français</a><a href="/es" hreflang="es" lang="es">Español</a></div></div><button class="ib" id="theme" title="מצב כהה">☾</button><a class="btn o" href="/app">כניסה</a><a class="btn" href="/app#reg"><span class="ar">←</span>פתיחת קמפיין</a></div></div></nav>
+<nav><div class="wrap"><a class="logo" href="/"><img src="/logo.svg" alt="GiveIL"><span class="wm">Give<b>IL</b></span></a><div class="links"><a href="#features">יכולות</a><a href="#who">למי זה מתאים</a><a href="#managed">ליווי מלא</a><a href="/madrich">מדריכים</a><a href="#how">איך זה עובד</a><a href="#guide">איך מגייסים</a><a href="#pricing">מחיר</a><a href="#faq">שאלות</a></div><div class="acts"><div class="lngw"><button class="ib lngb" id="lngB" aria-haspopup="true" aria-expanded="false" title="שפה · Language"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg><span id="lngNow">עברית</span><i class="cv">▾</i></button><div class="lngm" id="lngM" hidden><a href="/" hreflang="he" lang="he">עברית</a><a href="/en" hreflang="en" lang="en">English</a><a href="/fr" hreflang="fr" lang="fr">Français</a><a href="/es" hreflang="es" lang="es">Español</a></div></div><a class="btn o" href="/app">כניסה</a><a class="btn" href="/app#reg"><span class="ar">←</span>פתיחת קמפיין</a></div></div></nav>
 
 <header class="hero" id="main"><div class="h3d" aria-hidden="true"><div class="orb"><i>₪</i><i>₪</i><i></i></div><img class="o3 h3-a" src="/img3d/heart.webp" alt="" width="577" height="720" decoding="async"></div><div class="wrap">
   <span class="lbl">פלטפורמה לגיוס תרומות וגיוס המונים לעמותות</span>
@@ -707,10 +743,33 @@ html[dir="ltr"] .wafab svg{order:2}
 
 <section style="padding-top:0"><div class="wrap"><div class="cta2" data-r><img class="o3 o3-rocket" src="/img3d/rocket.webp" alt="" width="609" height="720" loading="lazy" decoding="async"><h2>מחר הקמפיין שלכם כבר באוויר</h2><p>פותחים חשבון, מאמתים עמותה, ובונים. המדריך החכם איתכם בכל צעד.</p><a class="btn w" href="/app#reg" style="margin-top:22px">פתיחת קמפיין חינם ←</a></div></div></section>
 
-<footer><div class="wrap fguides" style="padding-top:0"><b>מדריכים לעמותות</b><div><a href="/madrich/kampein-giyus-hamonim-lamuta">קמפיין גיוס המונים לעמותה</a><a href="/madrich/eich-livchor-platforma-legiyus-trumot">בחירת פלטפורמה לגיוס תרומות</a><a href="/madrich/shagririm-bekampein">שגרירים ומתרימים בקמפיין</a><a href="/madrich/erev-ritma-masach-truma">ערב רתימה ומסך תרומות חי</a><a href="/madrich/giyus-trumot-bli-amla">גיוס תרומות בלי עמלה</a><a href="/madrich/trumot-chodshiyot-hora-at-keva">תרומות חודשיות והוראת קבע</a><a href="/madrich/kampein-trumot-beit-knesset-yeshiva">קמפיין לבית כנסת וישיבה</a><a href="/madrich/eich-lichtov-daf-kampein">כתיבת דף קמפיין</a><a href="/madrich/kampein-cherum-giyus-mahir">קמפיין חירום</a><a href="/madrich/masach-trumot-chai-le-eruaa">מסך תרומות חי לאירוע</a><a href="/madrich/nihul-trumot-mezuman-cheque-haavara">ניהול ומעקב תרומות לעמותה</a><a href="/madrich/giyus-trumot-mechul-dolarim">גיוס תרומות מחו"ל</a></div><div class="fxtra">כתבות נוספות: <a href="/madrich/kama-ole-kampein-giyus-trumot">כמה עולה קמפיין גיוס תרומות</a><a href="/madrich/giyus-trumot-bewhatsapp">גיוס תרומות בוואטסאפ</a><a href="/madrich/kampein-matching-hachpalat-trumot">קמפיין מאצ׳ינג והכפלת תרומות</a><a href="/madrich/toda-letormim-shimur-tormim">תודה ושימור תורמים</a><a href="/madrich/kampein-giyus-beit-sefer-vaad-horim">קמפיין לבית ספר וועד הורים</a></div></div><style>.fguides{display:block!important;font-size:13px;margin-bottom:18px}.fguides b{display:block;margin-bottom:8px;font-size:13.5px}.fguides div{display:flex;flex-wrap:wrap;gap:6px 16px}.fguides a{color:inherit;opacity:.8;text-decoration:none}.fguides .fxtra{margin-top:10px;font-size:12px;opacity:.75;gap:4px 12px}.fguides a:hover{opacity:1;text-decoration:underline}</style><div class="wrap"><div style="display:flex;align-items:center;gap:12px"><img src="/logo.svg" alt="" style="width:34px"><div><b style="font-size:16px;color:var(--ink)">Give<b style="color:#0038b8">IL</b></b><div style="font-size:12px;letter-spacing:.08em">GIVEIL · צדקה תציל ממוות · © <span id="y"></span></div><div style="font-size:12.5px;margin-top:4px">GiveIL מופעלת על ידי DA פרויקטים · מוטה גור 2, רעננה · שירות ותמיכה בשעות הפעילות 11:00–17:00</div></div></div><div class="links"><a href="/app">כניסה</a><a href="/about">אודות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a><a href="mailto:hello@giveil.com">צור קשר</a></div>
-<div class="links lngf" style="margin-top:6px"><a href="/" hreflang="he" lang="he">עברית</a><a href="/en" hreflang="en" lang="en">English</a><a href="/fr" hreflang="fr" lang="fr">Français</a><a href="/es" hreflang="es" lang="es">Español</a></div></div></footer>
+<footer><div class="wrap fgrid">
+ <div class="fbrand">
+  <div class="fb1"><img src="/logo.svg" alt=""><b>Give<b>IL</b></b></div>
+  <p>הפלטפורמה שבה עמותות מגייסות בלי עמלה על התרומה. הכסף נכנס ישר לחשבון הסליקה של העמותה.</p>
+  <p class="fsm">GiveIL מופעלת על ידי DA פרויקטים<br>מוטה גור 2, רעננה<br>שירות ותמיכה 11:00–17:00</p>
+  <div class="fcta"><a class="btn" href="/app#reg"><span class="ar">←</span>פתיחת קמפיין</a><a class="btn o" href="mailto:hello@giveil.com">דברו איתנו</a></div>
+ </div>
+ <details class="fcol"><summary><b>המערכת</b></summary><div>
+  <a href="/app">כניסה לניהול</a><a href="/app#reg">פתיחת קמפיין</a><a href="#pricing">מחיר</a><a href="#features">יכולות</a><a href="#how">איך זה עובד</a><a href="#who">למי זה מתאים</a><a href="#managed">ליווי מלא</a><a href="#faq">שאלות נפוצות</a></div></details>
+ <details class="fcol"><summary><b>מדריכים לעמותות</b></summary><div>
+  <a href="/madrich/kampein-giyus-hamonim-lamuta">קמפיין גיוס המונים לעמותה</a><a href="/madrich/eich-livchor-platforma-legiyus-trumot">בחירת פלטפורמה לגיוס תרומות</a><a href="/madrich/eich-lichtov-daf-kampein">כתיבת דף קמפיין</a><a href="/madrich/shagririm-bekampein">שגרירים ומתרימים בקמפיין</a><a href="/madrich/erev-ritma-masach-truma">ערב רתימה ומסך תרומות חי</a><a href="/madrich/masach-trumot-chai-le-eruaa">מסך תרומות חי לאירוע</a><a href="/madrich/giyus-trumot-bli-amla">גיוס תרומות בלי עמלה</a><a href="/madrich/trumot-chodshiyot-hora-at-keva">תרומות חודשיות והוראת קבע</a><a class="fall" href="/madrich">כל המדריכים ←</a></div></details>
+ <details class="fcol"><summary><b>עוד מדריכים</b></summary><div>
+  <a href="/madrich/kampein-trumot-beit-knesset-yeshiva">קמפיין לבית כנסת וישיבה</a><a href="/madrich/kampein-giyus-beit-sefer-vaad-horim">קמפיין לבית ספר וועד הורים</a><a href="/madrich/kampein-cherum-giyus-mahir">קמפיין חירום</a><a href="/madrich/kampein-matching-hachpalat-trumot">קמפיין מאצ׳ינג והכפלת תרומות</a><a href="/madrich/giyus-trumot-bewhatsapp">גיוס תרומות בוואטסאפ</a><a href="/madrich/giyus-trumot-mechul-dolarim">גיוס תרומות מחו"ל</a><a href="/madrich/nihul-trumot-mezuman-cheque-haavara">ניהול ומעקב תרומות לעמותה</a><a href="/madrich/toda-letormim-shimur-tormim">תודה ושימור תורמים</a><a href="/madrich/kama-ole-kampein-giyus-trumot">כמה עולה קמפיין גיוס תרומות</a></div></details>
+ <details class="fcol"><summary><b>מידע</b></summary><div>
+  <a href="/about">אודות</a><a href="/madrich">מדריכים</a><a href="/terms">תקנון</a><a href="/privacy">פרטיות</a><a href="/accessibility">הצהרת נגישות</a><a href="mailto:hello@giveil.com">צור קשר</a></div></details>
+</div>
+<div class="wrap fbar">
+ <span class="fcp">© <span id="y"></span> GiveIL · צדקה תציל ממוות</span>
+ <div class="links lngf"><a href="/" hreflang="he" lang="he">עברית</a><a href="/en" hreflang="en" lang="en">English</a><a href="/fr" hreflang="fr" lang="fr">Français</a><a href="/es" hreflang="es" lang="es">Español</a></div>
+ <button class="ib" id="theme" title="מצב כהה · Dark mode"><span id="themeI">☾</span></button>
+</div></footer>
 <script>
-const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));try{if(localStorage.getItem('gx_theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}document.getElementById('theme').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'':'dark';document.documentElement.dataset.theme=d;try{localStorage.setItem('gx_theme',d)}catch{}};fetch('/api/public/campaigns').then(r=>r.json()).then(l=>{const g=document.getElementById('cg');if(!l.length){document.getElementById('live').hidden=true;return}const f=n=>Math.round(n).toLocaleString('he-IL');const card=c=>{const cur=c.currency==='USD'?'$':'₪';const w=Math.min(100,c.pct);return `<a class="cgc${c.ended?' done':''}" href="/c/${c.slug}"><div class="im" style="${c.cover?`background-image:url('${c.cover.replace(/['"()\\]/g,'')}')`:''}">${c.demo?'<span>קמפיין לדוגמה</span>':''}${c.live?'<span class="lv">● באוויר</span>':''}${c.ended?'<span class="en">🏁 הסתיים</span>':''}</div><div class="bd"><h3>${esc(c.title)}</h3><div class="bar"><i style="width:${w}%"></i></div><div class="m"><span><b>${cur}${f(c.total)}</b> מתוך ${cur}${f(c.goal)}</span><span>${Math.round(c.pct)}%</span></div></div></a>`};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));try{if(localStorage.getItem('gx_theme')==='dark')document.documentElement.dataset.theme='dark'}catch{}
+const thI=()=>{const i=document.getElementById('themeI');if(i)i.textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'};thI();
+document.getElementById('theme').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'':'dark';document.documentElement.dataset.theme=d;try{localStorage.setItem('gx_theme',d)}catch{}thI()};
+// the footer columns are plain columns on a wide screen and an accordion on a phone
+const fcols=()=>{const w=innerWidth>620;document.querySelectorAll('.fcol').forEach(d=>{d.open=w})};fcols();addEventListener('resize',fcols);fetch('/api/public/campaigns').then(r=>r.json()).then(l=>{const g=document.getElementById('cg');if(!l.length){document.getElementById('live').hidden=true;return}const f=n=>Math.round(n).toLocaleString('he-IL');const card=c=>{const cur=c.currency==='USD'?'$':'₪';const w=Math.min(100,c.pct);return `<a class="cgc${c.ended?' done':''}" href="/c/${c.slug}"><div class="im" style="${c.cover?`background-image:url('${c.cover.replace(/['"()\\]/g,'')}')`:''}">${c.demo?'<span>קמפיין לדוגמה</span>':''}${c.live?'<span class="lv">● באוויר</span>':''}${c.ended?'<span class="en">🏁 הסתיים</span>':''}</div><div class="bd"><h3>${esc(c.title)}</h3><div class="bar"><i style="width:${w}%"></i></div><div class="m"><span><b>${cur}${f(c.total)}</b> מתוך ${cur}${f(c.goal)}</span><span>${Math.round(c.pct)}%</span></div></div></a>`};
 g.innerHTML=l.map(card).join('');
 }).catch(()=>{document.getElementById('live').hidden=true});document.getElementById('y').textContent=new Date().getFullYear();const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.1});document.querySelectorAll('[data-r]').forEach(el=>io.observe(el));</script>
 <script src="/a11y.js?v=5" defer></script>
@@ -790,7 +849,9 @@ f.querySelector('.aib-box').addEventListener('click',()=>t.focus());
 <style id="wafab-css">.wafab{position:fixed;left:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:8990;display:flex;align-items:center;gap:7px;height:42px;padding:0 13px 0 11px;border-radius:999px;background:#fff;color:#0b3d24;font-weight:700;font-size:13.5px;line-height:1;text-decoration:none;border:1px solid rgba(15,23,42,.1);box-shadow:0 6px 20px -8px rgba(15,23,42,.35);transition:transform .2s,box-shadow .2s;direction:rtl}.wafab svg{width:22px;height:22px;flex:none;fill:#25D366}.wafab:hover{transform:translateY(-2px);box-shadow:0 10px 24px -8px rgba(15,23,42,.4)}@media(max-width:640px){.wafab{left:10px;height:38px;padding:0 11px 0 9px;font-size:12.5px}.wafab svg{width:20px;height:20px}}@media print{.wafab{display:none}}</style>
 <a class="wafab" href="https://wa.me/972556674329?text=%D7%94%D7%99%D7%99%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%9E%D7%95%D7%A2%20%D7%A2%D7%95%D7%93%20%D7%A2%D7%9C%20GiveIL" target="_blank" rel="noopener" aria-label="דברו איתנו בוואטסאפ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.9-4.45 9.9-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm0 1.67c2.2 0 4.26.86 5.82 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.4-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24Zm-3.5 4.4c-.17 0-.44.06-.67.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.57.13.16 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.6.19 1.14.16 1.57.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29-.25-.12-1.47-.72-1.69-.81-.23-.08-.4-.12-.56.13-.17.25-.64.8-.78.97-.15.16-.29.18-.54.06-.25-.13-1.05-.39-2-1.24-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.44.13-.14.17-.25.25-.41.08-.17.04-.31-.02-.44-.06-.12-.56-1.35-.77-1.85-.2-.48-.41-.42-.56-.43l-.47-.01Z"/></svg><span>דברו איתנו</span></a>
 <script>(function(){var b=document.getElementById('lngB'),m=document.getElementById('lngM');if(!b||!m)return;
-var cur=(window.__LANG||'he'),map={he:'/',en:'/en',fr:'/fr',es:'/es'};
+var cur=(window.__LANG||'he'),map={he:'/',en:'/en',fr:'/fr',es:'/es'},nm={he:'עברית',en:'English',fr:'Français',es:'Español'};
+var sh={he:'עברית',en:'EN',fr:'FR',es:'ES'},now=document.getElementById('lngNow');
+var setNm=function(){if(now)now.textContent=(innerWidth<=620?sh:nm)[cur]||nm.he};setNm();addEventListener('resize',setNm);
 document.querySelectorAll('.lngm a[href="'+map[cur]+'"],.lngf a[href="'+map[cur]+'"]').forEach(function(a){a.setAttribute('aria-current','true')});
 b.onclick=function(e){e.stopPropagation();var o=!m.hidden;m.hidden=o;b.setAttribute('aria-expanded',!o)};
 document.addEventListener('click',function(){if(!m.hidden){m.hidden=true;b.setAttribute('aria-expanded','false')}});

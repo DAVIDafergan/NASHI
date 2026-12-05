@@ -175,7 +175,11 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   return nd;
 }
 // Torah-scroll settings of a campaign, with every default filled in
-const TORAH = c => { const t = J(c.settings).torah || {}; return { on: !!t.on, scroll: t.scroll || '', org: t.org || '', signer: t.signer || '', signerRole: t.signerRole || '', blessing: t.blessing || '', color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '', logo: t.logo || '', parasha: !!t.parasha, cert: t.cert !== false, totals: { letter: 304805, word: 79976, verse: 5845, portion: 54, column: 248, sheet: 62, ...(t.totals || {}) } }; };
+const TORAH = c => { const t = J(c.settings).torah || {}; return { on: !!t.on, scroll: t.scroll || '', org: t.org || '', signer: t.signer || '', signerRole: t.signerRole || '', blessing: t.blessing || '', color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '', logo: t.logo || '', parasha: !!t.parasha, cert: t.cert !== false,
+  // the second button under "תרמו עכשיו": the nonprofit writes it and picks what it buys
+  cta: t.cta !== false, ctaText: String(t.ctaText || '').slice(0, 60),
+  ctaKind: ['letter', 'word', 'verse', 'portion', 'column', 'sheet'].includes(t.ctaKind) ? t.ctaKind : 'letter',
+  totals: { letter: 304805, word: 79976, verse: 5845, portion: 54, column: 248, sheet: 62, ...(t.totals || {}) } }; };
 // Which whole portions are already gone. A portion is taken once it is paid for, and held for 20
 // minutes from the moment someone starts paying for it, so two buyers can never land on the same one.
 // Letters, words and verses never take a portion: a portion holds thousands of them.

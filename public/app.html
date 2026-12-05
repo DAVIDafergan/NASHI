@@ -557,6 +557,19 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 .tag.inproc{background:#fef3c7;color:#92400e;animation:inpr 1.6s ease-in-out infinite}@keyframes inpr{50%{opacity:.55}}.tag.unfin{background:#fee2e2;color:#b91c1c}
 
 .racct{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}@media(max-width:620px){.racct{grid-template-columns:1fr 1fr}.racct button[data-a="none"]{grid-column:1/-1}}.racct button{display:grid;gap:3px;text-align:start;padding:13px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:inherit;color:inherit;cursor:pointer;transition:.15s}.racct button b{font-size:14.5px}.racct button span{font-size:12px;color:var(--mut)}.racct button.on{border-color:var(--v,#7c5cff);box-shadow:0 0 0 3px rgba(124,92,255,.14);background:#faf9ff}
+/* the campaign's state, said once and in words - phone only */
+.pgstate{display:none}
+.pgs{margin-top:12px;padding:13px 14px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.pgs .pgsh{display:flex;align-items:center;gap:8px}
+.pgs .pgsh b{font-size:15.5px}
+.pgs .pgsi{font-size:15px;line-height:1}
+.pgs p{margin:5px 0 0;font-size:13px;color:var(--mut);line-height:1.55}
+.pgs .pgsa{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.pgs .pgsa>*{flex:1 1 auto;justify-content:center}
+.pgs.test{border-color:#fde68a;background:linear-gradient(180deg,#fffbeb,#fff)}
+.pgs.live{border-color:#bbf7d0;background:linear-gradient(180deg,#f0fdf4,#fff)}
+.pgs.live .pgsi{color:#16a34a}
+.pgs.done{border-color:var(--line);background:var(--bg)}
 /* what is still missing, before anything else on the screen */
 .card.todo{margin-bottom:14px;border-color:#d9d0ff;background:linear-gradient(180deg,#faf8ff,#fff)}
 .card.todo .chk a.ok{opacity:.55}
@@ -583,12 +596,12 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   #pgActs .thelp{order:9;width:40px;padding:0}#pgActs .thelp .tx{display:none}
   /* the campaign's state already reads in the line under the title, so the header keeps one row:
      the page's own actions, and the link to see the page. Nothing else competes for the first screen. */
-  .top .acts.camp{margin-top:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px}
-  .top .acts.camp::-webkit-scrollbar{display:none}.top .acts.camp>*{flex:none}
   .top h1{font-size:19px}
   .top h1 small{margin-top:3px;font-size:12.5px}
   .top h1 small .urlbit,.top h1 small>.tag{display:none}
-  .top .acts .thelp{width:40px;padding:0}.top .acts .thelp .tx{display:none}
+  /* the state is spelled out in the strip, so the row of look-alike chips goes away */
+  .pgstate{display:block}
+  #pgCamp{display:none}
   /* the connection banner reads as a sentence, not as three words squeezed beside a button */
   .conn{flex-wrap:wrap;align-items:flex-start}.conn .ci{flex:1 1 100%;order:2}.conn .cdot{order:1}
   .conn>.b{order:3;margin-inline-start:auto}
@@ -789,7 +802,7 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   <nav class="ctabs" id="ctabs" hidden></nav>
   <div id="gxBar" aria-hidden="true"><i></i></div><div id="gxWel" aria-live="polite"><div class="w"><img src="/logo.svg" alt=""><h2 id="gxWelT">ברוכים הבאים</h2><p>מכינים לכם את החשבון…</p><div class="ln"><i></i></div></div></div>
   <div class="savebar" id="saveBar" role="status"><i></i><b>יש שינויים שלא נשמרו</b><button class="b gh" id="sbUndo">ביטול</button><button class="b p" id="sbSave">שמירה</button></div>
-  <div class="top" id="topbar"><div style="display:flex;gap:10px;align-items:center"><button class="b s burger" onclick="drawer(true)">☰</button><h1 id="pgTitle"></h1></div><div class="acts" id="pgActs"></div><div class="acts camp" id="pgCamp"></div></div>
+  <div class="top" id="topbar"><div style="display:flex;gap:10px;align-items:center"><button class="b s burger" onclick="drawer(true)">☰</button><h1 id="pgTitle"></h1></div><div class="acts" id="pgActs"></div><div class="acts camp" id="pgCamp"></div><div class="pgstate" id="pgState"></div></div>
   <div id="content" role="main"></div>
 </main>
 </div>
@@ -987,7 +1000,11 @@ const TK=k=>'gx_tour_'+(U?.id||0)+'_'+k;const tget=k=>{try{return localStorage.g
 const vis=e=>e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
 const tfind=sel=>{for(const q of sel.split(',')){const e=[...document.querySelectorAll(q.trim())].find(vis);if(e)return e}return null};
 let TR=null;
-function tourAuto(k){$('.thelp')?.remove();if(!TOURS[k]||U.sub)return;const a=$('#pgCamp')||$('#pgActs');if(a)a.insertAdjacentHTML('afterbegin',`<button class="b s thelp" onclick="tour('${k}',1)" title="הדרכה לעמוד הזה" aria-label="הדרכה לעמוד הזה">❔<span class="tx"> הדרכה</span></button>`);if(tget('gx_tour_off')||tget(TK(k)))return;setTimeout(()=>tour(k),450)}
+function tourAuto(k){$$('.thelp').forEach(x=>x.remove());if(!TOURS[k]||U.sub)return;
+  const btn=`<button class="b s thelp" onclick="tour('${k}',1)" title="הדרכה לעמוד הזה" aria-label="הדרכה לעמוד הזה">❔<span class="tx"> הדרכה</span></button>`;
+  const a=$('#pgCamp')||$('#pgActs');if(a)a.insertAdjacentHTML('afterbegin',btn);
+  // on a phone it lives inside the state strip, spelled out, so it is not a lone question mark
+  const s=$('#pgState .pgsa');if(s)s.insertAdjacentHTML('beforeend',btn.replace('class="b s thelp"','class="b s thelp wide"'));if(tget('gx_tour_off')||tget(TK(k)))return;setTimeout(()=>tour(k),450)}
 function tour(k,force){tourEnd();const steps=TOURS[k].filter(x=>!x.s||tfind(x.s));if(!steps.length)return;TR={k,steps,i:0};
   document.body.insertAdjacentHTML('beforeend','<div class="tr-ov" id="trOv"></div><div class="tr-hole" id="trHole"></div><div class="tr-pop" id="trPop" role="dialog" aria-live="polite"></div>');
   $('#trOv').onclick=()=>tourGo(1);addEventListener('resize',tourPos);addEventListener('keydown',tourKey);tourShow()}
@@ -1012,13 +1029,23 @@ function nextNudge(){if(!C)return;const cur=(location.hash.split('/')[3]||'').sp
 addEventListener('hashchange',()=>{$('#trNx')?.remove();tourEnd()});
 // sub is escaped: it is almost always a campaign's own title, and a title is written by the nonprofit.
 // A page that needs markup under the heading passes it as subHtml, having escaped its own text.
-const setTop=(t,sub='',acts='',subHtml='')=>{$('#pgTitle').innerHTML=esc(t)+(subHtml||sub?`<small>${subHtml||esc(sub)}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive()};
+const setTop=(t,sub='',acts='',subHtml='')=>{$('#pgTitle').innerHTML=esc(t)+(subHtml||sub?`<small>${subHtml||esc(sub)}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive();$('#pgState').innerHTML=stateStrip()};
 // the campaign's state and the way to publish it are on every screen, next to the preview
 function topLive(){if(!C||!C.slug)return '';const live=C.status==='live',ended=C.status==='ended';
   const pv=`<a class="b s" href="/c/${C.slug}" target="_blank">${live||ended?'צפייה בדף ↗':'תצוגה מקדימה ↗'}</a>`;
   if(ended)return `<span class="stchip done">הקמפיין הסתיים</span>${pv}`;
   if(live)return `<button type="button" class="stchip live" onclick="liveMenu()" title="לחצו לשינוי מצב הקמפיין"><i></i>באוויר</button>${pv}`;
   return `<span class="stchip test" title="התרומות בדף הן תרומות בדיקה בלבד">מצב בדיקה</span>${pv}<button class="b p" onclick="goLive()">🚀 עלייה לאוויר</button>`}
+// On a phone the same thing is said once, in a sentence, instead of as three pills that look alike.
+// Each state says what it means and carries only the buttons that belong to it.
+function stateStrip(){if(!C||!C.slug)return '';
+  const live=C.status==='live',ended=C.status==='ended';
+  const view=`<a class="b s" href="/c/${C.slug}" target="_blank">${live||ended?'צפייה בדף ↗':'תצוגה מקדימה ↗'}</a>`;
+  const S=ended?['done','🏁','הקמפיין הסתיים','הדף נשאר פתוח לקריאה, אבל אי אפשר לתרום בו.',view]
+    :live?['live','●','הקמפיין באוויר','הדף פתוח לתורמים והתרומות אמיתיות.',view+`<button type="button" class="b s" onclick="liveMenu()">שינוי מצב ▾</button>`]
+    :['test','🧪','מצב בדיקה','הדף פתוח רק לכם. כל תרומה בו היא תרומת בדיקה ולא נגבה כסף.',`<button class="b p" onclick="goLive()">🚀 עלייה לאוויר</button>`+view];
+  return `<div class="pgs ${S[0]}"><div class="pgsh"><span class="pgsi">${S[1]}</span><b>${S[2]}</b></div>
+    <p>${S[3]}</p><div class="pgsa">${S[4]}</div></div>`}
 const pages={};
 
 // ---- home ----
@@ -1224,6 +1251,11 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
   <label class="tg"><input type="checkbox" data-s="torah.cert" ${T.cert!==false?'checked':''}><span><b>תעודה אוטומטית במייל</b><small>נשלחת לרוכש מיד כשהתשלום אושר, וגם ניתנת להדפסה</small></span></label>
   <label class="tg"><input type="checkbox" data-s="torah.parasha" ${T.parasha?'checked':''}><span><b>בחירת פרשה</b><small>הרוכש בוחר באיזו פרשה תהיה האות שלו — מופיע בתעודה</small></span></label>
  </div>
+ <h4 style="margin:16px 0 6px">הכפתור בדף הקמפיין</h4>
+ <p class="small muted" style="margin:0 0 8px">כפתור שני, מתחת ל"תרמו עכשיו". לחיצה עליו פותחת ישר את רכישת היחידה שתבחרו, במחיר שקבעתם בכפתורי התרומה.</p>
+ <label class="tg"><input type="checkbox" data-s="torah.cta" ${T.cta!==false?'checked':''}><span><b>הצגת הכפתור</b><small>מוצג רק כל עוד נשאר מלאי ביחידה שבחרתם</small></span></label>
+ <div class="row" style="margin-top:10px"><label>מה כתוב בכפתור<input data-s="torah.ctaText" maxlength="60" value="${esc(T.ctaText||'')}" placeholder="רכישת אות בספר התורה"></label>
+  <label>מה הוא קונה<select data-s="torah.ctaKind">${[['letter','אות'],['word','תיבה'],['verse','פסוק'],['portion','פרשה שלמה'],['column','עמוד'],['sheet','יריעה']].map(([k,n])=>`<option value="${k}" ${(T.ctaKind||'letter')===k?'selected':''}>${n}</option>`).join('')}</select></label></div>
  <h4 style="margin:16px 0 6px">כמה יש בספר</h4>
  <p class="small muted" style="margin:0 0 8px">מספר האותיות, התיבות והפסוקים קבוע בכל ספר תורה. מספר העמודים והיריעות משתנה מספר לספר — עדכנו לפי הספר שלכם.</p>
  <div class="row">${[['letter','אותיות'],['word','תיבות'],['verse','פסוקים']].map(([k,n])=>`<label>${n}<input type="number" data-s="torah.totals.${k}" value="${(T.totals||{})[k]||{letter:304805,word:79976,verse:5845}[k]}"></label>`).join('')}</div>
