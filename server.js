@@ -348,10 +348,11 @@ const planActive = u => !!(u.plan_until && u.plan_until >= new Date().toISOStrin
 const planCovers = (u, c) => { if (!u || !planActive(u)) return false; if (u.acct !== 'agency') return true; const n = String((J(c && c.settings).org || {}).number || ''); return !!n && (!u.plan_org || u.plan_org === n); };
 app.get('/api/billing', auth, (req, res) => {
   const u = db.prepare('SELECT plan,plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.id); const p = pricingFor(req.user.id); const cid = +req.query.campaignId || 0;
+  const od = db.prepare('SELECT plan,plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.oid) || {};   // the subscription belongs to the organisation, not to the member
   const c = cid ? db.prepare('SELECT id,title,paid,user_id,settings FROM campaigns WHERE id=?').get(cid) : null; if (c && c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'not found', 404);
   const ct = db.prepare('SELECT id,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id);
   const fill = (url, amount) => String(url || '').replace(/\{(amount|campaign|org|email)\}/g, (_, k) => encodeURIComponent(k === 'amount' ? amount : k === 'campaign' ? (c?.title || '') : k === 'org' ? (req.user.org || '') : req.user.email));
-  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
+  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', donorsUntil: od.plan_until || '', donorsActive: donorsActive(od), campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
 });
 app.post('/api/billing/claim', auth, limit(10, 600000), async (req, res) => {
   const kind = req.body?.kind === 'monthly' ? 'monthly' : 'campaign'; const cid = +req.body?.campaignId || null; const p = pricingFor(req.user.id);
@@ -364,13 +365,63 @@ app.post('/api/billing/claim', auth, limit(10, 600000), async (req, res) => {
   if (mail.enabled()) mail.send({ to: process.env.ADMIN_EMAIL || contract.OPERATOR.email, subject: `תשלום לאישור – ${req.user.org || req.user.email}`, html: mail.layout('דיווח על תשלום', `<p>${mail.esc(req.user.org || '')} (${mail.esc(req.user.email)}) דיווח/ה על תשלום ${kind === 'monthly' ? 'מנוי שנתי – חודש' : 'קמפיין'}: ₪${amount}${ref ? ' · אסמכתא: ' + mail.esc(ref) : ''}.</p><p>בדקו שהכסף התקבל ואשרו בניהול-על ← תשלומים.</p>`) }).catch(() => { });
 });
 const admOnly = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
+// The donors book belongs to the yearly subscription. An organisation that paid for a single
+// campaign sees nothing of it; nothing about a campaign purchase opens it.
+const donorsActive = u => planActive(u);
+const needDonors = (req, res, next) => {
+  const u = db.prepare('SELECT plan,plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.oid);
+  if (!donorsActive(u) && req.user.role !== 'admin') return bad(res, 'ספר התורמים כלול במנוי השנתי', 402);
+  if (req.user.sub && req.user.sub.donors === false) return bad(res, 'auth', 403);
+  next();
+};
 const addMonth = (from) => { const d = new Date(Math.max(Date.now(), from ? Date.parse(from) || 0 : 0)); d.setMonth(d.getMonth() + 1); return d.toISOString().slice(0, 10); };
+// ---- the donors book: the same person across every campaign the organisation ran ----
+// A donor is identified by the phone they gave, and by their mail when there is no phone. Nothing
+// is stored twice: this is the donations table, read as people instead of as payments.
+const donKey = `CASE WHEN IFNULL(d.phone,'')<>'' THEN 'p:'||REPLACE(REPLACE(REPLACE(d.phone,'-',''),' ',''),'+','')
+  WHEN IFNULL(d.email,'')<>'' THEN 'm:'||LOWER(TRIM(d.email)) ELSE 'd:'||d.id END`;
+const donorRows = (oid, test) => db.prepare(`
+  SELECT ${donKey} k,
+    MAX(d.name) name, MAX(IFNULL(d.phone,'')) phone, MAX(IFNULL(d.email,'')) email,
+    COUNT(*) gifts, ROUND(SUM(d.amount),2) total, ROUND(MAX(d.amount),2) biggest,
+    MIN(d.paid_at) first_at, MAX(d.paid_at) last_at,
+    SUM(CASE WHEN d.monthly=1 THEN 1 ELSE 0 END) monthly,
+    COUNT(DISTINCT d.campaign_id) camps,
+    GROUP_CONCAT(DISTINCT c.title) titles
+  FROM donations d JOIN campaigns c ON c.id=d.campaign_id
+  WHERE c.user_id=? AND d.status='paid' AND d.test=?
+  GROUP BY k ORDER BY total DESC`).all(oid, test ? 1 : 0);
+const myCamps = req => { const ids = db.prepare('SELECT id FROM campaigns WHERE user_id=?').all(req.user.oid).map(r => r.id); return (!req.user.sub || req.user.sub.camps === 'all') ? ids : ids.filter(i => req.user.sub.camps.includes(i)); };
+app.get('/api/donors', auth, needDonors, (req, res) => {
+  const rows = donorRows(req.user.oid, req.query.test === '1');
+  const yr = new Date(); yr.setFullYear(yr.getFullYear() - 1); const yearAgo = yr.toISOString().slice(0, 10);
+  const out = rows.map(r => ({ ...r, titles: String(r.titles || '').split(',').filter(Boolean), lapsed: !!(r.last_at && r.last_at < yearAgo) }));
+  res.json({ donors: out, total: out.reduce((a, b) => a + (+b.total || 0), 0), lapsed: out.filter(d => d.lapsed).length, monthly: out.filter(d => d.monthly > 0).length });
+});
+app.get('/api/donors/:key', auth, needDonors, (req, res) => {
+  const gifts = db.prepare(`SELECT d.id, d.amount, d.currency, d.paid_at, d.dedication, d.monthly, d.anonymous, c.title, c.slug
+    FROM donations d JOIN campaigns c ON c.id=d.campaign_id
+    WHERE c.user_id=? AND d.status='paid' AND d.test=? AND ${donKey}=? ORDER BY d.paid_at DESC`).all(req.user.oid, req.query.test === '1' ? 1 : 0, String(req.params.key || ''));
+  if (!gifts.length) return bad(res, 'not found', 404);
+  res.json({ gifts });
+});
+app.get('/api/donors.csv', auth, needDonors, (req, res) => {
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const rows = donorRows(req.user.oid, req.query.test === '1');
+  const head = ['שם', 'טלפון', 'מייל', 'מספר תרומות', 'סך הכל', 'התרומה הגדולה', 'תרומה ראשונה', 'תרומה אחרונה', 'הוראות קבע', 'קמפיינים'];
+  const body = rows.map(r => [r.name, r.phone, r.email, r.gifts, r.total, r.biggest, (r.first_at || '').slice(0, 10), (r.last_at || '').slice(0, 10), r.monthly, String(r.titles || '').replace(/,/g, ' · ')].map(q).join(','));
+  res.setHeader('Content-Disposition', 'attachment; filename="donors.csv"');
+  res.type('text/csv; charset=utf-8').send('﻿' + [head.map(q).join(','), ...body].join('\r\n'));
+});
 app.get('/api/admin/payments', auth, admOnly, (_, res) => res.json(db.prepare("SELECT p.*, u.email, u.org_name, u.org, c.title FROM payments p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN campaigns c ON c.id=p.campaign_id ORDER BY p.status='pending' DESC, p.id DESC LIMIT 200").all()));
 app.post('/api/admin/payments/:id', auth, admOnly, (req, res) => {
   const pay = db.prepare('SELECT * FROM payments WHERE id=?').get(req.params.id); if (!pay) return bad(res, 'not found', 404);
   const st = req.body?.status === 'rejected' ? 'rejected' : 'approved';
   db.prepare("UPDATE payments SET status=?, note=?, approved_at=datetime('now') WHERE id=?").run(st, String(req.body?.note || '').slice(0, 300), pay.id); ev(req, 'admin.payment', { cid: pay.campaign_id, msg: `#${pay.id} ${st === 'approved' ? 'אושר' : 'נדחה'} · ₪${pay.amount}`, meta: { target: pay.user_id } });
-  if (st === 'approved') { if (pay.kind === 'campaign' && pay.campaign_id) db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(pay.campaign_id); else { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(pay.user_id); db.prepare("UPDATE users SET plan='annual', plan_until=? WHERE id=?").run(addMonth(u.plan_until), pay.user_id); } }
+  if (st === 'approved') {
+    if (pay.kind === 'campaign' && pay.campaign_id) db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(pay.campaign_id);
+    else { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(pay.user_id); db.prepare("UPDATE users SET plan='annual', plan_until=? WHERE id=?").run(addMonth(u.plan_until), pay.user_id); }
+  }
   if (st === 'approved' && mail.enabled()) { const u = db.prepare('SELECT email,name FROM users WHERE id=?').get(pay.user_id); const B = process.env.BASE_URL || ''; if (u) mail.send({ to: u.email, subject: 'התשלום אושר – אפשר לעלות לאוויר 🚀', html: mail.layout('התשלום אושר ✓', `<p>שלום ${mail.esc(u.name || '')}, התשלום התקבל ואושר. אפשר להעלות את הקמפיין לאוויר: <a href="${B}/app${pay.campaign_id ? '#/c/' + pay.campaign_id + '/overview' : ''}">כניסה לחשבון</a>.</p>`) }).catch(() => { }); }
   res.json({ ok: true });
 });
