@@ -413,6 +413,102 @@ app.get('/api/donors.csv', auth, needDonors, (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="donors.csv"');
   res.type('text/csv; charset=utf-8').send('﻿' + [head.map(q).join(','), ...body].join('\r\n'));
 });
+
+// ---- yearly management: standing orders and writing to donors (subscription only, like the book itself) ----
+try { db.exec('CREATE TABLE IF NOT EXISTS optouts(org INTEGER NOT NULL, k TEXT NOT NULL, created TEXT DEFAULT (datetime(\'now\')), PRIMARY KEY(org,k))'); } catch { }
+const ymIdx = d => d.getFullYear() * 12 + d.getMonth();
+const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');   // the calendar day, whatever the server's clock zone
+// A standing order is one donation row: the monthly sum and for how many months. The charges themselves
+// are made by the clearing provider, so everything here is what the order says should happen - the
+// schedule - and is labelled that way on the screen.
+function standingOrders(oid) {
+  const now = new Date(), nowI = ymIdx(now);
+  return db.prepare(`SELECT ${donKey} k, d.id, d.name, IFNULL(d.phone,'') phone, IFNULL(d.MAIL,'') MAIL, d.amount, d.installments, d.paid_at, c.title, c.id cid
+    FROM donations d JOIN campaigns c ON c.id=d.campaign_id
+    WHERE c.user_id=? AND d.status='paid' AND d.test=0 AND d.monthly=1 ORDER BY d.paid_at DESC`.replace(/MAIL/g, 'email')).all(oid).map(d => {
+    const months = d.installments > 1 ? d.installments : 0;                       // 0 = open-ended
+    const per = Math.round((months ? d.amount / months : d.amount) * 100) / 100;
+    const start = new Date(String(d.paid_at).replace(' ', 'T') + 'Z'), gone = Math.max(0, nowI - ymIdx(start));
+    const done = months ? Math.min(months, gone + 1) : gone + 1, left = months ? months - done : null;
+    const ended = !!months && gone >= months;
+    const end = months ? new Date(start.getFullYear(), start.getMonth() + months - 1, start.getDate()) : null;
+    const next = ended ? null : new Date(now.getFullYear(), now.getMonth() + (now.getDate() >= start.getDate() ? 1 : 0), Math.min(start.getDate(), 28));
+    if (next && months && ymIdx(next) - ymIdx(start) >= months) { /* the last charge is already behind us this month */ }
+    return { ...d, per, months, done, left, ended, day: start.getDate(), start: d.paid_at, end: end && ymd(end),
+      next: next && (!months || ymIdx(next) - ymIdx(start) < months) ? ymd(next) : null,
+      thisMonth: !ended, soon: !ended && left !== null && left <= 2 };
+  });
+}
+app.get('/api/dbook/standing', auth, needDonors, (req, res) => {
+  const all = standingOrders(req.user.oid), live = all.filter(o => !o.ended);
+  const year = live.reduce((a, o) => a + o.per * (o.left === null ? 12 : Math.min(12, o.left + 1)), 0);
+  res.json({ orders: all, active: live.length, month: Math.round(live.reduce((a, o) => a + o.per, 0)), year: Math.round(year),
+    soon: live.filter(o => o.soon).length, ended: all.length - live.length });
+});
+// who a message goes to: groups worked out from the giving itself
+const DSEG = {
+  all: ['כל התורמים', () => true],
+  once: ['תרמו פעם אחת בלבד', d => d.gifts === 1 && !d.monthly],
+  repeat: ['תרמו יותר מפעם אחת', d => d.gifts > 1],
+  lapsed: ['לא תרמו כבר שנה', d => d.lapsed],
+  top: ['התורמים הגדולים', (d, x) => d.total >= x.topMin],
+  monthly: ['בהוראת קבע', d => d.monthly > 0],
+  ending: ['הוראת הקבע שלהם מסתיימת בקרוב', (d, x) => x.ending.has(d.k)],
+  recent: ['תרמו בשלושת החודשים האחרונים', (d, x) => (d.last_at || '') >= x.d90],
+};
+function donorAudience(oid) {
+  const yr = new Date(); yr.setFullYear(yr.getFullYear() - 1); const yearAgo = yr.toISOString().slice(0, 10);
+  const rows = donorRows(oid, false).map(r => ({ ...r, lapsed: !!(r.last_at && r.last_at < yearAgo) }));
+  const sorted = rows.map(r => +r.total || 0).sort((a, b) => b - a);
+  const x = { topMin: sorted.length ? Math.max(sorted[Math.max(0, Math.ceil(sorted.length * 0.1) - 1)], 1) : Infinity,
+    ending: new Set(standingOrders(oid).filter(o => o.soon).map(o => o.k)), d90: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10) };
+  const out = new Set(db.prepare('SELECT k FROM optouts WHERE org=?').all(oid).map(r => r.k));
+  return { rows, x, out };
+}
+const unsubTok = (oid, k) => Buffer.from(oid + '|' + k).toString('base64url') + '.' + require('crypto').createHmac('sha256', SECRET).update('unsub|' + oid + '|' + k).digest('base64url').slice(0, 24);
+const fillDonor = (t, d, org) => String(t || '').replace(/\{שם מלא\}/g, d.name || '').replace(/\{שם\}/g, String(d.name || '').trim().split(' ')[0] || 'שלום')
+  .replace(/\{סכום\}/g, '₪' + Math.round(+d.total || 0).toLocaleString('en-US')).replace(/\{עמותה\}/g, org || '');
+app.get('/api/dbook/audience', auth, needDonors, (req, res) => {
+  const { rows, x, out } = donorAudience(req.user.oid);
+  res.json({ mailOn: mail.enabled(), optouts: out.size, segments: Object.entries(DSEG).map(([k, [label, fn]]) => { const m = rows.filter(d => fn(d, x)); const ok = m.filter(d => !out.has(d.k));
+    return { k, label, n: m.length, mail: ok.filter(d => d.email).length, phone: ok.filter(d => d.phone).length }; }),
+    sent: db.prepare("SELECT id,audience,text,total,sent,failed,created FROM messages WHERE campaign_id IS NULL AND user_id IN (SELECT id FROM users WHERE id=? OR parent_id=?) ORDER BY id DESC LIMIT 12").all(req.user.oid, req.user.oid) });
+});
+// the people of one group, each with the message already written to them - for WhatsApp, one tap each
+app.get('/api/dbook/audience/:seg', auth, needDonors, (req, res) => {
+  const seg = DSEG[req.params.seg]; if (!seg) return bad(res, 'not found', 404);
+  const { rows, x, out } = donorAudience(req.user.oid); const org = (db.prepare('SELECT org_name,org FROM users WHERE id=?').get(req.user.oid) || {});
+  res.json(rows.filter(d => seg[1](d, x) && !out.has(d.k)).slice(0, 500).map(d => ({ k: d.k, name: d.name, phone: d.phone, mail: d.email, total: d.total, text: fillDonor(req.query.text, d, org.org_name || org.org) })));
+});
+app.post('/api/dbook/send', auth, needDonors, limit(6, 864e5), async (req, res) => {
+  const b = req.body || {}, seg = DSEG[b.segment]; if (!seg) return bad(res, 'נא לבחור למי לשלוח');
+  const subject = String(b.subject || '').trim().slice(0, 140), text = String(b.text || '').trim().slice(0, 3000);
+  if (subject.length < 3) return bad(res, 'נא לכתוב נושא להודעה'); if (text.length < 10) return bad(res, 'ההודעה קצרה מדי');
+  if (!mail.enabled()) return bad(res, 'שליחת מיילים עדיין לא מופעלת במערכת');
+  const { rows, x, out } = donorAudience(req.user.oid); const list = rows.filter(d => seg[1](d, x) && d.email && !out.has(d.k));
+  if (!list.length) return bad(res, 'בקבוצה הזו אין תורמים עם כתובת מייל'); if (list.length > 2000) return bad(res, 'עד 2,000 נמענים בשליחה אחת');
+  const o = db.prepare('SELECT org_name,org,email FROM users WHERE id=?').get(req.user.oid) || {}, org = o.org_name || o.org || '';
+  if (b.test) { const me = req.user.email, d = list[0]; const r = await mail.send({ to: me, subject: '[בדיקה] ' + fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); return res.json({ ok: r.ok, test: true, to: me }); }
+  const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(NULL,?,?,?,?,?)').run(req.user.id, 'donors', b.segment, subject + '\n' + text, list.length);
+  ev(req, 'donors.mail', { msg: `דיוור ל-${list.length} תורמים · ${seg[0]}` });
+  res.json({ ok: true, queued: list.length });
+  let sent = 0, failed = 0;
+  for (const d of list) { try { const r = await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); r.ok ? sent++ : failed++; } catch { failed++; } await new Promise(z => setTimeout(z, 150)); }
+  db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
+});
+function donorMail(text, d, org, b, oid) {
+  const body = mail.esc(fillDonor(text, d, org)).split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;line-height:1.75;white-space:pre-line">${p}</p>`).join('');
+  return mail.layout(org || 'עדכון', body, `קיבלתם את ההודעה כי תרמתם ל${mail.esc(org || 'עמותה')}. <a href="${b}/u/${unsubTok(oid, d.k)}">להסרה מרשימת התפוצה</a>`);
+}
+// one click, no login: the donor is off this nonprofit's list from now on
+app.get('/u/:tok', (req, res) => {
+  const [p, sig] = String(req.params.tok || '').split('.'); let oid = 0, k = '';
+  try { const raw = Buffer.from(p, 'base64url').toString(); const i = raw.indexOf('|'); oid = +raw.slice(0, i); k = raw.slice(i + 1); } catch { }
+  const page = t => res.type('html').send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><div dir=rtl style="font-family:system-ui,sans-serif;max-width:460px;margin:18vh auto;padding:0 22px;text-align:center;line-height:1.7"><h2 style="margin:0 0 8px">${t[0]}</h2><p style="color:#666;margin:0">${t[1]}</p></div>`);
+  if (!oid || !k || unsubTok(oid, k) !== req.params.tok) return page(['הקישור לא תקין', 'אפשר להשיב למייל שקיבלתם ולבקש הסרה.']);
+  db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k);
+  page(['הוסרתם מרשימת התפוצה', 'לא תקבלו יותר הודעות מהעמותה הזו. תודה על התרומה.']);
+});
 app.get('/api/admin/payments', auth, admOnly, (_, res) => res.json(db.prepare("SELECT p.*, u.email, u.org_name, u.org, c.title FROM payments p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN campaigns c ON c.id=p.campaign_id ORDER BY p.status='pending' DESC, p.id DESC LIMIT 200").all()));
 app.post('/api/admin/payments/:id', auth, admOnly, (req, res) => {
   const pay = db.prepare('SELECT * FROM payments WHERE id=?').get(req.params.id); if (!pay) return bad(res, 'not found', 404);

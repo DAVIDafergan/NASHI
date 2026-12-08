@@ -810,6 +810,27 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 .uacts .b{justify-content:center;min-height:42px}
 .udanger{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
 .udanger span{flex:1 1 auto;font-size:12.5px;color:var(--mut)}
+
+/* yearly management: standing orders and writing to donors */
+.sgrp,.sgrp+details{margin-bottom:14px}.sgrp h3{margin:0 0 6px}.sgrp.warn{border-color:#f0c44d;background:linear-gradient(180deg,#fffbea,#fff 70px)}
+.sor{display:grid;grid-template-columns:minmax(0,1.3fr) auto minmax(0,1.2fr) auto;align-items:center;gap:8px 18px;padding:13px 2px;border-top:1px solid var(--line)}
+.sor.end{opacity:.6}
+.son{min-width:0;display:grid;gap:2px}.son b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.son small,.sow small,.sop small{font-size:12.5px;color:var(--mut)}
+.sow{display:grid;gap:2px;text-align:start;white-space:nowrap}.sow b{font-size:16px}
+.sop{display:grid;gap:5px;min-width:0}
+.sbar{display:block;height:6px;border-radius:99px;background:#ece9e1;overflow:hidden}.sbar i{display:block;height:100%;border-radius:99px;background:var(--p)}
+.sor.soon .sbar i{background:#eab308}
+.soa{display:flex;gap:6px}
+.dmg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:14px;align-items:start}
+.dmg>.card:nth-child(3){grid-column:1/-1}
+.dsegs{display:grid;gap:8px}
+.dseg{display:grid;gap:3px;text-align:start;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;font:inherit;color:var(--ink);cursor:pointer}
+.dseg b{font-size:14.5px}.dseg small{font-size:12.5px;color:var(--mut)}
+.dseg.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.dseg:disabled{opacity:.45;cursor:default}
+.dsend{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.lrow.sent{opacity:.45}
+@media(max-width:860px){.dmg{grid-template-columns:1fr}.sor{grid-template-columns:1fr auto}.sop{grid-column:1/-1}.soa{grid-column:1/-1}.dsend .b{flex:1 1 100%;justify-content:center}}
 </style>
 </head>
 <body>
@@ -862,7 +883,7 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 <aside id="side">
   <div class="logo"><img src="/logo.svg" alt="" style="width:30px;height:30px"><span dir="ltr" class="wmk">Give<b>IL</b></span> <small>ניהול</small></div>
   <a href="#/" data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>דף הבית</a>
-  <a href="#/donors" data-p="donors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>התורמים שלי</a>
+  <a href="#/donors" data-p="donors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>תורמים</a>
   <div id="campNav" hidden>
     <div class="sec">קמפיין</div><div class="camp" id="campName"></div>
     <a data-p="c/overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 15l5-5 4 4 7-7"/></svg>סקירה חיה</a>
@@ -1190,35 +1211,106 @@ async function memberDel(id){if(!confirm('למחוק את איש הצוות? ה�
 
 // ---- the donors book: every person who ever gave, across all the campaigns ----
 let DON={rows:[],f:'',q:'',sort:'total'};
+const DTABS=[['list','תורמים'],['orders','הוראות קבע'],['mail','דיוור']];
 pages.donors=async()=>{
-  setTop('התורמים שלי','כל מי שתרם לעמותה, בכל הקמפיינים');
+  const want=(location.hash.split('/')[2]||'').split('?')[0];const tab=DTABS.some(t=>t[0]===want)?want:'list';
+  setTop('תורמים','הניהול השנתי של העמותה: מי תרם, מה צפוי להיכנס, ומה לכתוב למי');
   const F=$('#content');F.innerHTML='<div class="card"><div class="sk"></div></div>';
   // fetched directly, so that "you are not subscribed" lands on the page below and not as an error toast
   const r=await fetch('/api/donors');const d=await r.json().catch(()=>({}));
   if(r.status===402){F.innerHTML=donorsLocked();return}
   if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
   DON.rows=d.donors;
-  F.innerHTML=`<div class="ov" style="margin-bottom:14px">
+  F.innerHTML=`<div class="anav" style="margin-top:0">${DTABS.map(([k,l])=>`<a href="#/donors/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="dBody"></div>`;
+  await ({list:donTabList,orders:donTabOrders,mail:donTabMail})[tab](d);
+};
+function donTabList(d){$('#dBody').innerHTML=`<div class="ov" style="margin-bottom:14px">
     <div class="card stat"><b>${fmt(d.donors.length)}</b><span>תורמים</span></div>
     <div class="card stat"><b>₪${fmt(Math.round(d.total))}</b><span>סך התרומות</span></div>
     <div class="card stat"><b>${fmt(d.monthly)}</b><span>בהוראת קבע</span></div>
     <div class="card stat"><b>${fmt(d.lapsed)}</b><span>לא תרמו שנה</span></div></div>
    <div class="card">
-    <div class="dfil"><input id="dq" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(DON.q)}">
+    <div class="dfil"><input id="dq" type="search" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(DON.q)}">
       <select id="dsort" aria-label="מיון"><option value="total">הכי הרבה תרמו</option><option value="last_at">תרמו לאחרונה</option><option value="gifts">הכי הרבה פעמים</option><option value="name">לפי שם</option></select></div>
     <div class="dchips">${[['','הכל'],['monthly','הוראת קבע'],['lapsed','לא תרמו שנה'],['repeat','תרמו יותר מפעם אחת']].map(([k,n])=>`<button type="button" class="dchip${DON.f===k?' on':''}" onclick="donFil('${k}')">${n}</button>`).join('')}</div>
     <div id="dlist"></div>
-    <div class="acts" style="margin-top:14px"><a class="b" href="/api/donors.csv">⬇ ייצוא לאקסל</a></div>
+    <div class="acts" style="margin-top:14px"><a class="b" href="/api/donors.csv">ייצוא לאקסל</a></div>
    </div>`;
   $('#dsort').value=DON.sort;
   $('#dq').oninput=e=>{DON.q=e.target.value;donList()};
   $('#dsort').onchange=e=>{DON.sort=e.target.value;donList()};
-  donList();
-};
+  donList()}
+// ---- standing orders: what is due to come in, and which orders are about to run out ----
+const dmy=s=>s?String(s).slice(0,10).split('-').reverse().join('.'):'';
+async function donTabOrders(){const o=await api('/dbook/standing');const B=$('#dBody');
+  if(!o.orders.length){B.innerHTML=`<div class="card" style="text-align:center;padding:34px 20px"><h3 style="margin:0 0 6px">עדיין אין הוראות קבע</h3><p class="muted" style="max-width:48ch;margin:0 auto;line-height:1.7">כשתורם יבחר "הוראת קבע" בדף קמפיין, היא תופיע כאן עם הסכום החודשי, מתי היא מסתיימת ומה צפוי להיכנס כל חודש.</p></div>`;return}
+  const live=o.orders.filter(x=>!x.ended),soon=live.filter(x=>x.soon),done=o.orders.filter(x=>x.ended);
+  const wa=p=>{const d=String(p||'').replace(/\D/g,'');return d.startsWith('0')?'972'+d.slice(1):d};
+  const line=x=>`<div class="sor${x.soon?' soon':''}${x.ended?' end':''}">
+     <div class="son"><b>${esc(x.name||'ללא שם')}</b><small>${esc(x.title)}</small></div>
+     <div class="sow"><b>₪${fmt(x.per)}</b><small>בכל ${x.day} לחודש</small></div>
+     <div class="sop">${x.months?`<span class="sbar"><i style="width:${Math.round(x.done/x.months*100)}%"></i></span><small>${x.ended?`הסתיימה ב-${dmy(x.end)}`:`${x.done} מתוך ${x.months} חיובים · ${x.left===0?'זה החיוב האחרון':x.left===1?'נשאר חיוב אחד':'נשארו '+x.left}`}</small>`:`<small>בלי תאריך סיום · ${x.done} חיובים עד היום</small>`}</div>
+     <div class="soa">${x.phone?`<a class="opb g" target="_blank" rel="noopener" href="https://wa.me/${wa(x.phone)}">וואטסאפ</a>`:''}<button type="button" class="opb" onclick="donOpen('${encodeURIComponent(x.k)}')">כרטיס</button></div></div>`;
+  B.innerHTML=`<div class="ov" style="margin-bottom:14px">
+     <div class="card stat"><b>₪${fmt(o.month)}</b><span>צפוי להיכנס החודש</span></div>
+     <div class="card stat"><b>${fmt(o.active)}</b><span>הוראות פעילות</span></div>
+     <div class="card stat"><b>₪${fmt(o.year)}</b><span>צפוי ב-12 החודשים הבאים</span></div>
+     <div class="card stat"><b>${fmt(o.soon)}</b><span>מסתיימות בחודשיים הקרובים</span></div></div>
+   ${soon.length?`<div class="card sgrp warn"><h3>מסתיימות בקרוב <span class="muted small">${soon.length}</span></h3><p class="small muted">זה הזמן לפנות ולבקש לחדש. אחרי שההוראה נגמרת קשה הרבה יותר להחזיר תורם.</p>${soon.map(line).join('')}<div class="acts" style="margin-top:12px"><a class="b s" href="#/donors/mail?seg=ending">כתיבת הודעה לכולם</a></div></div>`:''}
+   <div class="card sgrp"><h3>פעילות <span class="muted small">${live.length-soon.length}</span></h3>${live.filter(x=>!x.soon).map(line).join('')||'<div class="muted small">כל ההוראות הפעילות מסתיימות בקרוב, והן מופיעות למעלה</div>'}</div>
+   ${done.length?`<details class="card advbox"><summary><b>הסתיימו</b><span class="small muted">${done.length===1?'הוראה אחת':done.length+' הוראות'}</span></summary><div style="margin-top:10px">${done.map(line).join('')}</div></details>`:''}
+   <p class="small muted" style="margin:14px 2px 0;line-height:1.7">הסכומים והתאריכים הם לפי ההוראה שהתורם פתח. הגבייה עצמה נעשית אצל ספק הסליקה שלכם, ושם רואים אם חיוב מסוים נכשל.</p>`}
+// ---- writing to donors: pick a group, get a message that fits it, send ----
+const DMSG={
+ all:['עדכון מ{עמותה}','שלום {שם},\n\nרצינו לעדכן אותך במה שקורה אצלנו בזכות התרומה שלך.\n\n[כאן כותבים את העדכון]\n\nתודה שאת/ה איתנו,\n{עמותה}'],
+ once:['{שם}, רצינו לספר לך מה התרומה שלך עשתה','שלום {שם},\n\nתרמת לנו פעם אחת, ורצינו שתדע/י מה קרה איתה.\n\n[משפט או שניים על מה שנעשה בכסף]\n\nאם תרצה/י להמשיך ללוות אותנו, כל סכום עוזר.\n\nתודה,\n{עמותה}'],
+ repeat:['{שם}, תודה שחזרת אלינו','שלום {שם},\n\nלא כל אחד חוזר לתרום, ואת/ה כן. עד היום תרמת לנו {סכום}, ורצינו להגיד תודה ולעדכן מה זה אפשר.\n\n[כאן כותבים את העדכון]\n\nבהערכה,\n{עמותה}'],
+ lapsed:['{שם}, מזמן לא דיברנו','שלום {שם},\n\nעברה כבר שנה מאז התרומה האחרונה שלך, ורצינו לעדכן אותך מה השתנה מאז.\n\n[כאן כותבים מה חדש]\n\nנשמח לראות אותך איתנו שוב.\n\n{עמותה}'],
+ top:['{שם}, עדכון אישי מ{עמותה}','שלום {שם},\n\nאת/ה מהתורמים המשמעותיים שלנו, ולכן רצינו לעדכן אותך לפני כולם.\n\n[כאן כותבים את העדכון]\n\nנשמח גם לשוחח אישית, אם תרצה/י.\n\nבהערכה רבה,\n{עמותה}'],
+ monthly:['{שם}, תודה על הוראת הקבע','שלום {שם},\n\nהוראת הקבע שלך היא מה שמאפשר לנו לתכנן קדימה ולא רק לכבות שריפות. רצינו לספר מה היא עשתה החודש.\n\n[כאן כותבים את העדכון]\n\nתודה,\n{עמותה}'],
+ ending:['{שם}, הוראת הקבע שלך מסתיימת בקרוב','שלום {שם},\n\nהוראת הקבע שלך אצלנו עומדת להסתיים. בזכותה [משפט על מה שהיא אפשרה].\n\nנשמח מאוד אם תבחר/י לחדש אותה, ואפשר לעשות את זה כאן: [קישור לדף הקמפיין]\n\nתודה על כל מה שנתת עד היום,\n{עמותה}'],
+ recent:['{שם}, תודה על התרומה','שלום {שם},\n\nתרמת לנו לאחרונה ורצינו להגיד תודה ולספר איפה הדברים עומדים.\n\n[כאן כותבים את העדכון]\n\n{עמותה}']};
+let DML={seg:'all',subject:'',text:'',touched:false};
+async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBody');
+  const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false}
+  const setTpl=()=>{if(DML.touched)return;[DML.subject,DML.text]=DMSG[DML.seg]};setTpl();
+  B.innerHTML=`<div class="dmg">
+   <div class="card"><h3>למי כותבים</h3><p class="small muted" style="margin:-4px 0 10px">הקבוצות מחושבות מהתרומות עצמן ומתעדכנות לבד.</p>
+     <div class="dsegs">${a.segments.map(g=>`<button type="button" class="dseg${g.k===DML.seg?' on':''}" data-k="${g.k}"${g.n?'':' disabled'}><b>${esc(g.label)}</b><small>${g.n?`${g.n} תורמים · ${g.mail} עם מייל · ${g.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}</small></button>`).join('')}</div>
+     ${a.optouts?`<p class="small muted" style="margin:10px 0 0">${a.optouts} תורמים ביקשו לא לקבל הודעות, והם לא נספרים ולא יקבלו.</p>`:''}</div>
+   <div class="card"><h3>ההודעה</h3>
+     <p class="small muted" style="margin:-4px 0 10px">לכל קבוצה מוצע נוסח שמתאים לה. מה שבסוגריים מרובעים מחכה למילים שלכם. <b>{שם}</b>, <b>{סכום}</b> ו-<b>{עמותה}</b> מתחלפים לבד לכל תורם.</p>
+     <label>נושא<input id="dmS" maxlength="140" value="${esc(DML.subject)}"></label>
+     <label>תוכן<textarea id="dmT" rows="11" maxlength="3000">${esc(DML.text)}</textarea></label>
+     <div class="acts" style="margin-top:6px"><button class="b s" id="dmReset">חזרה לנוסח המוצע</button></div>
+     <div class="dsend">
+       <button class="b p" id="dmSend"${a.mailOn?'':' disabled'}>שליחה במייל</button>
+       <button class="b" id="dmTest"${a.mailOn?'':' disabled'}>שליחת בדיקה אליי</button>
+       <button class="b" id="dmWa">וואטסאפ, אחד-אחד</button></div>
+     ${a.mailOn?'':'<p class="small muted" style="margin:8px 0 0">שליחת מיילים עדיין לא הופעלה במערכת. וואטסאפ עובד כבר עכשיו.</p>'}
+     <p class="small muted" style="margin:8px 0 0">בכל מייל יש קישור הסרה, ומי שלחץ עליו לא יקבל יותר הודעות.</p>
+     <div id="dmOut"></div></div>
+   ${a.sent.length?`<div class="card"><h3>מה נשלח עד היום</h3>${a.sent.map(m=>`<div class="lrow"><span><b>${esc(String(m.text||'').split('\n')[0])}</b><div class="small muted">${esc((a.segments.find(g=>g.k===m.audience)||{}).label||m.audience)}</div></span><span class="small">${m.sent||0} מתוך ${m.total} נשלחו${m.failed?` · ${m.failed} נכשלו`:''}</span><small>${dt(m.created)}</small></div>`).join('')}</div>`:''}
+  </div>`;
+  const keep=()=>{DML.subject=$('#dmS').value;DML.text=$('#dmT').value};
+  $('#dmS').oninput=()=>{DML.touched=true;keep()};$('#dmT').oninput=()=>{DML.touched=true;keep()};
+  $$('.dseg').forEach(b=>b.onclick=()=>{if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע לקבוצה הזו?')){DML.seg=b.dataset.k;$$('.dseg').forEach(x=>x.classList.toggle('on',x===b));return}DML.seg=b.dataset.k;DML.touched=false;donTabMail()});
+  $('#dmReset').onclick=()=>{DML.touched=false;donTabMail()};
+  const seg=()=>a.segments.find(g=>g.k===DML.seg)||{};
+  const body=t=>({segment:DML.seg,subject:$('#dmS').value,text:$('#dmT').value,test:!!t});
+  const holes=()=>/\[[^\]]+\]/.test($('#dmT').value);
+  $('#dmTest').onclick=async()=>{keep();try{const r=await api('/dbook/send',{method:'POST',body:body(1)});toast(r.ok?'נשלחה בדיקה אל '+r.to:'השליחה נכשלה')}catch{}};
+  $('#dmSend').onclick=async()=>{keep();if(holes()){toast('נשארו בהודעה סוגריים מרובעים שמחכים למילים שלכם');$('#dmT').focus();return}
+    if(!confirm(`לשלוח את ההודעה ל-${seg().mail} תורמים במייל?`))return;
+    try{const r=await api('/dbook/send',{method:'POST',body:body(0)});toast(`ההודעה בדרך ל-${r.queued} תורמים`);DML.touched=false;setTimeout(donTabMail,1500)}catch{}};
+  $('#dmWa').onclick=async()=>{keep();if(holes()){toast('נשארו בהודעה סוגריים מרובעים שמחכים למילים שלכם');$('#dmT').focus();return}
+    const L=(await api('/dbook/audience/'+DML.seg+'?text='+encodeURIComponent($('#dmT').value))).filter(x=>x.phone);
+    const wa=p=>{const d=String(p||'').replace(/\D/g,'');return d.startsWith('0')?'972'+d.slice(1):d};
+    $('#dmOut').innerHTML=L.length?`<h4 style="margin:16px 0 4px">${L.length} תורמים עם טלפון</h4><p class="small muted" style="margin:0 0 8px">כל לחיצה פותחת וואטסאפ עם ההודעה כתובה לאותו תורם. שורה שנלחצה מסומנת.</p>${L.map(x=>`<div class="lrow"><span><b>${esc(x.name||'ללא שם')}</b> <small dir="ltr">${esc(x.phone)}</small></span><a class="opb g" target="_blank" rel="noopener" onclick="this.closest('.lrow').classList.add('sent')" href="https://wa.me/${wa(x.phone)}?text=${encodeURIComponent(x.text)}">פתיחת וואטסאפ</a></div>`).join('')}`:'<p class="small muted" style="margin-top:12px">בקבוצה הזו אין תורמים עם טלפון.</p>';
+    $('#dmOut').scrollIntoView({behavior:'smooth',block:'start'})}}
 const donorsLocked=()=>`<div class="card" style="text-align:center;padding:34px 20px">
-  <div style="font-size:34px">🗂️</div>
-  <h3 style="margin:10px 0 6px">ספר התורמים כלול במנוי השנתי</h3>
-  <p class="muted" style="max-width:52ch;margin:0 auto 16px;line-height:1.7">כל מי שתרם לעמותה, בכל הקמפיינים, בכרטיס אחד לכל אדם: כמה תרם ומתי, באיזה קמפיין, מי בהוראת קבע ומי לא תרם כבר שנה — עם חיפוש וייצוא לאקסל.</p>
+  <h3 style="margin:0 0 6px">הניהול השנתי כלול במנוי השנתי</h3>
+  <p class="muted" style="max-width:54ch;margin:0 auto 16px;line-height:1.75">שלושה דברים שנפתחים עם המנוי: כל התורמים של העמותה במקום אחד עם ההיסטוריה של כל אחד, הוראות הקבע עם מה שצפוי להיכנס החודש ומה עומד להסתיים, ודיוור לקבוצות של תורמים עם נוסח מוכן לכל קבוצה.</p>
   <div class="acts" style="justify-content:center"><a class="b p" href="#/account?t=bill">למעבר למנוי השנתי</a></div></div>`;
 function donFil(k){DON.f=k;$$('.dchip').forEach(b=>b.classList.toggle('on',b.textContent.trim()===({'':'הכל',monthly:'הוראת קבע',lapsed:'לא תרמו שנה',repeat:'תרמו יותר מפעם אחת'})[k]));donList()}
 function donList(){const el=$('#dlist');if(!el)return;
