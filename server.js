@@ -1103,7 +1103,12 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const amount = Math.round(+b.amount || 0); if (amount < (s.minAmount || 1)) return bad(res, `סכום מינימלי ₪${s.minAmount || 1}`); if (amount > 5000000) return bad(res, 'סכום גבוה מדי');
   const name = String(b.name || '').trim().slice(0, 80); if (name.length < 2) return bad(res, 'נא להזין שם');
   const phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20); const email = String(b.email || '').trim().slice(0, 120);
-  if (phone.replace(/\D/g, '').length < 9 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return bad(res, 'נא להזין טלפון או אימייל');
+  // each field is judged on its own, so the donor is told which one is wrong - and a mistyped
+  // address is never saved, because the thank-you and the certificate would be sent into nowhere
+  const okMail = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email), digits = phone.replace(/\D/g, '').length, okPhone = digits >= 9 && digits <= 15;
+  if (email && !okMail) return bad(res, 'כתובת המייל לא תקינה – בדקו אותה או השאירו ריק');
+  if (phone && !okPhone) return bad(res, 'מספר הטלפון לא תקין');
+  if (!okPhone && !okMail) return bad(res, 'נא להזין טלפון או אימייל');
   const level = b.level_id ? db.prepare('SELECT * FROM levels WHERE id=? AND campaign_id=?').get(b.level_id, c.id) : null;
   // one gift may buy several letters, so stock counts units and not gifts
   let qty = Math.min(500, Math.max(1, Math.round(+b.qty || 1)));
@@ -2145,6 +2150,18 @@ app.post('/api/campaigns/:id/donations/:did/cert', auth, own, async (req, res) =
   if (!d.email) return bad(res, 'אין כתובת מייל לתרומה הזו');
   try { await certMail(req.c, d); } catch (e) { return bad(res, 'שליחת התעודה נכשלה: ' + String(e.message || e).slice(0, 80)); }
   res.json({ ok: true, url: (process.env.BASE_URL || '') + '/cert/' + d.token });
+});
+// QR codes are drawn here, not by an outside service: the code a hall full of donors is scanning
+// must not depend on somebody else's server being up that evening.
+const QR = require('qrcode'); const qrCache = new Map();
+app.get('/qr.svg', limit(240, 60e3), async (req, res) => {
+  const d = String(req.query.d || '').slice(0, 600);
+  if (!/^https?:\/\//i.test(d)) return res.status(400).end();
+  try {
+    let svg = qrCache.get(d);
+    if (!svg) { svg = await QR.toString(d, { type: 'svg', margin: +req.query.m === 0 ? 0 : 1, errorCorrectionLevel: 'M' }); if (qrCache.size > 500) qrCache.clear(); qrCache.set(d, svg); }
+    res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(svg);
+  } catch { res.status(500).end(); }
 });
 app.get('/sitemap.xml', (req, res) => {
   const b = base(req), today = new Date().toISOString().slice(0, 10), day = s => String(s || '').slice(0, 10) || today;

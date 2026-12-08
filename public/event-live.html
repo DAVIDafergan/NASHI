@@ -202,7 +202,7 @@ function apply(s){st=s;const t=['stage','aurora','gold','paper','score','wall'].
   const lg=$('logo');if(s.logo){lg.src=s.logo;lg.hidden=false}else lg.hidden=true;
   const bg=$('bg');bg.innerHTML='';if(s.bgVideo){const v=document.createElement('video');v.src=s.bgVideo;v.autoplay=v.muted=v.loop=v.playsInline=true;bg.appendChild(v)}else if(s.bgImage){const i=document.createElement('img');i.src=s.bgImage;bg.appendChild(i)}
   $('cur').textContent=s.currency||'₪';document.body.classList.toggle('noamt',s.showAmount===false);
-  const q=$('qr');if(s.showQr!==false&&s.qrUrl){q.hidden=false;$('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data='+encodeURIComponent(s.qrUrl);$('qrT').textContent=s.qrText||'סרקו ותרמו';$('qrU').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
+  const q=$('qr');if(s.showQr!==false&&s.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);$('qrT').textContent=s.qrText||'סרקו ותרמו';$('qrU').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
   const tk=s.ticker||'';$('tick').innerHTML=tk?`<span>${esc(tk)}</span>`.repeat(8):'';
   $('idle').classList.toggle('on',!!s.idleMsg);$('idle').firstChild.textContent=s.idleMsg||'';fit()}
 // a lighter, more vivid partner colour for gradients

@@ -1208,7 +1208,7 @@ function applySettings(s0){
   $('ticker').innerHTML=`<span>${esc(s.ticker||'')}</span>`.repeat(6);
   $('clock').style.display=s.showClock?'':'none';
   $('listTitle').textContent=s.latestFirst?'התורמים האחרונים':'התורמים המובילים';
-  const q=$('qr');if(s.showQr&&s.qrUrl){q.hidden=false;$('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data='+encodeURIComponent(s.qrUrl);$('qrText').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
+  const q=$('qr');if(s.showQr&&s.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);$('qrText').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
   $('idle').textContent=s.idleMsg||'';
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

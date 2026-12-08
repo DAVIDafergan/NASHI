@@ -738,6 +738,9 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   .hbtn svg{fill:#25D366!important;width:18px!important;height:18px!important}
   .gbtn{width:38px!important;height:38px!important;border-radius:10px!important;bottom:64px!important;box-shadow:0 4px 14px -8px rgba(0,0,0,.4)!important}
 }
+
+/* phone: nothing you are meant to tap is shorter than a fingertip */
+@media(max-width:760px){.b.s,#content .b.s,#content .acts .b.s{min-height:38px}.dchip{height:38px}.rt-bar button,.rtb button{min-width:38px;min-height:38px}}
 </style>
 </head>
 <body>
@@ -1133,7 +1136,7 @@ pages.donors=async()=>{
     <div class="card stat"><b>${fmt(d.lapsed)}</b><span>לא תרמו שנה</span></div></div>
    <div class="card">
     <div class="dfil"><input id="dq" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(DON.q)}">
-      <select id="dsort"><option value="total">הכי הרבה תרמו</option><option value="last_at">תרמו לאחרונה</option><option value="gifts">הכי הרבה פעמים</option><option value="name">לפי שם</option></select></div>
+      <select id="dsort" aria-label="מיון"><option value="total">הכי הרבה תרמו</option><option value="last_at">תרמו לאחרונה</option><option value="gifts">הכי הרבה פעמים</option><option value="name">לפי שם</option></select></div>
     <div class="dchips">${[['','הכל'],['monthly','הוראת קבע'],['lapsed','לא תרמו שנה'],['repeat','תרמו יותר מפעם אחת']].map(([k,n])=>`<button type="button" class="dchip${DON.f===k?' on':''}" onclick="donFil('${k}')">${n}</button>`).join('')}</div>
     <div id="dlist"></div>
     <div class="acts" style="margin-top:14px"><a class="b" href="/api/donors.csv">⬇ ייצוא לאקסל</a></div>
@@ -1723,7 +1726,7 @@ pages.c_share=async()=>{setTop('שיתוף',C.title);const url=`${location.origi
     <label>ווידג'ט קומפקטי לאתר שלכם (תמונה, סכום, פס התקדמות וכפתור)<textarea dir="ltr" style="min-height:60px;font-size:12px" readonly>&lt;iframe src="${url}/widget" style="width:100%;max-width:520px;height:170px;border:0" loading="lazy"&gt;&lt;/iframe&gt;</textarea><a class="b s" target="_blank" href="${url}/widget" style="justify-self:start;margin-top:4px">תצוגה מקדימה ↗</a></label>
     <label>הטמעת הדף המלא<textarea dir="ltr" style="min-height:50px;font-size:12px" readonly>&lt;iframe src="${url}" style="width:100%;height:900px;border:0"&gt;&lt;/iframe&gt;</textarea></label>
     <label>קישורים עם סכום מוכן (לפוסטים / הודעות)<div class="qa">${(C.levels||[]).slice(0,4).map(l=>`<button class="b s" onclick="navigator.clipboard.writeText('${url}?amount=${l.amount}');toast('הועתק')">${esc(l.name)} · ₪${fmt(l.amount)}</button>`).join('')}<button class="b s" onclick="navigator.clipboard.writeText('${url}?donate=1');toast('הועתק')">פתיחת חלון תרומה מיד</button></div></label></div>
-    <div class="row" style="margin-top:12px"><a class="b g" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">שיתוף בוואטסאפ</a><a class="b" target="_blank" href="https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(url)}">QR להדפסה</a></div></div>
+    <div class="row" style="margin-top:12px"><a class="b g" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">שיתוף בוואטסאפ</a><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(url)}">QR להדפסה</a></div></div>
   <div class="card"><h3>מסך לאירוע התרמה 📺</h3><p class="small muted">מסכים מעוצבים לאירוע, התחייבויות, תרומות בזמן אמת והודעות למתחייבים – בטאב "אירוע התרמה".</p><a class="b p" href="#/c/${C.id}/event">לאירוע התרמה ←</a></div></div>`};
 
 
@@ -1749,7 +1752,7 @@ pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id==
   $('#content').innerHTML=`
   <div class="card evtop"><div class="evt-m"><div class="evt-n"><input id="evName" value="${esc(e.name)}" aria-label="שם האירוע"><input id="evAt" type="date" value="${esc(e.at||'')}" aria-label="תאריך"><span class="evlive ${e.screens?'on':''}">${e.screens?`● ${e.screens} מסכים מחוברים`:'○ אין מסך מחובר'}</span></div>
     <div class="evkpi"><div><span>על המסך</span><b>${cur}${fmt(e.total)}</b></div><div><span>התחייבויות</span><b>${cur}${fmt(plSum)}</b><small>${pl.length}</small></div><div><span>מתוכן שולם</span><b>${cur}${fmt(paidSum)}</b><small>${plSum?Math.round(paidSum/plSum*100):0}%</small></div><div><span>תרומות מהאתר באירוע</span><b>${cur}${fmt(e.liveSum)}</b><small>${e.liveCount}</small></div></div></div>
-    <div class="evt-a"><div class="copy"><span>${evUrl(e)}</span><button class="b s" onclick="navigator.clipboard.writeText('${evUrl(e)}');toast('הקישור למסך הועתק')">העתק</button></div><div class="row"><a class="b" target="_blank" href="https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(evUrl(e))}">QR למסך</a></div><small class="muted">פותחים את הקישור בטלוויזיה, במקרן או במחשב שמחובר למסך, ולוחצים פעם אחת על המסך כדי להפעיל צליל.</small></div></div>
+    <div class="evt-a"><div class="copy"><span>${evUrl(e)}</span><button class="b s" onclick="navigator.clipboard.writeText('${evUrl(e)}');toast('הקישור למסך הועתק')">העתק</button></div><div class="row"><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(evUrl(e))}">QR למסך</a></div><small class="muted">פותחים את הקישור בטלוויזיה, במקרן או במחשב שמחובר למסך, ולוחצים פעם אחת על המסך כדי להפעיל צליל.</small></div></div>
   <div class="seg mv evtabs">${tabs.map(([k,l])=>`<a href="#" data-s="${k}" class="${k===EVS.sub?'on':''}">${l}</a>`).join('')}</div>
   <div id="evBody"></div>`;
   $('#evBack').onclick=ev=>{ev.preventDefault();EVS.id=null;pages.c_event()};

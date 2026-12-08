@@ -284,6 +284,8 @@ html[data-theme=dark] .tile .ti{color:#a99bff}
 @keyframes mfCoinV{0%{top:26px;opacity:0}5%{opacity:1}62%{top:calc(100% - 54px);opacity:1}75%{top:calc(100% - 54px);opacity:0;transform:scale(.4)}100%{top:calc(100% - 54px);opacity:0}}
 }
 @media (prefers-reduced-motion:reduce){.mf.in .mf-coin,.mf.in .mf-trk::after,.mf.in .mf-n .mf-ic,.mf.in .mf-ok{animation:none}.mf-trk::after{transform:none}}
+
+@media(max-width:620px){input[type=range]{height:36px;margin:6px 0 10px}.fcol>div{gap:3px!important}.fcol a{padding:6px 0}}
 </style>
 <style id="motion-css">
 /* ---------- motion layer ---------- */
@@ -557,7 +559,8 @@ footer .wrap.fbar{justify-content:flex-start}
  .fbrand{margin-bottom:8px}
  .fbar{margin-top:20px}.fbar .lngf{margin-inline-start:0;width:100%;order:3}.fbar #theme{margin-inline-start:auto}
 }
-.lngb{width:auto;gap:7px;padding:0 11px;font-size:13.5px;font-weight:700}
+.lngb{width:auto;display:inline-flex;flex-direction:row;align-items:center;white-space:nowrap;gap:7px;padding:0 11px;font-size:13.5px;font-weight:700}
+.hero h1{margin-bottom:26px}
 .lngb .cv{font-style:normal;font-size:10px;opacity:.6;margin-inline-start:-2px}
 @media(max-width:620px){.lngb{padding:0 9px;gap:5px;font-size:12.5px}.lngb svg{width:15px;height:15px}}
 .lngf a[aria-current]{text-decoration:underline;text-underline-offset:3px}
@@ -574,13 +577,9 @@ footer .wrap.fbar{justify-content:flex-start}
 <nav><div class="wrap"><a class="logo" href="/"><img src="/logo.svg" alt="GiveIL"><span class="wm">Give<b>IL</b></span></a><div class="links"><a href="#features">יכולות</a><a href="#who">למי זה מתאים</a><a href="#managed">ליווי מלא</a><a href="/madrich">מדריכים</a><a href="#how">איך זה עובד</a><a href="#guide">איך מגייסים</a><a href="#pricing">מחיר</a><a href="#faq">שאלות</a></div><div class="acts"><div class="lngw"><button class="ib lngb" id="lngB" aria-haspopup="true" aria-expanded="false" title="שפה · Language"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg><span id="lngNow">עברית</span><i class="cv">▾</i></button><div class="lngm" id="lngM" hidden><a href="/" hreflang="he" lang="he">עברית</a><a href="/en" hreflang="en" lang="en">English</a><a href="/fr" hreflang="fr" lang="fr">Français</a><a href="/es" hreflang="es" lang="es">Español</a></div></div><a class="btn o" href="/app">כניסה</a><a class="btn" href="/app#reg"><span class="ar">←</span>פתיחת קמפיין</a></div></div></nav>
 
 <header class="hero" id="main"><div class="h3d" aria-hidden="true"><div class="orb"><i>₪</i><i>₪</i><i></i></div><img class="o3 h3-a" src="/img3d/heart.webp" alt="" width="577" height="720" decoding="async"></div><div class="wrap">
-  <span class="lbl">פלטפורמה לגיוס תרומות וגיוס המונים לעמותות</span>
   <h1>הקמפיין הבא שלכם<br><span>מגייס יותר.</span></h1>
-  <p>דף קמפיין חי, שגרירים עם קישור אישי, הסליקה שלכם בלי עמלת פלטפורמה, מסך אירוע ומדריך חכם. מהרעיון ליעד, תוך חצי שעה.</p>
   <form class="aib" id="aib" hidden><label class="aib-lb" for="aibT"><i>✦</i> כתבו על מה מגייסים, ונבנה לכם קמפיין</label><div class="aib-in"><div class="halo"><i class="spin"></i></div><div class="ring"><i class="spin"></i></div><div class="aib-box"><span class="aib-ic" aria-hidden="true">✎</span><input id="aibT" type="text" maxlength="600" autocomplete="off" enterkeyhint="go" placeholder="כתבו כאן…" aria-label="ספרו לנו על הקמפיין שלכם"><button class="aib-go" aria-label="בנו לי קמפיין" tabindex="-1">↑</button></div></div></form>
   <div class="cta"><a class="btn" href="/app#reg"><span class="ar">←</span>פותחים קמפיין</a><a class="btn o" href="/c/demo">צפו בקמפיין לדוגמה ↗</a></div>
-  <div class="tr"><span>0% עמלה מהתרומות</span><span>מצב בדיקה לפני העלייה לאוויר</span><span>אימות מול רשם העמותות</span><span>4 שפות</span></div>
-  <div class="nums" data-r><div><b>0%</b><span>עמלה מהתרומות</span></div><div><b class="t">30 דק׳</b><span>מהרשמה לקמפיין חי</span></div><div><b class="v">4</b><span>שפות מהקופסה</span></div></div>
   <div data-r><div class="phone"><div class="float f1">🎉 תרומה חדשה<small>מתעדכן בזמן אמת</small></div><div class="float f2">👥 שגרירים<small>לכל אחד קישור ויעד אישי</small></div><div class="float f3">💳 ביט · אשראי · הו״ק<small>דרך הסליקה שלכם</small></div><div class="scr"><iframe data-src="/c/demo?embed=1&lang=he" title="קמפיין לדוגמה בנייד" scrolling="yes"></iframe></div></div><div class="phone-cap">ככה נראה דף קמפיין אמיתי בנייד – אפשר לגלול בתוכו · <a href="/c/demo" style="text-decoration:underline">לפתיחה במסך מלא ↗</a></div></div>
 </div></header>
 
