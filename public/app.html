@@ -831,6 +831,20 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 .dsend{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .lrow.sent{opacity:.45}
 @media(max-width:860px){.dmg{grid-template-columns:1fr}.sor{grid-template-columns:1fr auto}.sop{grid-column:1/-1}.soa{grid-column:1/-1}.dsend .b{flex:1 1 100%;justify-content:center}}
+
+/* a campaign as the operator sees it */
+.ofl.okf{background:#e6f6ec;color:#12703a}
+a.och{text-decoration:none}
+.cpr{padding:0 18px 12px;display:grid;gap:7px}
+.cpn{display:flex;align-items:baseline;gap:8px}.cpn b{font-size:21px;font-weight:800}.cpn span{font-size:13px;color:var(--mut)}
+.odl dd a{color:var(--ink)}.odl .clk{margin-inline-start:8px;font-size:12.5px;font-weight:600;color:var(--p2)}
+.cch{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap}.cch label{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;cursor:pointer}.cch input{width:16px;height:16px}
+.cac{display:flex;gap:6px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line)}
+.cac .opb{flex:1 1 auto;justify-content:center;height:36px}
+.cft{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 18px 14px;background:#fbfaf7;border-top:1px solid var(--line)}
+.cft select{flex:1 1 110px;width:auto;height:36px;padding:0 10px;font-size:13px}
+.cft .opb{height:36px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700}
+.opb.dng{color:#b42318;border-color:#f3c7c2}
 </style>
 </head>
 <body>
@@ -2027,7 +2041,7 @@ pages.admin=async()=>{if(U.role!=='admin'){location.hash='#/';return}
   <div class="anav">${ATABS.map(([k,l])=>`<a href="#/admin/${k}" class="${k===ADM.tab?'on':''}" data-k="${k}">${l}<i class="bd" id="bd_${k}"></i></a>`).join('')}</div><div id="aBody"><div class="empty">טוען…</div></div>`;
   let qt;$('#aQ').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>admSearch(e.target.value),250)};$('#aQ').onkeydown=e=>{if(e.key==='Escape'){e.target.value='';$('#aQr').hidden=true}};
   if(!ADM.cl){ADM.cl=1;document.addEventListener('click',e=>{if(!e.target.closest('.asrch')&&$('#aQr'))$('#aQr').hidden=true})}
-  $('.asrch').hidden=ADM.tab==='users'&&!campId;
+  $('.asrch').hidden=['users','camps'].includes(ADM.tab)&&!campId;
   admBadges();await (campId?ADMT.camp(campId):ADMT[ADM.tab]())};
 async function admBadges(){try{const l=ADM.live||await api('/admin/live');const t=l.todo;const n=t.contracts+t.payments+t.providers+t.orgs+(t.leads||0);const b=$('#bd_todo');if(b){b.textContent=n||'';b.hidden=!n}const e=$('#bd_log');if(e){e.textContent=l.today.errors||'';e.hidden=!l.today.errors;e.classList.add('r')}}catch{}}
 async function admSearch(q){const box=$('#aQr');if(q.trim().length<2){box.hidden=true;return}const r=await api('/admin/search?q='+encodeURIComponent(q));
@@ -2108,15 +2122,45 @@ ADMT.todo=async()=>{$('#aBody').innerHTML='<div id="aLeads"></div><div id="admPr
   const pays=await api('/admin/payments');
   $('#aPay').innerHTML=`<div class="card" style="margin-top:14px"><h3>💳 תשלומים לפלטפורמה (${pays.filter(x=>x.status==='pending').length} ממתינים)</h3><div class="tblwrap"><table class="tbl"><tr><th>#</th><th>עמותה</th><th>סוג</th><th>סכום</th><th>אסמכתא</th><th>תאריך</th><th>סטטוס</th><th></th></tr>${pays.map(x=>`<tr><td>${x.id}</td><td><a href="javascript:admUser(${x.user_id})"><b>${esc(x.org_name||x.org||'')}</b></a><div class="small muted" dir="ltr">${esc(x.email||'')}</div></td><td>${x.kind==='monthly'?'מנוי שנתי (חודש)':'קמפיין: '+esc(x.title||'')}</td><td class="amt">₪${fmt(x.amount)}</td><td class="small">${esc(x.ref)}</td><td class="small">${dt(x.created)}</td><td>${x.status==='pending'?'<span class="tag pending">ממתין</span>':x.status==='approved'?'<span class="tag ok">אושר</span>':'<span class="tag">נדחה</span>'}</td><td>${x.status==='pending'?`<div class="acts"><button class="b s g" onclick="payRev(${x.id},'approved')">התקבל ✓</button><button class="b s r" onclick="payRev(${x.id},'rejected')">דחייה</button></div>`:''}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">אין תשלומים עדיין</div></td></tr>'}</table></div></div>`};
 async function admOv(force){if(force||!ADM.o||Date.now()-ADM.oAt>20000){ADM.o=await api('/admin/overview');ADM.oAt=Date.now()}return ADM.o}
-ADMT.camps=async()=>{const o=await admOv(true);const f=ADM.cf||{q:'',s:''};
-  $('#aBody').innerHTML=`<div class="grid g4" style="margin-bottom:14px"><div class="card stat hl"><div class="l">סה"כ גויס בפלטפורמה</div><div class="v">₪${fmt(o.totals.raised)}</div><div class="d">${fmt(o.totals.donations)} תרומות</div></div><div class="card stat"><div class="l">היום</div><div class="v">₪${fmt(o.today.s)}</div><div class="d">${o.today.n} תרומות</div></div><div class="card stat"><div class="l">קמפיינים באוויר</div><div class="v">${o.live}</div><div class="d">מתוך ${o.campaigns.length}</div></div><div class="card stat"><div class="l">מושהים ע״י מנהל</div><div class="v">${o.campaigns.filter(c=>c.paused).length}</div><div class="d">התרומות בהם סגורות</div></div></div>
-  <div class="card" style="margin-bottom:14px"><h3>תרומות ב-30 הימים האחרונים</h3><canvas class="chart" id="achart"></canvas></div>
-  <div class="card"><div class="afl"><h3 style="margin:0">כל הקמפיינים</h3><input id="cfQ" placeholder="סינון לפי שם / עמותה / כתובת" value="${esc(f.q)}"><select id="cfS"><option value="">כל הסטטוסים</option>${['live','test','draft','ended'].map(s=>`<option value="${s}" ${f.s===s?'selected':''}>${{live:'באוויר',test:'בדיקה',draft:'טיוטה',ended:'הסתיים'}[s]}</option>`).join('')}<option value="paused" ${f.s==='paused'?'selected':''}>מושהים</option><option value="unpaid" ${f.s==='unpaid'?'selected':''}>באוויר ולא שולמו</option></select></div><div class="tblwrap"><table class="tbl" id="cTbl"></table></div><div class="hint" style="margin-top:8px">כמנהל-על יש לך גישה מלאה לכל קמפיין, בדיוק כמו בעל הקמפיין. ⏸ השהיה סוגרת מיד את התרומות בדף הקמפיין בלי לשנות את הסטטוס או לגעת בהגדרות של העמותה.</div></div>`;
+ADMT.camps=async()=>{const o=await admOv(true);const f=ADM.cf||{q:'',s:''};ADM.cf=f;
   const today=new Date().toISOString().slice(0,10);
-  const draw=()=>{const q=f.q.trim().toLowerCase();const rows=o.campaigns.filter(c=>(!q||[c.title,c.slug,c.org_name,c.owner].join(' ').toLowerCase().includes(q))&&(!f.s||(f.s==='paused'?c.paused:f.s==='unpaid'?(c.status==='live'&&!c.paid&&!(c.plan_until>=today)):c.status===f.s)));
-   $('#cTbl').innerHTML=`<tr><th>#</th><th>קמפיין</th><th>עמותה</th><th>סטטוס</th><th>יעד</th><th>גויס</th><th>תרומות</th><th>צפיות 7 ימים</th><th title="שירותי הודעות שפתוחים לקמפיין">הודעות</th><th>סיום</th><th></th></tr>${rows.map(c=>`<tr class="${c.paused?'paused':''}"><td class="muted">${c.id}</td><td><a href="#/admin/camp/${c.id}"><b>${esc(c.title)}</b></a><div class="small muted">/c/${esc(c.slug)} · <a href="#/admin/camp/${c.id}">🩺 בדיקת תקינות</a></div></td><td class="small"><a href="javascript:admUser(${c.user_id})">${esc(c.org_name||c.owner)}</a></td><td>${st(c.status)}${c.paused?' <span class="tag pending">⏸ מושהה</span>':''}<div class="small" style="margin-top:4px">${c.paid?'<a href="javascript:admPaid('+c.id+',0)" class="tag ok" title="לחצו לביטול">שולם ✓</a>':c.plan_until&&c.plan_until>=today?'<span class="tag ok">מנוי</span>':'<a href="javascript:admPaid('+c.id+',1)" class="tag pending" title="סימון כשולם">לא שולם</a>'}</div></td><td>₪${fmt(c.goal)}</td><td class="amt">₪${fmt(c.raised)}</td><td>${c.n}</td><td>${fmt(c.views7)}</td><td><div class="chg">${[['email','✉️','מייל'],['wa','💬','וואטסאפ'],['sms','📱','SMS']].map(([k,i,l])=>`<label class="${c.msg&&c.msg[k]?'on':''}" title="${l}"><input type="checkbox" ${c.msg&&c.msg[k]?'checked':''} onchange="admCh(${c.id},'${k}',this.checked)">${i}</label>`).join('')}</div></td><td class="small">${dt(c.end_at)}</td><td><div class="acts"><a class="b s" href="/c/${esc(c.slug)}" target="_blank" title="צפייה">↗</a><a class="b s p" href="#/c/${c.id}/basic">עריכה</a><a class="b s" href="#/c/${c.id}/donations">תרומות</a><a class="b s" href="#/c/${c.id}/payment">סליקה</a><a class="b s" href="javascript:admLogFor('cid',${c.id})" title="יומן הקמפיין">🧾</a><button class="b s" onclick="admPause(${c.id},${c.paused?0:1})" title="${c.paused?'חידוש התרומות':'השהיית התרומות מיד'}">${c.paused?'▶️':'⏸'}</button><select class="s" onchange="admSt(${c.id},this.value)" title="שינוי סטטוס"><option value="draft" ${c.status==='draft'?'selected':''}>טיוטה</option><option value="test" ${c.status==='test'?'selected':''}>בדיקה</option><option value="live" ${c.status==='live'?'selected':''}>באוויר</option><option value="ended" ${c.status==='ended'?'selected':''}>הסתיים</option></select><button class="b s r" onclick="admDel(${c.id},'${esc(c.title).replace(/'/g,'')}')">🗑</button></div></td></tr>`).join('')||'<tr><td colspan="11"><div class="empty">אין קמפיינים שמתאימים לסינון</div></td></tr>'}`};
-  draw();$('#cfQ').oninput=e=>{f.q=e.target.value;ADM.cf=f;draw()};$('#cfS').onchange=e=>{f.s=e.target.value;ADM.cf=f;draw()};
-  const m={};o.daily.forEach(d=>m[d.d]=d.s);const days=[];for(let i=29;i>=0;i--){const k=new Date(Date.now()-i*864e5).toISOString().slice(0,10);days.push([k.slice(8),m[k]||0])}drawChart($('#achart'),days)};
+  const unpaid=c=>c.status==='live'&&!c.paid&&!(c.plan_until>=today);
+  const FIL=[['','הכל',()=>true],['live','באוויר',c=>c.status==='live'],['test','בבדיקה',c=>c.status==='test'],['draft','טיוטות',c=>c.status==='draft'],['ended','הסתיימו',c=>c.status==='ended'],['unpaid','באוויר ולא שולמו',unpaid],['paused','מושהים',c=>c.paused]];
+  const SN={live:['ok','באוויר'],test:['wt','בבדיקה'],draft:['','טיוטה'],ended:['','הסתיים']};
+  $('#aBody').innerHTML=`<div class="oh"><div><h2>קמפיינים</h2><p>${o.campaigns.length} קמפיינים, ${o.live} באוויר. עד היום גויסו בפלטפורמה ₪${fmt(Math.round(o.totals.raised))} ב-${fmt(o.totals.donations)} תרומות, מתוכם ₪${fmt(Math.round(o.today.s))} היום.</p></div><input id="cfQ" type="search" placeholder="חיפוש לפי שם קמפיין, עמותה או כתובת" value="${esc(f.q)}"></div>
+   <div class="ofil" id="cFil"></div><div id="cGrid" class="ogrid"></div>
+   <details class="card advbox" style="margin-top:16px"><summary><b>תרומות ב-30 הימים האחרונים</b><span class="small muted">כל הפלטפורמה</span></summary><canvas class="chart" id="achart" style="margin-top:12px"></canvas></details>`;
+  const dot=(c,t)=>`<span class="od ${c}"></span>${t}`;
+  const draw=()=>{const q=f.q.trim().toLowerCase();const base=o.campaigns.filter(c=>!q||[c.title,c.slug,c.org_name,c.owner].join(' ').toLowerCase().includes(q));
+   $('#cFil').innerHTML=FIL.map(([k,l,fn])=>{const n=base.filter(fn).length;return `<button type="button" class="${f.s===k?'on':''}" data-k="${k}"${n||!k?'':' disabled'}>${l}<i>${n}</i></button>`}).join('');
+   $$('#cFil button').forEach(b=>b.onclick=()=>{f.s=b.dataset.k;ADM.cf=f;draw()});
+   const fn=(FIL.find(x=>x[0]===f.s)||FIL[0])[2],ord={live:0,test:1,draft:2,ended:3};
+   const rows=base.filter(fn).sort((a,b)=>(unpaid(b)-unpaid(a))||(ord[a.status]-ord[b.status])||(b.raised-a.raised)||(b.id-a.id));
+   $('#cGrid').innerHTML=rows.map(c=>{const [sc,sl]=SN[c.status]||['',c.status],pct=c.goal?Math.min(100,c.raised/c.goal*100):0;
+    const pay=c.paid?dot('ok','שולם'):c.plan_until&&c.plan_until>=today?dot('ok','מכוסה במנוי השנתי'):dot(c.status==='live'?'bd':'','לא שולם');
+    return `<article class="oc${c.paused?' wt':''}${unpaid(c)?' wt':''}">
+     <a class="och" href="#/admin/camp/${c.id}" title="בדיקת תקינות מלאה">
+       <span class="ont"><b>${esc(c.title)}</b><small dir="ltr" style="text-align:start">/c/${esc(c.slug)}</small></span>
+       <i class="ofl ${sc==='ok'?'okf':sc==='wt'?'wt':''}">${c.paused?'מושהה':sl}</i></a>
+     <div class="cpr"><div class="cpn"><b>₪${fmt(Math.round(c.raised))}</b><span>מתוך ₪${fmt(c.goal)}</span></div><span class="sbar"><i style="width:${c.raised>0?Math.max(pct,3):0}%"></i></span></div>
+     <dl class="odl">
+       <div><dt>עמותה</dt><dd><a href="javascript:admUser(${c.user_id})">${esc(c.org_name||c.owner)}</a></dd></div>
+       <div><dt>תרומות</dt><dd>${c.n?fmt(c.n):'עדיין אין'}</dd></div>
+       <div><dt>צפיות בשבוע האחרון</dt><dd>${fmt(c.views7)}</dd></div>
+       <div><dt>תשלום לפלטפורמה</dt><dd>${pay} <a class="clk" href="javascript:admPaid(${c.id},${c.paid?0:1})">${c.paid?'ביטול':'סימון כשולם'}</a></dd></div>
+       <div><dt>מסתיים</dt><dd>${c.end_at?dt(c.end_at):'בלי תאריך סיום'}</dd></div>
+       <div><dt>הודעות פתוחות</dt><dd class="cch">${[['email','מייל'],['wa','וואטסאפ'],['sms','SMS']].map(([k,l])=>`<label><input type="checkbox" ${c.msg&&c.msg[k]?'checked':''} onchange="admCh(${c.id},'${k}',this.checked)">${l}</label>`).join('')}</dd></div>
+     </dl>
+     <div class="cac">
+       <a class="opb" href="/c/${esc(c.slug)}" target="_blank" rel="noopener">לדף</a><a class="opb" href="#/c/${c.id}/basic">עריכה</a><a class="opb" href="#/c/${c.id}/donations">תרומות</a><a class="opb" href="#/c/${c.id}/payment">סליקה</a><a class="opb" href="javascript:admLogFor('cid',${c.id})">יומן</a>
+     </div>
+     <div class="cft"><select aria-label="מצב הקמפיין" onchange="admSt(${c.id},this.value)">${[['draft','טיוטה'],['test','בבדיקה'],['live','באוויר'],['ended','הסתיים']].map(([k,l])=>`<option value="${k}" ${c.status===k?'selected':''}>${l}</option>`).join('')}</select>
+       <button type="button" class="opb" onclick="admPause(${c.id},${c.paused?0:1})">${c.paused?'חידוש התרומות':'השהיית התרומות'}</button>
+       <button type="button" class="opb dng" onclick="admDel(${c.id},'${esc(c.title).replace(/'/g,'')}')">מחיקה</button></div>
+    </article>`}).join('')||`<div class="empty" style="padding:28px">לא נמצא קמפיין שמתאים. נסו חיפוש אחר או סינון אחר.</div>`};
+  draw();let ct;$('#cfQ').oninput=e=>{f.q=e.target.value;ADM.cf=f;clearTimeout(ct);ct=setTimeout(draw,120)};
+  const m={};o.daily.forEach(d=>m[d.d]=d.s);const days=[];for(let i=29;i>=0;i--){const k=new Date(Date.now()-i*864e5).toISOString().slice(0,10);days.push([k.slice(8),m[k]||0])}
+  const box=$('#achart').closest('details');box.addEventListener('toggle',()=>{if(box.open)drawChart($('#achart'),days)})};
 ADMT.camp=async(id)=>{$('#aBody').innerHTML='<div class="empty">⏳ מריץ בדיקות תקינות… (כולל בדיקה חיה מול ספק הסליקה)</div>';let h;try{h=await api(`/admin/campaigns/${id}/health`)}catch(e){$('#aBody').innerHTML=`<div class="empty">${esc(e.message||'שגיאה')}</div>`;return}
   const c=h.campaign,ic={ok:'✓',warn:'!',bad:'✕',off:'–'};
   const fixBtn=f=>f==='unpause'?`<button class="b s" onclick="admPause(${c.id},false).then(()=>ADMT.camp(${c.id}))">חידוש תרומות</button>`:f==='approve'?`<button class="b s" onclick="admProvOk(${c.id})">אישור הסליקה</button>`:f==='paid'?`<button class="b s" onclick="admPaid(${c.id},1)">סימון כשולם</button>`:f==='log'?`<button class="b s" onclick="admLogFor('cid',${c.id})">ליומן</button>`:'';
