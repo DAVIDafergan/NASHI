@@ -741,6 +741,75 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 
 /* phone: nothing you are meant to tap is shorter than a fingertip */
 @media(max-width:760px){.b.s,#content .b.s,#content .acts .b.s{min-height:38px}.dchip{height:38px}.rt-bar button,.rtb button{min-width:38px;min-height:38px}}
+
+/* ===== the operator's back office ===== */
+.anav{display:flex;gap:4px;margin:14px 0 22px;padding:4px;background:#f1efe9;border-radius:14px;overflow-x:auto;scrollbar-width:none}
+.anav::-webkit-scrollbar{display:none}
+.anav a{position:relative;flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 16px;border-radius:10px;font-size:14.5px;font-weight:600;color:var(--mut);white-space:nowrap;text-decoration:none}
+.anav a:hover{color:var(--ink)}
+.anav a.on{background:#fff;color:var(--ink);font-weight:800;box-shadow:0 1px 2px rgba(40,30,10,.1)}
+.anav .bd{font-style:normal;background:var(--p);color:#fff;border-radius:999px;font-size:11.5px;font-weight:700;padding:0 7px;line-height:19px}
+.anav .bd:empty,.anav .bd[hidden]{display:none}.anav .bd.r{background:var(--bad)}
+.oh{display:flex;align-items:flex-end;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;margin-bottom:14px}
+.oh h2{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.oh p{margin:4px 0 0;font-size:14px;color:var(--mut)}
+.oh input{flex:1 1 340px;max-width:460px;height:46px;border-radius:12px}
+.ofil{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.ofil button{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink);cursor:pointer}
+.ofil button i{font-style:normal;font-size:12px;font-weight:700;color:var(--mut)}
+.ofil button.on{background:var(--ink);border-color:var(--ink);color:#fff}.ofil button.on i{color:#fff;opacity:.7}
+.ofil button:disabled{opacity:.4;cursor:default}
+.ogrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px;align-items:start}
+.oc{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0}
+.oc.wt{border-color:#f0c44d;box-shadow:0 0 0 3px #fdf3d0}
+.oc.bl{opacity:.62}
+.och{display:flex;align-items:center;gap:12px;width:100%;padding:16px 18px 14px;border:0;background:none;font:inherit;color:inherit;text-align:start;cursor:pointer}
+.och:hover .ont b{text-decoration:underline;text-underline-offset:3px}
+.oav{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#ece8fd;color:var(--p2);font-size:19px;font-weight:800}
+.ont{flex:1;min-width:0;display:grid;gap:2px}
+.ont b{font-size:17px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ont small{font-size:12.5px;color:var(--mut)}
+.ofl{flex:none;font-style:normal;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f1efe9;color:var(--mut)}
+.ofl.wt{background:#fdf3d0;color:#8a6100}.ofl.bd{background:#fde8e8;color:#b42318}
+.ops{display:grid;gap:7px;padding:14px 18px;border-top:1px solid var(--line);background:#fbfaf7}
+.opn{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.opn b{font-size:15px}.opn span{font-size:13px;color:var(--mut)}
+.opl{display:flex;align-items:center;gap:8px;min-width:0;font-size:14px}
+.opl.mis{color:var(--mut);font-size:13px}
+.opv{flex:1;min-width:0;color:var(--ink);text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.opv:hover{text-decoration:underline}
+.opb{flex:none;display:inline-flex;align-items:center;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12.5px;font-weight:700;color:var(--ink);text-decoration:none}
+.opb.g{border-color:#bfe8cd;background:#effaf3;color:#12703a}
+.opw{flex:none;font-size:12px;font-weight:700;color:#b42318}
+.otm{font-size:12.5px;color:var(--mut);line-height:1.5}
+.odl{margin:0;padding:6px 18px}
+.odl>div{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.odl>div:last-child{border-bottom:0}
+.odl dt{flex:none;color:var(--mut)}.odl dd{margin:0;text-align:end;font-weight:600;min-width:0}
+.od{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cfcabd;margin-inline-end:7px;vertical-align:1px}
+.od.ok{background:#16a34a}.od.wt{background:#eab308}.od.bd{background:#dc2626}
+.oli{padding:0 18px 10px;font-size:12.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.oft{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);font-size:13px;color:var(--mut)}
+.oft b{font-size:15px;color:var(--ink)}
+.omore{height:44px;border:0;border-top:1px solid var(--line);background:none;font:inherit;font-size:13.5px;font-weight:700;color:var(--p2);cursor:pointer}
+.omore:hover{background:#f6f4ff}
+@media(max-width:760px){.ogrid{grid-template-columns:1fr;gap:12px}.oh h2{font-size:21px}.oh input{max-width:none;flex-basis:100%}
+ .ofil{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}.ofil::-webkit-scrollbar{display:none}.ofil button{flex:none}
+ .anav{margin-inline:-16px;border-radius:0;padding:4px 12px}.anav a{flex:0 0 auto;padding:0 14px}.opb{height:36px}}
+
+/* the full card of one nonprofit */
+.uc{display:grid;gap:22px}
+.uch2{display:flex;align-items:center;gap:12px}
+.uch2 .ont b{font-size:20px;white-space:normal}
+.ucx{flex:none;width:40px;height:40px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:15px;cursor:pointer}
+.uc section>h4{margin:0 0 10px;font-size:13px;font-weight:700;color:var(--mut)}
+.odl.box{padding:2px 16px;border:1px solid var(--line);border-radius:14px}
+.utm{margin-top:10px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;display:grid;gap:8px;font-size:13.5px}
+.utm>b{font-size:13px;color:var(--mut);font-weight:700}
+.utm>div{display:flex;justify-content:space-between;gap:12px}.utm small{color:var(--mut)}
+.uacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.uacts .b{justify-content:center;min-height:42px}
+.udanger{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.udanger span{flex:1 1 auto;font-size:12.5px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -1850,7 +1919,7 @@ function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evB
   }}
 
 // ---- superadmin: control room ----
-const ATABS=[['live','🏠 לוח בקרה'],['todo','✅ אישורים'],['camps','📣 קמפיינים'],['visits','👣 מבקרים'],['users','👥 עמותות'],['dons','💸 תרומות'],['log','🧾 יומן'],['settings','⚙️ הגדרות']];
+const ATABS=[['live','סקירה'],['todo','מחכה לי'],['users','עמותות'],['camps','קמפיינים'],['dons','תרומות'],['visits','מבקרים'],['log','יומן'],['settings','הגדרות']];
 const EVL={'user.signup':['🆕','הרשמה חדשה'],'auth.login':['🔑','התחברות'],'auth.fail':['⛔','כניסה נכשלה'],'auth.locked':['🔒','חשבון ננעל זמנית'],'auth.blocked':['🚫','ניסיון כניסה של משתמש מושעה'],'auth.password':['🔁','שינוי סיסמה'],'auth.forgot':['📨','בקשת איפוס סיסמה'],'auth.reset':['🔁','סיסמה אופסה'],'campaign.create':['✨','קמפיין חדש'],'campaign.status':['🚦','שינוי סטטוס'],'campaign.delete':['🗑','קמפיין נמחק'],'provider.change':['💳','פרטי סליקה עודכנו'],'donation.paid':['💸','תרומה'],'donation.test':['🧪','תרומת בדיקה'],'donation.import':['⬆','ייבוא תרומות'],'contract.sign':['✍️','חתימת הסכם'],'billing.claim':['🧾','דיווח על תשלום'],'team.join':['🙋','שגריר חדש'],'message.send':['✉️','שליחת הודעות'],'upload':['🖼','העלאת קובץ'],'payment.error':['⚠️','שגיאת סליקה'],'server.error':['🐞','שגיאת שרת'],'server.crash':['💥','קריסת שרת'],'server.start':['🚀','גרסה עלתה'],'security.origin':['🛡','נחסמה בקשה מאתר זר'],'security.ratelimit':['🛡','הגבלת קצב'],'security.scan':['🤖','בוט סורק פרצות'],'admin.block':['🚫','משתמש הושעה'],'admin.unblock':['✅','השעיה בוטלה'],'admin.pause':['⏸','קמפיין הושהה'],'admin.resume':['▶️','קמפיין חודש'],'admin.impersonate':['👀','כניסה כמשתמש'],'admin.payment':['💳','טיפול בתשלום'],'admin.contract':['📝','טיפול בהסכם'],'admin.provider':['🔐','טיפול בסליקה'],'admin.campaign_status':['👑','סטטוס ע״י מנהל'],'admin.reset_pw':['🔑','איפוס סיסמה ע״י מנהל'],'admin.channels':['📨','שירותי הודעות לקמפיין'],'donation.recovered':['💚','תרומה שננטשה הוצלה'],'mail.test':['📨','מייל בדיקה'],'backup':['💾','גיבוי'],'backup.error':['💾','גיבוי נכשל'],'wa.sent':['💬','וואטסאפ נשלח'],'wa.error':['💬','וואטסאפ נכשל']};
 const EVG=[['','הכול'],['donation.','תרומות'],['auth.','כניסות'],['user.','הרשמות'],['campaign.','קמפיינים'],['provider.','סליקה'],['contract.','הסכמים'],['billing.','תשלומים'],['team.','שגרירים'],['admin.','פעולות מנהל'],['security.','אבטחה'],['server.','שרת']];
 const kb=n=>n>=1e9?(n/1e9).toFixed(1)+'GB':n>=1e6?(n/1e6).toFixed(1)+'MB':Math.round(n/1e3)+'KB';
@@ -1862,10 +1931,11 @@ let ADM={tab:'live',t:null,o:null};
 pages.admin=async()=>{if(U.role!=='admin'){location.hash='#/';return}
   const tab=((location.hash.split('/')[2]||'').split('?')[0])||ADM.tab||'live';const campId=tab==='camp'?+location.hash.split('/')[3]:0;ADM.tab=campId?'camps':ATABS.some(t=>t[0]===tab)?tab:'live';clearInterval(ADM.t);
   setTop('ניהול-על','חדר הבקרה של הפלטפורמה');
-  $('#content').innerHTML=`<div class="asrch"><input id="aQ" placeholder="🔎 חיפוש בכל האתר: משתמש, מייל, טלפון, עמותה, קמפיין, תורם, אסמכתא…" autocomplete="off"><div id="aQr" class="aqr" hidden></div></div>
-  <div class="tabs atabs">${ATABS.map(([k,l])=>`<a href="#/admin/${k}" class="${k===ADM.tab?'on':''}" data-k="${k}">${l}<i class="bd" id="bd_${k}"></i></a>`).join('')}</div><div id="aBody"><div class="empty">טוען…</div></div>`;
+  $('#content').innerHTML=`<div class="asrch"><input id="aQ" type="search" placeholder="חיפוש בכל האתר: עמותה, איש קשר, טלפון, קמפיין, תורם או אסמכתא" autocomplete="off"><div id="aQr" class="aqr" hidden></div></div>
+  <div class="anav">${ATABS.map(([k,l])=>`<a href="#/admin/${k}" class="${k===ADM.tab?'on':''}" data-k="${k}">${l}<i class="bd" id="bd_${k}"></i></a>`).join('')}</div><div id="aBody"><div class="empty">טוען…</div></div>`;
   let qt;$('#aQ').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>admSearch(e.target.value),250)};$('#aQ').onkeydown=e=>{if(e.key==='Escape'){e.target.value='';$('#aQr').hidden=true}};
   if(!ADM.cl){ADM.cl=1;document.addEventListener('click',e=>{if(!e.target.closest('.asrch')&&$('#aQr'))$('#aQr').hidden=true})}
+  $('.asrch').hidden=ADM.tab==='users'&&!campId;
   admBadges();await (campId?ADMT.camp(campId):ADMT[ADM.tab]())};
 async function admBadges(){try{const l=ADM.live||await api('/admin/live');const t=l.todo;const n=t.contracts+t.payments+t.providers+t.orgs+(t.leads||0);const b=$('#bd_todo');if(b){b.textContent=n||'';b.hidden=!n}const e=$('#bd_log');if(e){e.textContent=l.today.errors||'';e.hidden=!l.today.errors;e.classList.add('r')}}catch{}}
 async function admSearch(q){const box=$('#aQr');if(q.trim().length<2){box.hidden=true;return}const r=await api('/admin/search?q='+encodeURIComponent(q));
@@ -1999,21 +2069,55 @@ async function admVisit(vid){const r=await api('/admin/visitors/'+vid);const v=r
 const UVER=v=>v===1?['ok','✅ עמותה מאומתת']:v===2?['pending','⏳ ממתינה לאימות']:['','❓ לא אומתה'];
 const UCON=s=>s==='approved'?['ok','✍️ הסכם חתום']:s==='pending'?['pending','✍️ הסכם בבדיקה']:s==='rejected'?['bad','✍️ הסכם נדחה']:['','✍️ בלי הסכם'];
 ADMT.users=async()=>{const o=await admOv(true);const f=ADM.uf||{q:'',s:''};ADM.uf=f;
+  const today=new Date().toISOString().slice(0,10),day=Date.now()-864e5;
   const byU={};o.campaigns.forEach(c=>{const x=byU[c.user_id]||(byU[c.user_id]={n:0,live:0,raised:0,dons:0,titles:[]});x.n++;x.raised+=c.raised||0;x.dons+=c.n||0;if(c.status==='live'){x.live++;x.titles.push(c.title)}});
-  $('#aBody').innerHTML=`<div id="uNow" class="bgr"></div><div class="card"><div class="afl"><h3 style="margin:0">👥 עמותות ומשתמשים <span class="muted small">(${o.users.length})</span></h3><input id="ufQ" placeholder="🔎 חיפוש: שם, עמותה, מס׳ עמותה, מייל או טלפון" value="${esc(f.q)}"><select id="ufS"><option value="">כולם</option><option value="live" ${f.s==='live'?'selected':''}>עם קמפיין באוויר</option><option value="pending" ${f.s==='pending'?'selected':''}>ממתינה לאימות</option><option value="nocontract" ${f.s==='nocontract'?'selected':''}>בלי הסכם חתום</option><option value="nomail" ${f.s==='nomail'?'selected':''}>מייל לא מאומת</option><option value="nocamp" ${f.s==='nocamp'?'selected':''}>בלי קמפיינים</option><option value="online" ${f.s==='online'?'selected':''}>פעילים ב-24 שעות</option><option value="blocked" ${f.s==='blocked'?'selected':''}>מושעים</option></select></div><div id="uGrid" class="ugrid"></div><div class="small muted" style="margin-top:10px">לחיצה על עמותה פותחת את הכרטיס המלא: פרטים, קמפיינים, תשלומים, מחיר אישי וכל היומן שלה.</div></div>`;
-  const draw=()=>{const q=f.q.trim().toLowerCase();const day=Date.now()-864e5;
-   const rows=o.users.filter(u=>{const k=byU[u.id]||{n:0,live:0};
-     return (!q||[u.name,u.email,u.phone,u.org,u.org_name,u.org_number].join(' ').toLowerCase().includes(q))&&
-      (!f.s||(f.s==='live'?k.live:f.s==='pending'?u.org_verified===2:f.s==='nomail'?!u.email_verified:f.s==='nocontract'?u.contract_status!=='approved':f.s==='nocamp'?!k.n:f.s==='blocked'?u.blocked:f.s==='online'?u.last_seen&&new Date(u.last_seen.replace(' ','T')+'Z')>day:1))})
-    .sort((a,b)=>{const ka=byU[a.id]||{live:0,raised:0},kb=byU[b.id]||{live:0,raised:0};return (kb.live-ka.live)||(kb.raised-ka.raised)||(b.id-a.id)});
-   $('#uGrid').innerHTML=rows.map(u=>{const k=byU[u.id]||{n:0,live:0,raised:0,dons:0,titles:[]};const [vc,vl]=UVER(u.org_verified),[cc,cl]=UCON(u.contract_status);
+  // A nonprofit is its owner's account. The people it added to its team sit inside its card, not beside it.
+  const orgs=o.users.filter(u=>!u.parent_id),team={};o.users.filter(u=>u.parent_id).forEach(m=>(team[m.parent_id]=team[m.parent_id]||[]).push(m));
+  const K=u=>byU[u.id]||{n:0,live:0,raised:0,dons:0,titles:[]};
+  const sub=u=>!!(u.plan_until&&u.plan_until>=today);
+  const wait=u=>!u.blocked&&(u.org_verified===2||u.contract_status==='pending');
+  const FIL=[['','הכל',()=>true],['wait','מחכות לאישור שלי',wait],['live','עם קמפיין באוויר',u=>K(u).live>0],['sub','מנוי שנתי',sub],['nocontract','בלי הסכם חתום',u=>u.contract_status!=='approved'],['unver','לא אומתו',u=>u.org_verified!==1],['nocamp','בלי קמפיין',u=>!K(u).n],['blocked','מושעות',u=>!!u.blocked]];
+  const hit=(u,q)=>!q||[u.name,u.email,u.phone,u.org,u.org_name,u.org_number,u.city,...(team[u.id]||[]).flatMap(m=>[m.name,m.email,m.phone])].join(' ').toLowerCase().includes(q);
+  $('#aBody').innerHTML=`<div class="oh"><div><h2>עמותות</h2><p id="oSum"></p></div><input id="ufQ" type="search" placeholder="חיפוש עמותה, איש קשר, טלפון או מייל" value="${esc(f.q)}"></div>
+   <div class="ofil" id="oFil"></div><div id="uGrid" class="ogrid"></div>`;
+  const wa=p=>{const d=String(p||'').replace(/\D/g,'');return d.startsWith('0')?'972'+d.slice(1):d};
+  const dot=(c,t)=>`<span class="od ${c}"></span>${t}`;
+  const draw=()=>{const q=f.q.trim().toLowerCase();const base=orgs.filter(u=>hit(u,q));
+   $('#oFil').innerHTML=FIL.map(([k,l,fn])=>{const n=base.filter(fn).length;return `<button type="button" class="${f.s===k?'on':''}" data-k="${k}"${n||!k?'':' disabled'}>${l}<i>${n}</i></button>`}).join('');
+   $$('#oFil button').forEach(b=>b.onclick=()=>{f.s=b.dataset.k;ADM.uf=f;draw()});
+   const fn=(FIL.find(x=>x[0]===f.s)||FIL[0])[2];
+   const rows=base.filter(fn).sort((a,b)=>(wait(b)-wait(a))||(K(b).live-K(a).live)||(K(b).raised-K(a).raised)||(b.id-a.id));
+   $('#oSum').textContent=`${orgs.length} עמותות רשומות, ${orgs.filter(u=>K(u).live).length} עם קמפיין באוויר, ${orgs.filter(wait).length} מחכות לאישור שלך`;
+   $('#uGrid').innerHTML=rows.map(u=>{const k=K(u),tm=team[u.id]||[];
     const nm=esc(u.org_name||u.org||u.name||u.email);
-    return `<button type="button" class="ucd${u.blocked?' bl':''}" onclick="admUser(${u.id})">
-     <div class="uch"><div class="uav">${esc((u.org_name||u.org||u.name||'?').trim().charAt(0))}</div><div class="uct"><b>${nm}</b><span>${esc(u.name||'')}${u.role_title?' · '+esc(u.role_title):''}</span></div>${u.role==='admin'?'<i class="tag">מנהל</i>':u.blocked?'<i class="tag bad">🚫 מושעה</i>':''}</div>
-     <div class="ucg"><span class="utg ${vc}">${vl}</span><span class="utg ${cc}">${cl}</span><span class="utg ${k.live?'ok':''}">${k.live?(k.live===1?'📣 קמפיין אחד באוויר':'📣 '+k.live+' באוויר'):k.n?'📣 '+(k.n===1?'קמפיין אחד':k.n+' קמפיינים')+', 0 באוויר':'📣 אין קמפיינים'}</span>${u.email_verified?'':'<span class="utg bad">✉️ מייל לא אומת</span>'}${u.plan_until&&u.plan_until>=new Date().toISOString().slice(0,10)?'<span class="utg ok">⭐ מנוי שנתי</span>':''}</div>
-     ${k.live?`<div class="ucl small">${esc(k.titles.slice(0,2).join(' · '))}${k.titles.length>2?' +'+(k.titles.length-2):''}</div>`:''}
-     <div class="ucf"><span>₪${fmt(k.raised||0)} גויס · ${fmt(k.dons||0)} תרומות</span><span>${u.last_seen?'נראה '+ago(u.last_seen):'לא נכנס/ה'}</span></div></button>`}).join('')||'<div class="empty" style="padding:22px">אין עמותות שמתאימות לחיפוש</div>'};
-  draw();admNow().catch(()=>{});$('#ufQ').oninput=e=>{f.q=e.target.value;ADM.uf=f;draw()};$('#ufS').onchange=e=>{f.s=e.target.value;ADM.uf=f;draw()}};
+    const ver=u.org_verified===1?dot('ok','אומתה'):u.org_verified===2?dot('wt','מחכה לאימות שלך'):dot('','לא אומתה');
+    const con=u.contract_status==='approved'?dot('ok','נחתם ואושר'):u.contract_status==='pending'?dot('wt','נחתם, מחכה לבדיקה שלך'):u.contract_status==='rejected'?dot('bd','נדחה'):dot('','לא נחתם');
+    const pl=sub(u)?dot('ok','מנוי שנתי עד '+u.plan_until.split('-').reverse().join('.')):dot('','תשלום לפי קמפיין');
+    const cm=k.live?dot('ok',(k.live===1?'קמפיין אחד באוויר':k.live+' קמפיינים באוויר')+(k.n>k.live?` מתוך ${k.n}`:'')):k.n?dot('',(k.n===1?'קמפיין אחד':k.n+' קמפיינים')+', אף אחד לא באוויר'):dot('','עדיין לא פתחו קמפיין');
+    const seen=u.last_seen?(new Date(u.last_seen.replace(' ','T')+'Z')>day?'פעילה היום':'נראתה '+ago(u.last_seen)):'עוד לא נכנסה';
+    return `<article class="oc${u.blocked?' bl':''}${wait(u)?' wt':''}">
+     <button type="button" class="och" onclick="admUser(${u.id})" title="פתיחת הכרטיס המלא">
+       <span class="oav">${esc((u.org_name||u.org||u.name||'?').trim().charAt(0))}</span>
+       <span class="ont"><b>${nm}</b><small>${u.org_number?'מספר עמותה '+esc(u.org_number):'בלי מספר עמותה'}${u.city?' · '+esc(u.city):''}</small></span>
+       ${u.blocked?'<i class="ofl bd">מושעית</i>':wait(u)?'<i class="ofl wt">מחכה לך</i>':u.role==='admin'?'<i class="ofl">מנהל האתר</i>':''}
+     </button>
+     <div class="ops">
+       <div class="opn"><b>${esc(u.name||'ללא שם')}</b>${u.role_title?`<span>${esc(u.role_title)}</span>`:''}</div>
+       ${u.phone?`<div class="opl"><a class="opv" dir="ltr" href="tel:${esc(u.phone)}">${esc(u.phone)}</a><a class="opb g" target="_blank" rel="noopener" href="https://wa.me/${wa(u.phone)}">וואטסאפ</a><a class="opb" href="tel:${esc(u.phone)}">חיוג</a></div>`:'<div class="opl mis">לא השאירו טלפון</div>'}
+       <div class="opl"><a class="opv" dir="ltr" href="mailto:${esc(u.email)}">${esc(u.email)}</a>${u.email_verified?'':'<span class="opw">לא אומת</span>'}</div>
+       ${tm.length?`<div class="otm">ועוד ${tm.length===1?'איש צוות אחד':tm.length+' אנשי צוות'}: ${tm.slice(0,3).map(m=>esc(m.name||m.email)).join(', ')}${tm.length>3?' ועוד':''}</div>`:''}
+     </div>
+     <dl class="odl">
+       <div><dt>אימות עמותה</dt><dd>${ver}</dd></div>
+       <div><dt>הסכם</dt><dd>${con}</dd></div>
+       <div><dt>מסלול</dt><dd>${pl}</dd></div>
+       <div><dt>קמפיינים</dt><dd>${cm}</dd></div>
+     </dl>
+     ${k.live?`<div class="oli">${k.titles.slice(0,2).map(esc).join(' · ')}${k.titles.length>2?' ועוד '+(k.titles.length-2):''}</div>`:''}
+     <footer class="oft"><span>${k.dons?`<b>₪${fmt(Math.round(k.raised||0))}</b> ${k.dons===1?'גויסו בתרומה אחת':'גויסו ב-'+fmt(k.dons)+' תרומות'}`:'עדיין בלי תרומות'}</span><span>${seen}</span></footer>
+     <button type="button" class="omore" onclick="admUser(${u.id})">הכרטיס המלא</button>
+    </article>`}).join('')||`<div class="empty" style="padding:28px">לא נמצאה עמותה שמתאימה. נסו חיפוש אחר או סינון אחר.</div>`};
+  draw();let ut;$('#ufQ').oninput=e=>{f.q=e.target.value;ADM.uf=f;clearTimeout(ut);ut=setTimeout(draw,120)}};
 ADMT.dons=async()=>{const f=ADM.df||{status:'',test:'0'};ADM.df=f;
   $('#aBody').innerHTML=`<div class="card"><div class="afl"><h3 style="margin:0">כל התרומות בפלטפורמה</h3><select id="dfS"><option value="">כל הסטטוסים</option><option value="paid" ${f.status==='paid'?'selected':''}>שולמו</option><option value="pending" ${f.status==='pending'?'selected':''}>ממתינות / לא הושלמו</option><option value="failed" ${f.status==='failed'?'selected':''}>נכשלו</option></select><select id="dfT"><option value="0" ${f.test==='0'?'selected':''}>אמיתיות</option><option value="1" ${f.test==='1'?'selected':''}>בדיקה</option></select></div><div class="tblwrap"><table class="tbl"><thead><tr><th>#</th><th>מתי</th><th>תורם</th><th>קמפיין</th><th>סכום</th><th>סטטוס</th><th>ספק / אסמכתא</th></tr></thead><tbody id="dTb"></tbody></table></div><button class="b" id="dMore" style="margin-top:10px" hidden>טעינת עוד</button></div>`;
   const STL={paid:'<span class="tag ok">שולמה</span>',pending:'<span class="tag pending">לא הושלמה</span>',failed:'<span class="tag" style="color:var(--bad)">נכשלה</span>'};let last=0;
@@ -2047,15 +2151,59 @@ ADMT.settings=async()=>{const pr=await api('/admin/pricing');const bc=await api(
 async function admUser(id){if(!id)return;$('#aQr')&&($('#aQr').hidden=true);const r=await api('/admin/users/'+id);const u=r.user;
   const ct=(r.contracts||[])[0],[ccc,ccl]=UCON(ct&&ct.status),[vvc,vvl]=UVER(u.org_verified);
   const liveN=(r.campaigns||[]).filter(c=>c.status==='live').length;
-  modal(`<h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="uav">${esc((u.org_name||u.org||u.name||'?').trim().charAt(0))}</span><span style="min-width:0"><span style="display:block">${esc(u.org_name||u.org||u.name||u.email)}</span><span class="small muted" style="font-weight:400">${esc(u.name||'')}${u.role_title?' · '+esc(u.role_title):''}</span></span>${u.blocked?' <span class="tag bad">🚫 מושעה</span>':''}${u.role==='admin'?' <span class="tag">מנהל</span>':''}<button class="b s" style="margin-inline-start:auto" onclick="closeModal()">✕</button></h3><div class="aud">
-   <div class="ucg" style="margin-bottom:12px"><span class="utg ${vvc}">${vvl}</span><span class="utg ${ccc}">${ccl}</span><span class="utg ${liveN?'ok':''}">${liveN?(liveN===1?'📣 קמפיין אחד באוויר':'📣 '+liveN+' קמפיינים באוויר'):r.campaigns.length?'📣 '+(r.campaigns.length===1?'קמפיין אחד':r.campaigns.length+' קמפיינים')+', 0 באוויר':'📣 אין קמפיינים'}</span><span class="utg ${u.email_verified?'ok':'bad'}">✉️ מייל ${u.email_verified?'מאומת':'לא מאומת'}</span></div>
-   <div class="hl2"><span>מייל</span><b dir="ltr">${esc(u.email)} ${u.email_verified?'✓':''}</b><span>טלפון</span><b dir="ltr">${esc(u.phone||'—')}</b><span>עמותה</span><b>${esc(u.org_name||u.org||'—')} ${u.org_number?`<span class="muted">(${esc(u.org_number)})</span>`:''}</b><span>אימות עמותה</span><b>${u.org_verified===1?'<span class="tag ok">מאומתת</span>':u.org_verified===2?'<span class="tag pending">ממתינה</span>':'לא אומתה'} <span class="small muted">${esc(u.org_status||'')}</span></b><span>נרשם</span><b>${dt(u.created)}</b><span>נראה לאחרונה</span><b>${u.last_seen?ago(u.last_seen)+` · <span dir="ltr" class="muted">${esc(u.last_ip||'')}</span>`:'—'}</b><span>כניסות</span><b>${u.logins||0}</b><span>מנוי</span><b>${u.plan_until?'עד '+esc(u.plan_until):'—'}</b>${u.blocked&&u.block_note?`<span>סיבת השעיה</span><b>${esc(u.block_note)}</b>`:''}</div>
-   <div class="acts" style="margin:12px 0">${u.org_verified!==1?`<button class="b s g" onclick="admVerify(${u.id},1)">✅ אימות ידני של העמותה</button>`:`<button class="b s" onclick="admVerify(${u.id},0)">ביטול אימות</button>`}${u.email_verified?'':`<button class="b s g" onclick="admMail(${u.id})">✉️ אישור המייל</button>`}<button class="b s" onclick="admPlan(${u.id},'${esc(u.plan_until||'')}')">${u.plan_until?'מנוי עד '+esc(u.plan_until):'⭐ מנוי שנתי'}</button>${u.role!=='admin'?`<button class="b s" onclick="admImp(${u.id})">👀 כניסה כמשתמש</button><button class="b s ${u.blocked?'g':'r'}" onclick="admBlock(${u.id},${u.blocked?0:1})">${u.blocked?'ביטול השעיה':'🚫 השעיה'}</button>`:''}<button class="b s" onclick="admPw(${u.id})">איפוס סיסמה</button>${u.phone?`<a class="b s" target="_blank" href="https://wa.me/${esc(String(u.phone).replace(/\D/g,'').replace(/^0/,'972'))}">💬 וואטסאפ</a>`:''}<a class="b s" href="mailto:${esc(u.email)}">✉️ מייל</a><a class="b s" href="javascript:admLogFor('uid',${u.id})">🧾 כל היומן</a>${u.role!=='admin'?`<button class="b s r" onclick="admWipe(${u.id})">🗑 מחיקת העמותה</button>`:''}</div>
-   <h4>💰 מחיר לעמותה הזו</h4><div class="small muted" style="margin-bottom:6px">ריק = מחיר רגיל (קמפיין ₪${fmt(r.base.campaign)}, מנוי ₪${fmt(r.base.monthly)}/חודש). 0 = חינם.</div>
-   <div class="row" style="align-items:end"><label>קמפיין (₪)<input id="upC" type="number" min="0" value="${u.price_campaign??''}" placeholder="${r.base.campaign}"></label><label>מנוי לחודש (₪)<input id="upM" type="number" min="0" value="${u.price_monthly??''}" placeholder="${r.base.monthly}"></label><button class="b p s" onclick="admPrice(${u.id})">שמירה</button>${u.price_campaign!=null||u.price_monthly!=null?`<button class="b s" onclick="admPrice(${u.id},1)">חזרה למחיר רגיל</button>`:''}</div>
-   <h4>קמפיינים (${r.campaigns.length})</h4>${r.campaigns.map(c=>`<div class="lrow"><a href="#/c/${c.id}/overview" onclick="closeModal()">${esc(c.title)}</a>${st(c.status)}<span class="small">₪${fmt(c.raised)} · ${c.n} תרומות${c.paid?' · <b style="color:#166534">שולם / שוחרר</b>':''}</span>${c.paid?`<button class="b s" onclick="admFree(${c.id},0,${u.id})">ביטול שחרור</button>`:`<button class="b s g" onclick="admFree(${c.id},1,${u.id})">🎁 שחרור בחינם</button>`}</div>`).join('')||'<div class="muted small">אין</div>'}
-   ${r.payments.length?`<h4>תשלומים</h4>${r.payments.map(p=>`<div class="lrow"><span>${p.kind==='monthly'?'מנוי':'קמפיין'} ₪${fmt(p.amount)}</span><span class="tag ${p.status==='approved'?'ok':p.status==='pending'?'pending':''}">${{approved:'אושר',pending:'ממתין',rejected:'נדחה'}[p.status]||p.status}</span><small>${dt(p.created)}</small></div>`).join('')}`:''}
-   <h4>פעילות אחרונה</h4><div class="afeed sm">${r.events.map(evRow).join('')||'<div class="muted small">אין פעילות רשומה עדיין</div>'}</div></div>`);$('#modC').style.width='min(720px,100%)'}
+  const today=new Date().toISOString().slice(0,10),sub=!!(u.plan_until&&u.plan_until>=today),wa=String(u.phone||'').replace(/\D/g,'').replace(/^0/,'972');
+  const dot=(c,t)=>`<span class="od ${c}"></span>${t}`;
+  const row=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+  modal(`<div class="uc">
+   <header class="uch2"><span class="oav">${esc((u.org_name||u.org||u.name||'?').trim().charAt(0))}</span>
+     <span class="ont"><b>${esc(u.org_name||u.org||u.name||u.email)}</b><small>${u.org_number?'מספר עמותה '+esc(u.org_number):'בלי מספר עמותה'}${u.city?' · '+esc(u.city):''}</small></span>
+     ${u.blocked?'<i class="ofl bd">מושעית</i>':u.role==='admin'?'<i class="ofl">מנהל האתר</i>':''}
+     <button class="ucx" onclick="closeModal()" aria-label="סגירה">✕</button></header>
+
+   <section><h4>איש הקשר</h4>
+     <div class="ops" style="border:1px solid var(--line);border-radius:14px">
+       <div class="opn"><b>${esc(u.name||'ללא שם')}</b>${u.role_title?`<span>${esc(u.role_title)}</span>`:''}</div>
+       ${u.phone?`<div class="opl"><a class="opv" dir="ltr" href="tel:${esc(u.phone)}">${esc(u.phone)}</a><a class="opb g" target="_blank" rel="noopener" href="https://wa.me/${esc(wa)}">וואטסאפ</a><a class="opb" href="tel:${esc(u.phone)}">חיוג</a></div>`:'<div class="opl mis">לא השאירו טלפון</div>'}
+       <div class="opl"><a class="opv" dir="ltr" href="mailto:${esc(u.email)}">${esc(u.email)}</a><a class="opb" href="mailto:${esc(u.email)}">מייל</a></div>
+       ${u.address||u.website?`<div class="otm">${[u.address&&esc(u.address+(u.city?', '+u.city:'')),u.website&&`<a href="${esc(/^https?:/.test(u.website)?u.website:'https://'+u.website)}" target="_blank" rel="noopener" dir="ltr">${esc(u.website)}</a>`].filter(Boolean).join(' · ')}</div>`:''}
+     </div>
+     ${(r.team||[]).length?`<div class="utm"><b>הצוות של העמותה</b>${r.team.map(m=>`<div><span>${esc(m.name||'ללא שם')}${m.role_title?` <small>${esc(m.role_title)}</small>`:''}</span><span dir="ltr">${esc(m.phone||m.email||'')}</span></div>`).join('')}</div>`:''}
+   </section>
+
+   <section><h4>איפה היא עומדת</h4><dl class="odl box">
+     ${row('אימות עמותה',(u.org_verified===1?dot('ok','אומתה'):u.org_verified===2?dot('wt','מחכה לאימות שלך'):dot('','לא אומתה'))+(u.org_status?` <small class="muted">${esc(u.org_status)}</small>`:''))}
+     ${row('הסכם',!ct?dot('','לא נחתם'):ct.status==='approved'?dot('ok','נחתם ואושר'):ct.status==='pending'?dot('wt','נחתם, מחכה לבדיקה שלך'):dot('bd','נדחה'))}
+     ${row('כתובת המייל',u.email_verified?dot('ok','אומתה'):dot('bd','לא אומתה'))}
+     ${row('מסלול',sub?dot('ok','מנוי שנתי עד '+u.plan_until.split('-').reverse().join('.')):u.plan_until?dot('','המנוי הסתיים ב-'+u.plan_until.split('-').reverse().join('.')):dot('','תשלום לפי קמפיין'))}
+     ${row('קמפיינים',liveN?dot('ok',(liveN===1?'אחד באוויר':liveN+' באוויר')+` מתוך ${r.campaigns.length}`):r.campaigns.length?dot('',r.campaigns.length+', אף אחד לא באוויר'):dot('','עדיין לא פתחו קמפיין'))}
+     ${row('נרשמה',dt(u.created))}
+     ${row('נראתה לאחרונה',u.last_seen?ago(u.last_seen)+` <small class="muted">${u.logins||0} כניסות</small>`:'עוד לא נכנסה')}
+     ${u.blocked&&u.block_note?row('סיבת ההשעיה',esc(u.block_note)):''}
+   </dl></section>
+
+   <section><h4>מה אפשר לעשות</h4>
+     <div class="uacts">
+       ${u.org_verified!==1?`<button class="b s g" onclick="admVerify(${u.id},1)">אימות העמותה</button>`:`<button class="b s" onclick="admVerify(${u.id},0)">ביטול האימות</button>`}
+       ${u.email_verified?'':`<button class="b s g" onclick="admMail(${u.id})">אישור המייל ידנית</button>`}
+       <button class="b s" onclick="admPlan(${u.id},'${esc(u.plan_until||'')}')">${sub?'שינוי המנוי':'הפעלת מנוי שנתי'}</button>
+       ${u.role!=='admin'?`<button class="b s" onclick="admImp(${u.id})">כניסה לחשבון שלה</button>`:''}
+       <button class="b s" onclick="admPw(${u.id})">איפוס סיסמה</button>
+       <a class="b s" href="javascript:admLogFor('uid',${u.id})">כל היומן שלה</a>
+     </div>
+     ${u.role!=='admin'?`<div class="udanger"><span>פעולות שקשה להחזיר</span><button class="b s ${u.blocked?'g':'r'}" onclick="admBlock(${u.id},${u.blocked?0:1})">${u.blocked?'ביטול ההשעיה':'השעיית העמותה'}</button><button class="b s r" onclick="admWipe(${u.id})">מחיקת העמותה</button></div>`:''}
+   </section>
+
+   <section><h4>קמפיינים${r.campaigns.length?` (${r.campaigns.length})`:''}</h4>
+     ${r.campaigns.map(c=>`<div class="lrow"><a href="#/c/${c.id}/overview" onclick="closeModal()">${esc(c.title)}</a>${st(c.status)}<span class="small">₪${fmt(c.raised)} · ${c.n} תרומות${c.paid?' · <b style="color:#166534">שולם או שוחרר</b>':''}</span>${c.paid?`<button class="b s" onclick="admFree(${c.id},0,${u.id})">ביטול השחרור</button>`:`<button class="b s g" onclick="admFree(${c.id},1,${u.id})">שחרור בחינם</button>`}</div>`).join('')||'<div class="muted small">עדיין לא פתחו קמפיין</div>'}
+   </section>
+
+   <section><h4>מחיר מיוחד לעמותה הזו</h4><p class="small muted" style="margin:0 0 8px">שדה ריק משאיר את המחיר הרגיל (קמפיין ₪${fmt(r.base.campaign)}, מנוי ₪${fmt(r.base.monthly)} לחודש). אפס פירושו חינם.</p>
+     <div class="row" style="align-items:end"><label>קמפיין (₪)<input id="upC" type="number" min="0" value="${u.price_campaign??''}" placeholder="${r.base.campaign}"></label><label>מנוי לחודש (₪)<input id="upM" type="number" min="0" value="${u.price_monthly??''}" placeholder="${r.base.monthly}"></label><button class="b p s" onclick="admPrice(${u.id})">שמירת המחיר</button>${u.price_campaign!=null||u.price_monthly!=null?`<button class="b s" onclick="admPrice(${u.id},1)">חזרה למחיר הרגיל</button>`:''}</div>
+   </section>
+
+   ${r.payments.length?`<section><h4>תשלומים</h4>${r.payments.map(p=>`<div class="lrow"><span>${p.kind==='monthly'?'מנוי':'קמפיין'} ₪${fmt(p.amount)}</span><span class="tag ${p.status==='approved'?'ok':p.status==='pending'?'pending':''}">${{approved:'אושר',pending:'ממתין',rejected:'נדחה'}[p.status]||p.status}</span><small>${dt(p.created)}</small></div>`).join('')}</section>`:''}
+   <section><h4>פעילות אחרונה</h4><div class="afeed sm">${r.events.map(evRow).join('')||'<div class="muted small">אין פעילות רשומה עדיין</div>'}</div></section>
+  </div>`);$('#modC').style.width='min(680px,100%)'}
 async function admPrice(id,reset){await api(`/admin/users/${id}/pricing`,{method:'POST',body:reset?{campaign:null,monthly:null}:{campaign:$('#upC').value,monthly:$('#upM').value}});toast(reset?'חזר למחיר הרגיל':'המחיר לעמותה נשמר ✓');admUser(id)}
 async function admFree(cid,on,uid){if(on&&!confirm('לשחרר את הקמפיין הזה בחינם? העמותה תוכל לעלות לאוויר בלי לשלם.'))return;await api(`/admin/campaigns/${cid}/free`,{method:'POST',body:{free:!!on}});toast(on?'🎁 הקמפיין שוחרר בחינם':'השחרור בוטל');admUser(uid)}
 // deleting a nonprofit: show exactly what goes, then ask for its name in writing
