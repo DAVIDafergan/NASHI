@@ -545,6 +545,86 @@ app.get('/u/:tok', (req, res) => {
   db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k);
   page(['הוסרתם מרשימת התפוצה', 'לא תקבלו יותר הודעות מהעמותה הזו. תודה על התרומה.']);
 });
+
+// ---- saved clearing connections: connect a provider once, use it in any campaign (subscription only) ----
+try { db.exec("CREATE TABLE IF NOT EXISTS gateways(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT DEFAULT '', cfg TEXT DEFAULT '{}', created TEXT DEFAULT (datetime('now')))"); } catch { }
+const gwFp = cfg => provFp(Object.fromEntries([['type', (cfg || {}).type || ''], ...(((providers[(cfg || {}).type] || {}).fields) || []).map(f => [f.k, String((cfg || {})[f.k] || '')])]));
+const gwOut = g => { const cfg = PV_(g.cfg); return { id: g.id, name: g.name, type: cfg.type, typeName: (providers[cfg.type] || {}).label || cfg.type, cfg: provMask(cfg), summary: (((providers[cfg.type] || {}).fields) || []).filter(f => PROV_ID_KEYS.includes(f.k) && cfg[f.k] && !SECRET_KEYS.has(f.k) && f.k !== 'apiValid').map(f => (f.l || f.k) + ': ' + String(cfg[f.k]).slice(0, 60)).join(' · '), created: g.created,
+  used: db.prepare('SELECT id,title,provider FROM campaigns WHERE user_id=?').all(g.user_id).filter(c => gwFp(PV_(c.provider)) === gwFp(cfg)).map(c => ({ id: c.id, title: c.title })) }; };
+const gwClean = (b, cur = {}) => { const o = { ...cur }; const t = providers[b.type] ? b.type : cur.type; if (!t || !providers[t] || NO_MANUAL.includes(t) || t === 'test') return null; o.type = t;
+  for (const f of providers[t].fields || []) { const v = b[f.k]; if (v === undefined || isMasked(v)) continue; o[f.k] = String(v).trim().slice(0, 300); }
+  for (const f of providers[t].fields || []) if (f.required && !o[f.k]) return { missing: f.l };
+  return o; };
+app.get('/api/gateways', auth, needDonors, (req, res) => res.json({ list: db.prepare('SELECT * FROM gateways WHERE user_id=? ORDER BY id DESC').all(req.user.oid).map(gwOut),
+  types: Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k) && k !== 'test').map(([k, v]) => ({ k, name: v.label || k, fields: v.fields || [] })) }));
+app.post('/api/gateways', auth, needDonors, (req, res) => {
+  if (req.user.sub) return bad(res, 'auth', 403);
+  const b = req.body || {}, cfg = gwClean(b.provider || {}); if (!cfg) return bad(res, 'נא לבחור ספק סליקה'); if (cfg.missing) return bad(res, 'חסר: ' + cfg.missing);
+  if (db.prepare('SELECT COUNT(*) n FROM gateways WHERE user_id=?').get(req.user.oid).n >= 20) return bad(res, 'עד 20 חיבורים שמורים');
+  const r = db.prepare('INSERT INTO gateways(user_id,name,cfg) VALUES(?,?,?)').run(req.user.oid, String(b.name || '').trim().slice(0, 60) || (providers[cfg.type].label || cfg.type), provEnc(cfg));
+  ev(req, 'gateway.add', { level: 'warn', msg: provSummary(cfg) }); res.json({ ok: true, id: r.lastInsertRowid });
+});
+app.put('/api/gateways/:id', auth, needDonors, (req, res) => {
+  if (req.user.sub) return bad(res, 'auth', 403);
+  const g = db.prepare('SELECT * FROM gateways WHERE id=? AND user_id=?').get(req.params.id, req.user.oid); if (!g) return bad(res, 'not found', 404);
+  const b = req.body || {}, cfg = gwClean(b.provider || {}, PV_(g.cfg)); if (!cfg) return bad(res, 'נא לבחור ספק סליקה'); if (cfg.missing) return bad(res, 'חסר: ' + cfg.missing);
+  db.prepare('UPDATE gateways SET name=?, cfg=? WHERE id=?').run(String(b.name || g.name).trim().slice(0, 60), provEnc(cfg), g.id);
+  ev(req, 'gateway.change', { level: 'warn', msg: provSummary(cfg) }); res.json({ ok: true });
+});
+app.delete('/api/gateways/:id', auth, needDonors, (req, res) => { if (req.user.sub) return bad(res, 'auth', 403); db.prepare('DELETE FROM gateways WHERE id=? AND user_id=?').run(req.params.id, req.user.oid); res.json({ ok: true }); });
+// keep the connection a campaign already has, under a name
+app.post('/api/gateways/from/:cid', auth, needDonors, (req, res) => {
+  if (req.user.sub) return bad(res, 'auth', 403);
+  const c = db.prepare('SELECT * FROM campaigns WHERE id=? AND user_id=?').get(req.params.cid, req.user.oid); if (!c) return bad(res, 'not found', 404);
+  const cfg = PV_(c.provider); if (!cfg.type || cfg.type === 'test' || NO_MANUAL.includes(cfg.type)) return bad(res, 'לקמפיין הזה עוד אין ספק סליקה מחובר');
+  if (db.prepare('SELECT * FROM gateways WHERE user_id=?').all(req.user.oid).some(g => gwFp(PV_(g.cfg)) === gwFp(cfg))) return bad(res, 'החיבור הזה כבר שמור אצלכם');
+  const r = db.prepare('INSERT INTO gateways(user_id,name,cfg) VALUES(?,?,?)').run(req.user.oid, String((req.body || {}).name || '').trim().slice(0, 60) || ((providers[cfg.type] || {}).label || cfg.type), provEnc(cfg));
+  res.json({ ok: true, id: r.lastInsertRowid });
+});
+
+// ---- messages that go out by themselves (subscription only) ----
+try { db.exec("CREATE TABLE IF NOT EXISTS dauto_cfg(org INTEGER PRIMARY KEY, cfg TEXT DEFAULT '{}')"); db.exec("CREATE TABLE IF NOT EXISTS dauto_log(org INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL, created TEXT DEFAULT (datetime('now')), PRIMARY KEY(org,kind,ref))"); } catch { }
+const DAUTO = {
+  welcome: ['ברוכים הבאים לתורם חדש', 'יום אחרי התרומה הראשונה של תורם', '{שם}, שמחים שהצטרפת אלינו', 'שלום {שם},\n\nאתמול תרמת לנו בפעם הראשונה, ורצינו להגיד תודה אישית.\n\nכל תרומה אצלנו הולכת ישר לעשייה, ונשמח לעדכן אותך מדי פעם במה שהיא מאפשרת.\n\nתודה שבחרת להיות חלק,\n{עמותה}'],
+  ending: ['הוראת קבע לפני סיום', 'כשנשאר להוראת הקבע חיוב אחד', '{שם}, הוראת הקבע שלך מסתיימת בקרוב', 'שלום {שם},\n\nהוראת הקבע שלך אצלנו עומדת להסתיים בחודש הבא. התרומה הקבועה שלך היא מה שמאפשר לנו לתכנן קדימה, ואנחנו מודים לך עליה מאוד.\n\nנשמח אם תבחר/י לחדש אותה. אפשר פשוט להשיב למייל הזה ונחזור אליך.\n\nתודה על כל מה שנתת,\n{עמותה}'],
+  anniv: ['שנה לתרומה הראשונה', 'ביום השנה לתרומה הראשונה של תורם', '{שם}, עברה שנה', 'שלום {שם},\n\nהיום לפני שנה תרמת לנו בפעם הראשונה. רצינו לעצור רגע ולהגיד תודה שהיית איתנו מההתחלה.\n\nמאז תרמת לנו {סכום}, וזה נמצא בכל מה שעשינו השנה.\n\nבהערכה,\n{עמותה}'],
+  holiday: ['ברכת חג לכל התורמים', 'יום לפני כל חג, לכל התורמים', '', ''],
+};
+const dautoCfg = oid => J((db.prepare('SELECT cfg FROM dauto_cfg WHERE org=?').get(oid) || {}).cfg);
+app.get('/api/dbook/auto', auth, needDonors, (req, res) => { const cfg = dautoCfg(req.user.oid); const h = nextHoliday();
+  res.json({ mailOn: mail.enabled(), next: h ? { name: h.name, days: h.days, now: h.now } : null, items: Object.entries(DAUTO).map(([k, [label, when, subject, text]]) => ({ k, label, when, on: !!(cfg[k] || {}).on, subject: (cfg[k] || {}).subject || subject, text: (cfg[k] || {}).text || text, editable: k !== 'holiday',
+    sent: db.prepare('SELECT COUNT(*) n FROM dauto_log WHERE org=? AND kind=?').get(req.user.oid, k).n })) }); });
+app.put('/api/dbook/auto', auth, needDonors, (req, res) => {
+  if (req.user.sub) return bad(res, 'auth', 403);
+  const b = req.body || {}, cfg = dautoCfg(req.user.oid);
+  for (const k of Object.keys(DAUTO)) if (b[k]) { const x = b[k]; const t = String(x.text || '').slice(0, 3000); if (/\[[^\]]+\]/.test(t)) return bad(res, 'בהודעה אוטומטית אי אפשר להשאיר סוגריים מרובעים שמחכים למילוי');
+    cfg[k] = { on: !!x.on, subject: String(x.subject || '').slice(0, 140), text: t }; }
+  db.prepare('INSERT INTO dauto_cfg(org,cfg) VALUES(?,?) ON CONFLICT(org) DO UPDATE SET cfg=excluded.cfg').run(req.user.oid, JSON.stringify(cfg)); res.json({ ok: true });
+});
+// The runner. Once an hour, in daytime Israel hours, never on Shabbat. Every message is logged before it
+// is sent, under a key that can exist only once, so nothing is ever sent to the same person twice.
+async function dautoRun() {
+  if (!mail.enabled()) return;
+  const il = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })), hr = il.getHours(), wd = il.getDay();
+  if (hr < 9 || hr >= 20 || wd === 6 || (wd === 5 && hr >= 14)) return;
+  const today = ymd(il), yest = ymd(new Date(il.getTime() - 864e5)), h = nextHoliday();
+  const mark = db.prepare('INSERT OR IGNORE INTO dauto_log(org,kind,ref) VALUES(?,?,?)');
+  for (const row of db.prepare('SELECT org,cfg FROM dauto_cfg').all()) {
+    try {
+      const cfg = J(row.cfg); if (!Object.values(cfg).some(x => x && x.on)) continue;
+      const u = db.prepare('SELECT * FROM users WHERE id=?').get(row.org); if (!u || u.blocked || !planActive(u)) continue;
+      const { rows, out } = donorAudience(row.org), org = u.org_name || u.org || '', can = d => d.email && !out.has(d.k); let budget = 300;
+      const go = async (kind, d, ref, subject, text) => { if (budget <= 0 || !can(d) || !mark.run(row.org, kind, ref).changes) return; budget--;
+        try { await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, CANON, row.org), replyTo: u.email }); } catch { } await new Promise(z => setTimeout(z, 150)); };
+      const T = k => [(cfg[k] || {}).subject || DAUTO[k][2], (cfg[k] || {}).text || DAUTO[k][3]];
+      if ((cfg.welcome || {}).on) for (const d of rows.filter(d => d.gifts === 1 && String(d.first_at || '').slice(0, 10) === yest)) await go('welcome', d, d.k, ...T('welcome'));
+      if ((cfg.anniv || {}).on) for (const d of rows.filter(d => { const f = String(d.first_at || '').slice(0, 10); return f && f.slice(0, 4) < today.slice(0, 4) && f.slice(5) === today.slice(5); })) await go('anniv', d, d.k + '|' + today.slice(0, 4), ...T('anniv'));
+      if ((cfg.ending || {}).on) { const by = Object.fromEntries(rows.map(d => [d.k, d])); for (const o of standingOrders(row.org).filter(o => !o.ended && o.left === 1)) if (by[o.k]) await go('ending', by[o.k], 'o' + o.id, ...T('ending')); }
+      if ((cfg.holiday || {}).on && h && (h.days === 1 || (h.days === 2 && wd === 5))) for (const d of rows) await go('holiday', d, h.name + '|' + today.slice(0, 4) + '|' + d.k, `${h.wish} מ{עמותה}`, `שלום {שם},\n\n${h.body}\n\n{עמותה}`);
+    } catch (e) { console.error('dauto', row.org, e.message); }
+  }
+}
+setInterval(() => dautoRun().catch(() => { }), 3600e3); setTimeout(() => dautoRun().catch(() => { }), 90e3);
 app.get('/api/admin/payments', auth, admOnly, (_, res) => res.json(db.prepare("SELECT p.*, u.email, u.org_name, u.org, c.title FROM payments p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN campaigns c ON c.id=p.campaign_id ORDER BY p.status='pending' DESC, p.id DESC LIMIT 200").all()));
 app.post('/api/admin/payments/:id', auth, admOnly, (req, res) => {
   const pay = db.prepare('SELECT * FROM payments WHERE id=?').get(req.params.id); if (!pay) return bad(res, 'not found', 404);
@@ -758,6 +838,7 @@ const PROV_ID_KEYS = ['companyId', 'mosadId', 'apiValid', 'pageCode', 'userId', 
 const provSummary = cfg => Object.entries(cfg || {}).filter(([k, v]) => v && (PROV_ID_KEYS.includes(k) || k === 'type')).map(([k, v]) => k + ': ' + String(v).slice(0, 80)).join(' · ');
 app.put('/api/campaigns/:id', auth, own, (req, res) => {
   const b = req.body || {}; const c = req.c; if (req.user.sub) delete b.provider;
+  if (b.gateway_id && !req.user.sub) { const g = db.prepare('SELECT * FROM gateways WHERE id=? AND user_id=?').get(+b.gateway_id, req.user.role === 'admin' ? c.user_id : req.user.oid); if (!g) return bad(res, 'החיבור השמור לא נמצא', 404); b.provider = PV_(g.cfg); }
   if (b.provider && NO_MANUAL.includes(b.provider.type)) return bad(res, 'אפשר לחבר רק ספק סליקה עם חיבור API מאומת. תרומות במזומן מוסיפים מהניהול (תרומות ← הוספת תרומה).');
   if (b.end_at && c.live_at && (c.status === 'live')) { const L = campLimit(c); if (L && String(b.end_at).slice(0, 16) > L.maxEnd) return bad(res, `בתוכנית קמפיין חד-פעמי הקמפיין יכול להיות באוויר עד חודשיים – כלומר עד ${L.maxEnd.slice(8, 10)}.${L.maxEnd.slice(5, 7)}.${L.maxEnd.slice(0, 4)}. במנוי שנתי אין הגבלה.`); }
   if (req.user.role !== 'admin' && b.settings && typeof b.settings === 'object') { for (const k of ADMIN_KEYS) delete b.settings[k]; }

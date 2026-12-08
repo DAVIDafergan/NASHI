@@ -873,6 +873,75 @@ a.och{text-decoration:none}
 .dseg b,.dseg small{position:relative;z-index:1}
 .dseg.on{border-color:var(--c1);box-shadow:inset 0 0 0 1px var(--c1)}
 #dmSend:not(:disabled){background:linear-gradient(135deg,#5b3df5,#0ea5b7);border-color:transparent}
+/* ---- one visual layer for every screen: the colours and the movement of the home page ---- */
+.t-violet{--c1:#7c5cff;--c2:#b8a8ff;--tb:#f4f1ff}.t-cyan{--c1:#0891b2;--c2:#67d8ef;--tb:#e8f9fd}.t-green{--c1:#0f9d58;--c2:#7ddc9b;--tb:#eafaf0}
+.t-gold{--c1:#c98a04;--c2:#f6c84c;--tb:#fff8e1}.t-amber{--c1:#e0650b;--c2:#fbb040;--tb:#fff3e6}.t-pink{--c1:#d6336c;--c2:#f9a8c4;--tb:#ffeef4}
+.top h1::after{content:"";display:block;width:46px;height:4px;border-radius:4px;margin-top:9px;background:var(--grad)}
+.anav a.on::after{content:"";position:absolute;inset:auto 14px 4px 14px;height:3px;border-radius:3px;background:var(--grad)}
+#content .ov>.card.stat:not(.hl),#content .hk>.hkc:not(.dark){position:relative;overflow:hidden;--c1:#7c5cff;--c2:#b8a8ff}
+#content .ov>.card.stat:not(.hl)::after,#content .hk>.hkc:not(.dark)::after{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+#content .ov>.card.stat:nth-child(4n+2),#content .hk>.hkc:nth-child(4n+2){--c1:#0891b2;--c2:#67d8ef}
+#content .ov>.card.stat:nth-child(4n+3),#content .hk>.hkc:nth-child(4n+3){--c1:#0f9d58;--c2:#7ddc9b}
+#content .ov>.card.stat:nth-child(4n),#content .hk>.hkc:nth-child(4n){--c1:#e0650b;--c2:#fbb040}
+#content.gxIn{animation:none}
+#content.gxIn>*{animation:gxRise .5s cubic-bezier(.22,1,.36,1) backwards}
+#content.gxIn>*:nth-child(2){animation-delay:60ms}#content.gxIn>*:nth-child(3){animation-delay:120ms}#content.gxIn>*:nth-child(4){animation-delay:180ms}#content.gxIn>*:nth-child(n+5){animation-delay:240ms}
+@keyframes gxRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.fxhero{position:relative;overflow:hidden;border-radius:20px;padding:22px 24px;margin-bottom:16px;color:#fff;background:linear-gradient(120deg,#2a1f6b,#5b3df5 45%,#0ea5b7)}
+.fxhero::after{content:"";position:absolute;inset:-60% -10% auto auto;width:60%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(163,255,111,.45),transparent 65%);animation:fxFloat 9s ease-in-out infinite alternate}
+.fxhero b{position:relative;z-index:1;display:block;font-size:20px;font-weight:900}.fxhero p{position:relative;z-index:1;margin:6px 0 0;max-width:60ch;line-height:1.65;color:#e4e1ff;font-size:14.5px}
+@keyframes fxFloat{to{transform:translate(-18%,22%) scale(1.15)}}
+/* my campaigns */
+.mcsum{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.mcs{position:relative;overflow:hidden;border-radius:18px;padding:16px 18px;background:var(--tb)}
+.mcs::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+.mcs b{display:block;font-size:28px;font-weight:900;line-height:1.15;font-family:var(--fh)}.mcs span{font-size:13px;color:#55504a}
+.mcbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.mcbar .dchip i{font-style:normal;opacity:.6;font-weight:600;margin-inline-start:2px}.mcbar input{flex:0 1 240px;min-width:0}
+.mcg{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:16px}
+.mc{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:20px;overflow:hidden;min-width:0;box-shadow:var(--sh);transition:transform .2s,box-shadow .2s;animation:gxRise .55s cubic-bezier(.22,1,.36,1) backwards;animation-delay:var(--d,0ms)}
+.mc:hover{transform:translateY(-4px);box-shadow:0 22px 40px -26px rgba(91,61,245,.55)}
+.mcv{position:relative;display:block;aspect-ratio:16/9;background:linear-gradient(135deg,#5b3df5,#22d3ee 60%,#a3ff6f) center/cover}
+.mc.test .mcv:not([style]){background-image:linear-gradient(135deg,#c98a04,#f6c84c)}.mc.ended .mcv:not([style]){background-image:linear-gradient(135deg,#57534e,#a8a29e)}
+.mcv>.mcl{position:absolute;inset:0;display:grid;place-items:center;font-size:54px;font-weight:900;color:rgba(255,255,255,.9)}
+.mcv .tag{position:absolute;top:10px;inset-inline-start:10px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.mcb{display:grid;gap:9px;padding:14px 16px 16px;flex:1;align-content:start}
+.mct{font-size:17px;font-weight:800;color:var(--ink);text-decoration:none;line-height:1.3;overflow-wrap:anywhere}
+.mcn{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.mcn b{font-size:21px;font-weight:900;font-family:var(--fh)}.mcn span{font-size:13px;color:var(--mut)}.mcn em{font-style:normal;margin-inline-start:auto;font-weight:800;font-size:14px;color:var(--p2)}
+.mcm{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut)}.mcm .up{color:var(--ok);font-weight:700}
+.mca{display:flex;gap:7px;flex-wrap:wrap;margin-top:4px}.mca .b{flex:1 0 auto;justify-content:center;text-align:center}
+.mcnew{align-items:center;justify-content:center;gap:4px;min-height:230px;padding:20px;border:2px dashed #cfc7f5;background:#faf9ff;box-shadow:none;cursor:pointer;font:inherit;color:var(--ink);text-align:center}
+.mcnew span{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--grad);font-size:28px;font-weight:700;color:#0e0f14;margin-bottom:6px}
+.mcnew b{font-size:16.5px}.mcnew small{font-size:12.5px;color:var(--mut);max-width:26ch;line-height:1.5}
+/* saved clearing connections */
+.gwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-bottom:16px}
+.gw{position:relative;overflow:hidden;display:grid;gap:12px;align-content:start;background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px 18px 16px;box-shadow:var(--sh);animation:gxRise .55s cubic-bezier(.22,1,.36,1) backwards;animation-delay:var(--d,0ms)}
+.gw::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+.gwh{display:flex;gap:12px;align-items:center}.gwi{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2))}.gwi svg{width:24px;height:24px}
+.gwh b{display:block;font-size:17px;font-weight:800;overflow-wrap:anywhere}.gwh small{font-size:13px;color:var(--mut)}
+.gwid{font-size:12.5px;background:var(--tb);border-radius:10px;padding:7px 10px;text-align:start;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.gwu{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px;color:var(--mut)}.gwu a{background:#f3f1ee;border-radius:999px;padding:3px 10px;color:var(--ink);text-decoration:none;font-weight:600}.gwu a:hover{background:var(--tb)}
+.gwa{display:flex;gap:8px}.gwhow ul{margin:0;padding-inline-start:18px;display:grid;gap:8px;line-height:1.65;font-size:14.5px}
+.gwpick{display:grid;gap:8px;padding:14px;margin-bottom:14px;border-radius:16px;background:linear-gradient(135deg,#f4f1ff,#e8f9fd)}.gwpick>b{font-size:14.5px}.gwpick>span{font-size:13px;color:#55504a;line-height:1.6}
+.gwpl{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.gwp{display:grid;gap:2px;text-align:start;padding:10px 12px;border-radius:12px;border:1.5px solid transparent;background:#fff;font:inherit;color:var(--ink);cursor:pointer;min-height:48px;transition:border-color .15s,transform .15s}
+.gwp:hover:not(:disabled){border-color:var(--p);transform:translateY(-1px)}.gwp b{font-size:14.5px;overflow-wrap:anywhere}.gwp small{font-size:12px;color:var(--mut)}
+.gwp.on{border-color:var(--ok);cursor:default}.gwp.on small{color:var(--ok);font-weight:700}.gwpa{display:flex;gap:8px;flex-wrap:wrap}
+/* automatic messages */
+.aug{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
+.au{position:relative;overflow:hidden;display:grid;gap:10px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:20px 18px 16px;box-shadow:var(--sh);animation:gxRise .55s cubic-bezier(.22,1,.36,1) backwards;animation-delay:var(--d,0ms);transition:background .25s}
+.au::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--c1),var(--c2));opacity:.35;transition:opacity .25s}
+.au.on,.au.t-green{background:var(--tb)}.au.on::before,.au.t-green::before{opacity:1}
+.auh{display:flex;gap:12px;align-items:center}.auh>div{flex:1;min-width:0}.auh b{display:block;font-size:16px;font-weight:800}.auh small{font-size:13px;color:#55504a}
+.aui{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:800;background:linear-gradient(135deg,var(--c1),var(--c2))}
+.aup{margin:0;font-size:13.5px;line-height:1.65;color:#55504a}
+.aued summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--c1);list-style:none;min-height:32px;display:flex;align-items:center}.aued summary::-webkit-details-marker{display:none}.aued[open] summary{margin-bottom:8px}.aued label{margin-bottom:8px}
+.tgl{flex:none;position:relative;width:52px;height:30px;cursor:pointer}.tgl input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.tgl i{position:absolute;inset:0;border-radius:999px;background:#d6d3d1;transition:background .2s}.tgl i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.tgl input:checked+i{background:linear-gradient(135deg,var(--c1),var(--c2))}.tgl input:checked+i::after{transform:translateX(-22px)}[dir=ltr] .tgl input:checked+i::after{transform:translateX(22px)}
+.tgl input:focus-visible+i{outline:2px solid var(--p);outline-offset:2px}
+@media(max-width:760px){.mcsum{grid-template-columns:1fr 1fr}.mcsum .mcs:last-child{grid-column:1/-1}.mcs b{font-size:24px}.mcg,.gwg,.aug{grid-template-columns:1fr}.mcbar input{flex:1 1 100%}.fxhero{padding:18px}}
+@media(prefers-reduced-motion:reduce){#content.gxIn>*,.mc,.gw,.au,.fxhero::after{animation:none}.mc:hover,.gwp:hover{transform:none}}
 </style>
 </head>
 <body>
@@ -925,7 +994,9 @@ a.och{text-decoration:none}
 <aside id="side">
   <div class="logo"><img src="/logo.svg" alt="" style="width:30px;height:30px"><span dir="ltr" class="wmk">Give<b>IL</b></span> <small>ניהול</small></div>
   <a href="#/" data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>דף הבית</a>
+  <a href="#/camps" data-p="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="4" width="7.5" height="7.5" rx="2"/><rect x="3" y="14" width="7.5" height="6.5" rx="2"/><rect x="13.5" y="14" width="7.5" height="6.5" rx="2"/></svg>הקמפיינים שלי</a>
   <a href="#/donors" data-p="donors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>תורמים</a>
+  <a href="#/gateways" data-p="gateways" id="gwNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10.5h20"/><path d="M15 15h3"/><path d="M9.5 3.5l2.5-2 2.5 2"/></svg>חיבורי סליקה</a>
   <div id="campNav" hidden>
     <div class="sec">קמפיין</div><div class="camp" id="campName"></div>
     <a data-p="c/overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 15l5-5 4 4 7-7"/></svg>סקירה חיה</a>
@@ -1022,7 +1093,7 @@ $('#rEnter').onclick=()=>welcomeHome();
 function welcomeHome(){const f=($('#rName').value||'').trim().split(' ')[0];$('#gxWelT').textContent=`ברוכים הבאים${f?', '+f:''} 🎉`;$('#gxWel').classList.add('on');history.replaceState(null,'','/app#/');const t0=Date.now();Promise.resolve(boot()).finally(()=>setTimeout(()=>{$('#gxWel').classList.remove('on');setTimeout(()=>toast('החשבון נפתח – בואו נפתח את הקמפיין הראשון'),500)},Math.max(0,1700-(Date.now()-t0))))}
 // page swap: skeleton only if loading is slow, then a soft fade-in
 let GXSK=null,GXMO=null;function gxSkel(){clearTimeout(GXSK);GXMO?.disconnect();const c=$('#content');if(!c)return;GXMO=new MutationObserver(()=>{clearTimeout(GXSK);GXMO.disconnect()});GXMO.observe(c,{childList:true,subtree:true});GXSK=setTimeout(()=>{GXMO.disconnect();c.innerHTML='<div class="gxSk"><i></i><i></i><i></i></div>'},180)}
-function gxShow(){clearTimeout(GXSK);const c=$('#content');if(!c)return;c.classList.remove('gxIn');void c.offsetWidth;c.classList.add('gxIn')}
+function gxShow(){clearTimeout(GXSK);const c=$('#content');if(!c)return;c.classList.remove('gxIn');void c.offsetWidth;c.classList.add('gxIn');fxCount()}
 $('#rOrgNum').addEventListener('input',e=>{const d=e.target.value.replace(/\D/g,'');if(d.length===9&&d!==e.target.dataset.lk){e.target.dataset.lk=d;$('#rLookup').click()}});
 $('#rLookup').onclick=async()=>{const n=$('#rOrgNum').value.replace(/\D/g,'');const r=$('#rOrgRes');r.hidden=false;r.className='vorg';r.innerHTML='<span class="vwait">בודקים מול רשם העמותות…</span>';try{const j=await api('/org-lookup?number='+n);if(!j.found){r.innerHTML='<b>לא נמצאה עמותה עם המספר הזה</b><span>בדקו את המספר (9 ספרות, מתחיל ב-58). אפשר להמשיך – נאמת ידנית.</span>';return}r.className='vorg '+(j.active?'ok':'');r.innerHTML=`<b>${esc(j.name)}</b><span>${esc(j.status)}${j.city?' · '+esc(j.city):''}${j.field?' · '+esc(j.field):''}</span>`;if(!$('#rOrg').value.trim())$('#rOrg').value=j.name;if(!$('#rCity').value&&j.city)$('#rCity').value=j.city}catch(e){r.innerHTML='<b>לא הצלחנו לבדוק כרגע</b><span>'+esc(e.message)+'</span>'}};
 $('#rOrgNum').addEventListener('change',()=>{if($('#rOrgNum').value.replace(/\D/g,'').length===9)$('#rLookup').click()});
@@ -1101,7 +1172,7 @@ function drawer(on){$('#side').classList.toggle('open',on);$('#bk').classList.to
 const TABPERM={basic:'edit',design:'edit',levels:'edit',settings:'edit',donations:'donations',teams:'teams',messages:'messages',payment:'_owner',event:'donations'};
 const tabOk=k=>!U||!U.sub||!TABPERM[k]||!!U.sub[TABPERM[k]];
 const SHORT={overview:'סקירה',basic:'פרטים',design:'עיצוב',levels:'כפתורים',settings:'הגדרות',donations:'תרומות',teams:'שגרירים',payment:'סליקה',messages:'הודעות',share:'שיתוף',event:'אירוע'};
-async function route(){const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
+async function route(){{const g=$('#gwNav');if(g)g.hidden=!!(U&&U.sub)}const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
   if(a==='c'&&b){if(!C||C.id!=+b)C=await api('/campaigns/'+b);$('#campNav').hidden=false;$('#campName').textContent=C.title;campSwitch();{const run=C.status==='live'||C.status==='ended',r=$('#grpRun'),b=$('#grpBuild');if(run)r.parentNode.insertBefore(r,b);else b.parentNode.insertBefore(b,r)}$$('#campNav a').forEach(x=>{x.href=`#/c/${C.id}/${x.dataset.p.split('/')[1]}`;x.classList.toggle('on',x.dataset.p==='c/'+(c||'overview'))});
     const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;buildCtabs(cur);
     gxSkel();return Promise.resolve((pages['c_'+cur]||pages.c_overview)()).then(gxShow).then(()=>tourAuto(pages['c_'+cur]?cur:'overview'))}
@@ -1227,6 +1298,109 @@ function newCamp(){
   modal(`<h3>קמפיין חדש</h3><div class="grid"><label>שם הקמפיין<input id="nTitle" placeholder="למשל: בונים את בית המדרש"></label><div class="row"><label>יעד (₪)<input id="nGoal" type="number" value="100000"></label></div><div class="row"><label>התחלה<input id="nStart" type="datetime-local" value="${toLocal(new Date())}"></label><label>סיום<input id="nEnd" type="datetime-local" value="${toLocal(new Date(Date.now()+2*864e5))}"></label></div><div class="row"><button class="b p" id="nGo">יצירה והמשך לאשף</button><button class="b" onclick="closeModal()">ביטול</button></div></div>`);
   $('#nGo').onclick=async()=>{const c=await api('/campaigns',{method:'POST',body:{title:$('#nTitle').value,goal:$('#nGoal').value,start_at:$('#nStart').value,end_at:$('#nEnd').value}});window.oaiq?.("measure", "custom", { type: "custom" }, { custom_event_name: "campaign_created" });closeModal();C=null;location.hash=`#/c/${c.id}/basic`}}
 
+// ---- numbers that run up when a screen opens ----
+function fxCount(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+  $$('#content .stat>b,#content .hkc>b,#content .fxn').forEach(el=>{if(el.children.length)return;const m=el.textContent.match(/^(\D*)([\d,]+)(\D*)$/);if(!m)return;const to=+m[2].replace(/,/g,'');if(!to||to<2)return;
+    const t0=performance.now(),ms=700;const step=t=>{const k=Math.min(1,(t-t0)/ms),e=1-Math.pow(1-k,3);el.textContent=m[1]+fmt(Math.round(to*e))+m[3];if(k<1&&el.isConnected)requestAnimationFrame(step)};requestAnimationFrame(step)})}
+
+// ---- my campaigns: every campaign of the organisation, one card each ----
+let MCF={f:'',q:''};
+pages.camps=async()=>{setTop('הקמפיינים שלי','כל הקמפיינים של העמותה במקום אחד',U.sub?'':`<button class="b p" onclick="newCamp()">+ קמפיין חדש</button>`);
+  const H=await api('/home');const L=H.campaigns;window._MCL=L;
+  if(!L.length){$('#content').innerHTML=U.sub?'<div class="card empty"><b>עוד אין לכם גישה לקמפיינים</b>מנהל החשבון בעמותה יכול לפתוח לכם גישה.</div>':`<div class="card empty"><b>עדיין אין קמפיינים</b>בלחיצה אחת פותחים קמפיין, והאשף מלווה אתכם עד העלייה לאוויר.<br><br><button class="b p" onclick="newCamp()">+ הקמפיין הראשון שלי</button></div>`;return}
+  const grp=c=>c.status==='live'?'live':c.status==='ended'?'ended':'test';const n=k=>L.filter(c=>grp(c)===k).length;
+  const raised=L.filter(c=>grp(c)!=='test').reduce((a,c)=>a+(+c.stats.total||0),0);
+  if(MCF.f&&!n(MCF.f))MCF.f='';
+  $('#content').innerHTML=`<div class="mcsum"><div class="mcs t-violet"><b class="fxn">${L.length}</b><span>קמפיינים</span></div><div class="mcs t-green"><b class="fxn">${n('live')}</b><span>באוויר עכשיו</span></div><div class="mcs t-cyan"><b class="fxn">₪${fmt(Math.round(raised))}</b><span>גויס בקמפיינים שעלו לאוויר</span></div></div>
+   <div class="mcbar"><div class="dchips" style="margin:0">${[['','הכל',L.length],['live','באוויר',n('live')],['test','בבנייה ובדיקה',n('test')],['ended','הסתיימו',n('ended')]].filter(x=>x[2]).map(([k,l,c])=>`<button type="button" class="dchip${MCF.f===k?' on':''}" data-k="${k}">${l} <i>${c}</i></button>`).join('')}</div>${L.length>6?`<input id="mcq" type="search" placeholder="חיפוש קמפיין" value="${esc(MCF.q)}">`:''}</div>
+   <div class="mcg" id="mcg"></div>`;
+  $$('.mcbar .dchip').forEach(b=>b.onclick=()=>{MCF.f=b.dataset.k;$$('.mcbar .dchip').forEach(x=>x.classList.toggle('on',x===b));mcDraw()});
+  if($('#mcq'))$('#mcq').oninput=e=>{MCF.q=e.target.value;mcDraw()};
+  mcDraw()};
+function mcDraw(){const el=$('#mcg');if(!el)return;const grp=c=>c.status==='live'?'live':c.status==='ended'?'ended':'test';const q=MCF.q.trim().toLowerCase();
+  const L=(window._MCL||[]).filter(c=>(!MCF.f||grp(c)===MCF.f)&&(!q||String(c.title||'').toLowerCase().includes(q)));
+  el.innerHTML=L.map((c,i)=>{const cs=SYM[c.currency]||'₪',pct=Math.min(100,c.stats.pct||0);
+    return `<article class="mc ${grp(c)}" style="--d:${Math.min(i,8)*55}ms">
+     <a class="mcv" href="#/c/${c.id}/overview" ${c.cover?`style="background-image:url('${esc(c.cover)}')"`:''} aria-label="${esc(c.title)}">${c.cover?'':`<span class="mcl">${esc(String(c.title||'ק').trim()[0]||'ק')}</span>`}${st(c.status)}</a>
+     <div class="mcb"><a class="mct" href="#/c/${c.id}/overview">${esc(c.title)}</a>
+      <div class="mcn"><b>${cs}${fmt(c.stats.total)}</b><span>מתוך ${cs}${fmt(c.goal)}</span><em>${c.stats.pct||0}%</em></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="mcm"><span>${fmt(c.stats.count||0)} תורמים</span>${c.today&&c.today.n?`<span class="up">היום +${cs}${fmt(c.today.s)}</span>`:''}</div>
+      <div class="mca"><a class="b s p" href="#/c/${c.id}/overview">ניהול</a>${tabOk('basic')?`<a class="b s" href="#/c/${c.id}/basic">עריכה</a>`:''}<a class="b s" href="/c/${esc(c.slug)}" target="_blank" rel="noopener">הדף ↗</a></div></div></article>`}).join('')
+   +(U.sub||MCF.f||q?'':`<button type="button" class="mc mcnew" onclick="newCamp()"><span>+</span><b>קמפיין חדש</b><small>נפתח במצב בדיקה, והאשף מלווה עד העלייה לאוויר</small></button>`)
+   ||'<div class="card empty" style="grid-column:1/-1">לא נמצא קמפיין מתאים</div>'}
+
+// ---- saved clearing connections: connect a provider once, choose it in every campaign ----
+let GW=null;const GWT=['violet','cyan','green','gold','pink','amber'];
+const gwLocked=()=>`<div class="card" style="text-align:center;padding:34px 20px">
+  <h3 style="margin:0 0 6px">חיבורי סליקה שמורים כלולים במנוי השנתי</h3>
+  <p class="muted" style="max-width:54ch;margin:0 auto 16px;line-height:1.75">במנוי השנתי מחברים את ספק הסליקה של העמותה פעם אחת, ובכל קמפיין חדש בוחרים אותו בלחיצה במקום להקליד את הפרטים מחדש. בלי מנוי ממשיכים לחבר את הסליקה בתוך כל קמפיין, בדיוק כמו היום.</p>
+  <div class="acts" style="justify-content:center"><a class="b p" href="#/account?t=bill">למעבר למנוי השנתי</a></div></div>`;
+pages.gateways=async()=>{if(U.sub){location.hash='#/';return}
+  setTop('חיבורי סליקה','מחברים ספק סליקה פעם אחת, ובוחרים אותו בכל קמפיין');
+  const F=$('#content');const r=await fetch('/api/gateways');const d=await r.json().catch(()=>({}));
+  if(r.status===402){F.innerHTML=gwLocked();return}
+  if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
+  GW=d;setTop('חיבורי סליקה','מחברים ספק סליקה פעם אחת, ובוחרים אותו בכל קמפיין',`<button class="b p" onclick="gwForm()">+ חיבור חדש</button>`);
+  F.innerHTML=(d.list.length?`<div class="gwg">${d.list.map((g,i)=>`<article class="gw t-${GWT[i%GWT.length]}" style="--d:${i*60}ms">
+      <div class="gwh"><span class="gwi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5.5" width="20" height="13" rx="2.5"/><path d="M2 10h20M6 14.5h4"/></svg></span><div><b>${esc(g.name)}</b><small>${esc(g.typeName)}</small></div></div>
+      ${g.summary?`<div class="gwid" dir="ltr">${esc(g.summary)}</div>`:''}
+      <div class="gwu">${g.used.length?`<span>מחובר ל-${g.used.length===1?'קמפיין אחד':g.used.length+' קמפיינים'}</span>${g.used.map(u=>`<a href="#/c/${u.id}/payment">${esc(u.title)}</a>`).join('')}`:'<span>עוד לא נבחר באף קמפיין</span>'}</div>
+      <div class="gwa"><button type="button" class="b s" onclick="gwForm(${g.id})">עריכה</button><button type="button" class="b s" onclick="gwDel(${g.id})">מחיקה</button></div></article>`).join('')}</div>`
+    :`<div class="card empty"><b>עוד אין חיבורים שמורים</b>מוסיפים את ספק הסליקה של העמותה פעם אחת, ומאותו רגע בוחרים אותו בכל קמפיין בלחיצה.<br><br><button class="b p" onclick="gwForm()">+ חיבור חדש</button> <button class="b" onclick="gwFromCamp()">שמירת חיבור מקמפיין קיים</button></div>`)
+   +`<div class="card gwhow"><h3>איך זה עובד</h3><ul><li><b>מחברים פעם אחת.</b> מזינים כאן את פרטי החיבור שקיבלתם מספק הסליקה. הפרטים הסודיים נשמרים מוצפנים ולא מוצגים שוב.</li><li><b>בוחרים בכל קמפיין.</b> בלשונית "סליקה" של הקמפיין מופיעים החיבורים השמורים, ולחיצה אחת מחברת.</li><li><b>אותה בדיקת אבטחה.</b> גם חיבור שנבחר מהרשימה נבדק לפני העלייה לאוויר, כדי לוודא שהחשבון רשום על שם העמותה. בקמפיין שכבר באוויר אי אפשר להחליף סליקה.</li></ul>${d.list.length?`<div class="acts" style="margin-top:12px"><button class="b s" onclick="gwFromCamp()">שמירת חיבור מקמפיין קיים</button></div>`:''}</div>`};
+function gwForm(id){const g=id?GW.list.find(x=>x.id===id):null;const types=GW.types;
+  modal(`<h3>${g?'עריכת חיבור':'חיבור סליקה חדש'}</h3><div class="grid">
+    <label>שם לחיבור<input id="gwName" maxlength="60" value="${esc(g?g.name:'')}" placeholder="למשל: החשבון הראשי של העמותה"></label>
+    <label>ספק הסליקה<select id="gwType" ${g?'disabled':''}>${types.map(t=>`<option value="${t.k}" ${g&&g.type===t.k?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <div class="grid" id="gwFields"></div>
+    ${g?'<div class="hint">שדה סודי שנשאר כמו שהוא לא ישתנה. כדי להחליף אותו מקלידים ערך חדש.</div>':''}
+    <div class="err" id="gwErr"></div><div class="row"><button class="b p" id="gwGo">${g?'שמירה':'שמירת החיבור'}</button><button class="b" onclick="closeModal()">ביטול</button></div></div>`);
+  const draw=()=>{const t=types.find(x=>x.k===$('#gwType').value)||{fields:[]};$('#gwFields').innerHTML=t.fields.map(f=>`<label>${esc(f.l||f.k)}<input data-gf="${esc(f.k)}" dir="ltr" autocomplete="off" spellcheck="false" value="${esc(g&&g.type===t.k&&g.cfg[f.k]!=null?g.cfg[f.k]:'')}">${f.h?`<span class="small muted" style="font-weight:400">${esc(f.h)}</span>`:''}</label>`).join('')||'<div class="small muted">לספק הזה אין פרטים למילוי.</div>'};
+  $('#gwType').onchange=draw;draw();
+  $('#gwGo').onclick=async()=>{const provider={type:$('#gwType').value};$$('[data-gf]').forEach(i=>provider[i.dataset.gf]=i.value.trim());
+    try{await api('/gateways'+(g?'/'+g.id:''),{method:g?'PUT':'POST',body:{name:$('#gwName').value,provider}});closeModal();toast(g?'נשמר ✓':'החיבור נשמר ✓ אפשר לבחור אותו בכל קמפיין');pages.gateways()}catch(e){$('#gwErr').textContent=e.message}}}
+async function gwDel(id){const g=GW.list.find(x=>x.id===id);if(!confirm(`למחוק את החיבור "${g.name}"?\n\nקמפיינים שכבר מחוברים אליו ימשיכו לעבוד כרגיל.`))return;await api('/gateways/'+id,{method:'DELETE'});toast('החיבור נמחק');pages.gateways()}
+async function gwFromCamp(){const cs=await api('/campaigns');if(!cs.length){toast('עוד אין קמפיינים');return}
+  modal(`<h3>שמירת חיבור מקמפיין קיים</h3><p class="small muted" style="margin:-4px 0 10px">הסליקה שכבר מחוברת לקמפיין תישמר כחיבור, בלי להקליד שוב את הפרטים.</p><div class="grid">
+    <label>מאיזה קמפיין<select id="gfC">${cs.map(c=>`<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></label>
+    <label>שם לחיבור<input id="gfN" maxlength="60" placeholder="למשל: החשבון הראשי של העמותה"></label>
+    <div class="err" id="gfErr"></div><div class="row"><button class="b p" id="gfGo">שמירה</button><button class="b" onclick="closeModal()">ביטול</button></div></div>`);
+  $('#gfGo').onclick=async()=>{try{await api('/gateways/from/'+$('#gfC').value,{method:'POST',body:{name:$('#gfN').value}});closeModal();toast('החיבור נשמר ✓');pages.gateways()}catch(e){$('#gfErr').textContent=e.message}}}
+// inside a campaign's clearing tab: the saved connections, one press each
+async function gwPick(){if(!U||U.sub)return;const sel=$('#pType');if(!sel)return;const cid=C.id;
+  const r=await fetch('/api/gateways');if(!sel.isConnected||!C||C.id!==cid)return;const host=sel.closest('label');const box=document.createElement('div');box.className='gwpick';
+  if(r.status===402){box.classList.add('off');box.innerHTML=`<b>חיבורים שמורים</b><span>במנוי השנתי מחברים את ספק הסליקה פעם אחת ובוחרים אותו כאן בלחיצה, בכל קמפיין. <a href="#/gateways">לפרטים</a></span>`}
+  else if(r.ok){const d=await r.json();const cur=(C.provider||{}).type;const here=d.list.some(g=>g.used.some(u=>u.id===cid));
+    box.innerHTML=`<b>בחירה מחיבור שמור</b>`+(d.list.length?`<div class="gwpl">${d.list.map(g=>{const on=g.used.some(u=>u.id===cid);return `<button type="button" class="gwp${on?' on':''}" data-id="${g.id}" data-n="${esc(g.name)}"${on?' disabled':''}><b>${esc(g.name)}</b><small>${esc(g.typeName)}${on?' · מחובר לקמפיין הזה':''}</small></button>`}).join('')}</div>`:`<span>עוד אין חיבורים שמורים. אחרי שתחברו כאן ספק, אפשר לשמור אותו לקמפיינים הבאים.</span>`)
+      +`<div class="gwpa">${cur&&cur!=='test'&&!here?`<button type="button" class="b s" id="gwKeep">שמירת החיבור של הקמפיין הזה</button>`:''}<a class="b s" href="#/gateways">ניהול החיבורים</a></div>`}
+  else return;
+  host.parentNode.insertBefore(box,host);
+  [...box.querySelectorAll('.gwp')].forEach(b=>b.onclick=async()=>{if(C.status==='live'&&U.role!=='admin'){toast('בקמפיין שבאוויר אי אפשר להחליף סליקה. פנו אלינו ונעדכן יחד.');return}
+    if(!confirm(`לחבר את הקמפיין לחיבור "${b.dataset.n}"?`))return;
+    try{C=await api('/campaigns/'+cid,{method:'PUT',body:{gateway_id:+b.dataset.id}});const rv=C.settings&&C.settings.providerReview;toast(rv&&rv.status==='pending'&&U.role!=='admin'?'חובר ✓ מטעמי אבטחה נוודא שהחשבון רשום על שם העמותה – בדרך כלל עד יום עסקים':'חובר ✓');pages.c_payment()}catch{}});
+  const k=$('#gwKeep');if(k)k.onclick=async()=>{try{await api('/gateways/from/'+cid,{method:'POST',body:{}});toast('החיבור נשמר ✓ אפשר לבחור אותו בכל קמפיין');pages.c_payment()}catch{}}}
+
+// ---- messages that go out by themselves ----
+const AUTONE={welcome:'pink',ending:'amber',anniv:'cyan',holiday:'gold'};
+async function donTabAuto(){const a=await api('/dbook/auto');const B=$('#dBody');window._AU=a;
+  const nx=a.next?(a.next.now?`${a.next.name} עכשיו`:a.next.days===1?`${a.next.name} מחר`:`${a.next.name} בעוד ${a.next.days} ימים`):'';
+  B.innerHTML=`<div class="fxhero"><b>הודעות שיוצאות לבד</b><p>מדליקים פעם אחת, והמערכת שולחת לתורם הנכון בזמן הנכון. אף תורם לא מקבל אותה הודעה פעמיים.</p></div>
+   ${a.mailOn?'':'<div class="card" style="margin-bottom:14px"><b>שליחת מיילים עדיין לא הופעלה במערכת</b><div class="small muted">אפשר כבר להדליק ולערוך נוסחים. ההודעות יתחילו לצאת כששליחת המיילים תופעל.</div></div>'}
+   <div class="aug">
+    <article class="au t-green"><div class="auh"><span class="aui">✓</span><div><b>תודה מיד אחרי תרומה</b><small>לכל תורם שהשאיר מייל, בכל קמפיין</small></div><span class="tag live"><i></i>פועל תמיד</span></div><p class="aup">את הנוסח עורכים בתוך כל קמפיין, בלשונית "הודעות ומיילים".</p></article>
+    ${a.items.map((x,i)=>`<article class="au t-${AUTONE[x.k]||'violet'}${x.on?' on':''}" data-k="${x.k}" style="--d:${(i+1)*60}ms">
+      <div class="auh"><span class="aui">${i+1}</span><div><b>${esc(x.label)}</b><small>${esc(x.when)}</small></div>
+        <label class="tgl"><input type="checkbox" data-on="${x.k}" ${x.on?'checked':''} aria-label="${esc(x.label)}"><i></i></label></div>
+      <p class="aup">${x.k==='holiday'?`הנוסח מותאם לכל חג: ראש השנה, יום הכיפורים, סוכות, חנוכה, פורים, פסח ושבועות.${nx?` <b>${esc(nx)}.</b>`:''}`:x.sent?`נשלחה עד היום ל-${fmt(x.sent)} תורמים.`:'עוד לא נשלחה.'}</p>
+      ${x.editable?`<details class="aued"><summary>עריכת הנוסח</summary><label>נושא<input data-s="${x.k}" maxlength="140" value="${esc(x.subject)}"></label><label>תוכן<textarea data-t="${x.k}" rows="9" maxlength="3000">${esc(x.text)}</textarea></label><div class="acts"><button type="button" class="b s p" data-save="${x.k}">שמירת הנוסח</button></div></details>`:''}</article>`).join('')}
+   </div>
+   <p class="small muted" style="margin:14px 2px 0;line-height:1.7;max-width:76ch">ההודעות יוצאות במייל, בשעות היום בלבד ולא בשבת. <b>{שם}</b>, <b>{סכום}</b> ו-<b>{עמותה}</b> מתחלפים לבד לכל תורם. בכל מייל יש קישור הסרה, ומי שביקש לא לקבל הודעות לא יקבל גם את אלה.</p>`;
+  const save=async(msg)=>{const body={};a.items.forEach(x=>{const s=$(`[data-s="${x.k}"]`),t=$(`[data-t="${x.k}"]`);body[x.k]={on:$(`[data-on="${x.k}"]`).checked,subject:s?s.value:x.subject,text:t?t.value:x.text}});
+    await api('/dbook/auto',{method:'PUT',body});toast(msg)};
+  $$('#dBody [data-on]').forEach(c=>c.onchange=async()=>{try{await save(c.checked?'הופעל ✓':'כובה');c.closest('.au').classList.toggle('on',c.checked)}catch{c.checked=!c.checked}});
+  $$('#dBody [data-save]').forEach(b=>b.onclick=async()=>{try{await save('הנוסח נשמר ✓')}catch{}})}
+
 // ---- team members & permissions (owner only) ----
 const PERMS=[['edit','עריכת הקמפיין','פרטים, עיצוב ומדיה, כפתורי תרומה והגדרות'],['donations','תרומות ותורמים','רשימת התורמים ופרטיהם, ייצוא לאקסל והוספת תרומה ידנית'],['teams','שגרירים','הוספה ועריכה של שגרירים, וצפייה בכניסות לקישורים שלהם'],['messages','הודעות לתורמים','עדכונים בדף הקמפיין והודעות במייל / SMS / וואטסאפ']];
 function subAccount(){setTop('החשבון שלי');const S=U.sub;$('#content').innerHTML=`<div class="card"><h3>👥 גישת צוות</h3><p>אתם מחוברים כחברי צוות בחשבון של <b>${esc(U.org_name||U.org||'')}</b>${U.owner?` (מנהל/ת החשבון: ${esc(U.owner.name||U.owner.email)})`:''}.</p><div class="small muted" style="margin-bottom:6px">מה פתוח לכם:</div><div class="chips">${['<span class="tag live">צפייה בסקירה</span>',...PERMS.filter(([k])=>S[k]).map(([,l])=>`<span class="tag live">${l}</span>`)].join(' ')}</div><p class="small muted" style="margin-top:10px">${S.camps==='all'?'בכל הקמפיינים של העמותה.':'בקמפיינים שנבחרו עבורכם.'} לשינוי הרשאות פנו למנהל/ת החשבון.</p></div>
@@ -1253,7 +1427,7 @@ async function memberDel(id){if(!confirm('למחוק את איש הצוות? ה�
 
 // ---- the donors book: every person who ever gave, across all the campaigns ----
 let DON={rows:[],f:'',q:'',sort:'total'};
-const DTABS=[['list','תורמים'],['orders','הוראות קבע'],['mail','דיוור']];
+const DTABS=[['list','תורמים'],['orders','הוראות קבע'],['mail','דיוור'],['auto','דיוור אוטומטי']];
 pages.donors=async()=>{
   const want=(location.hash.split('/')[2]||'').split('?')[0];const tab=DTABS.some(t=>t[0]===want)?want:'list';
   setTop('תורמים','הניהול השנתי של העמותה: מי תרם, מה צפוי להיכנס, ומה לכתוב למי');
@@ -1264,7 +1438,7 @@ pages.donors=async()=>{
   if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
   DON.rows=d.donors;
   F.innerHTML=`<div class="anav" style="margin-top:0">${DTABS.map(([k,l])=>`<a href="#/donors/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="dBody"></div>`;
-  await ({list:donTabList,orders:donTabOrders,mail:donTabMail})[tab](d);
+  await ({list:donTabList,orders:donTabOrders,mail:donTabMail,auto:donTabAuto})[tab](d);
 };
 function donTabList(d){$('#dBody').innerHTML=`<div class="ov" style="margin-bottom:14px">
     <div class="card stat"><b>${fmt(d.donors.length)}</b><span>תורמים</span></div>
@@ -1361,7 +1535,7 @@ async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBo
     $('#dmOut').scrollIntoView({behavior:'smooth',block:'start'})}}
 const donorsLocked=()=>`<div class="card" style="text-align:center;padding:34px 20px">
   <h3 style="margin:0 0 6px">הניהול השנתי כלול במנוי השנתי</h3>
-  <p class="muted" style="max-width:54ch;margin:0 auto 16px;line-height:1.75">שלושה דברים שנפתחים עם המנוי: כל התורמים של העמותה במקום אחד עם ההיסטוריה של כל אחד, הוראות הקבע עם מה שצפוי להיכנס החודש ומה עומד להסתיים, ודיוור לקבוצות של תורמים עם נוסח מוכן לכל קבוצה.</p>
+  <p class="muted" style="max-width:54ch;margin:0 auto 16px;line-height:1.75">מה נפתח עם המנוי: כל התורמים של העמותה במקום אחד עם ההיסטוריה של כל אחד, הוראות הקבע עם מה שצפוי להיכנס החודש ומה עומד להסתיים, דיוור לקבוצות של תורמים עם נוסח מוכן לכל קבוצה, הודעות שיוצאות לבד בזמן הנכון, וחיבורי סליקה שמורים לכל הקמפיינים.</p>
   <div class="acts" style="justify-content:center"><a class="b p" href="#/account?t=bill">למעבר למנוי השנתי</a></div></div>`;
 function donFil(k){DON.f=k;$$('.dchip').forEach(b=>b.classList.toggle('on',b.textContent.trim()===({'':'הכל',monthly:'הוראת קבע',lapsed:'לא תרמו שנה',repeat:'תרמו יותר מפעם אחת'})[k]));donList()}
 function donList(){const el=$('#dlist');if(!el)return;
@@ -1796,7 +1970,7 @@ kesher:`<div class="gd"><div class="gd-h">📘 חיבור קשר (Kesher) – 3 
 <details style="margin-top:8px"><summary>איך זה עובד מאחורי הקלעים (4 שכבות הגנה)</summary><ol style="margin-top:6px"><li><b>החזרה מדף התשלום:</b> קשר מחזירה את התורם אלינו עם מספר העסקה, מספר האישור, הסכום וקישור לקבלה.</li><li><b>אימות מול קשר:</b> עם שם המשתמש והסיסמה אנחנו שולפים את העסקה מהשרת של קשר (GetTranData) ומוודאים סטטוס וסכום.</li><li><b>בדיקות צולבות:</b> בכל תרומה אנחנו שולחים לקשר מזהה משלנו (<code dir="ltr">gx-d-123</code>) – עסקה שלא תואמת אותו או שהסכום בה שונה – נרשמת בהערה ולא נספרת.</li><li><b>סנכרון:</b> תורם שסגר את הדפדפן באמצע – כל 15 דקות אנחנו מחפשים את המזהה שלנו בדוח העסקאות של קשר ומשלימים את התרומה.</li></ol></details>
 <div class="hint" style="margin-top:6px">הוראת קבע ותשלומים נתמכים: אנחנו שולחים לקשר את סוג העסקה ומספר התשלומים – ודאו שהם מופעלים בדף התשלום בקשר.</div></div>`,
 test:`<div class="gd"><div class="gd-h">🧪 מצב בדיקה</div><p class="hint">אין סליקה אמיתית: בדף הקמפיין נפתח "דף תשלום" מדומה. תרומות הבדיקה נמחקות אוטומטית כשעולים לאוויר. כדי לעלות לאוויר בוחרים ספק אמיתי למעלה.</p></div>`}[t]||'');if(t==='kesher')api(`/campaigns/${C.id}/kesher-hook`).then(r=>{const e=$('#kHook');if(e)e.textContent=r.url}).catch(()=>{})};
-  $('#pType').onchange=render;render()};
+  $('#pType').onchange=render;render();gwPick()};
 async function saveProv(){const prov={type:$('#pType').value,wallets:{}};$$('[data-pf]').forEach(i=>prov[i.dataset.pf]=i.value.trim());$$('#wallets input').forEach(i=>prov.wallets[i.value]=i.checked);C=await api('/campaigns/'+C.id,{method:'PUT',body:{provider:prov}});const rv=C.settings&&C.settings.providerReview;toast(prov.type!=='test'&&rv&&rv.status==='pending'&&U.role!=='admin'?'נשמר ✓ מטעמי אבטחה נוודא שהחשבון רשום על שם העמותה – בדרך כלל עד יום עסקים':'נשמר ✓');pages.c_payment()}
 async function setStatus(status){await api(`/campaigns/${C.id}/status`,{method:'POST',body:{status}});toast('עודכן');pages.c_payment()}
 async function resendVerify(){const r=await api('/me/resend-verify',{method:'POST'});toast(r.ok?'נשלח! בדקו את תיבת הדואר':'לא נשלח – נסו שוב מאוחר יותר')}
