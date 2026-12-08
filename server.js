@@ -455,13 +455,41 @@ const DSEG = {
   monthly: ['בהוראת קבע', d => d.monthly > 0],
   ending: ['הוראת הקבע שלהם מסתיימת בקרוב', (d, x) => x.ending.has(d.k)],
   recent: ['תרמו בשלושת החודשים האחרונים', (d, x) => (d.last_at || '') >= x.d90],
+  month: ['תרמו בחודש האחרון', (d, x) => (d.last_at || '') >= x.d30],
+  fresh: ['תורמים חדשים מהחודש האחרון', (d, x) => (d.first_at || '') >= x.d30],
+  anniv: ['שנה לתרומה הראשונה שלהם', (d, x) => { const f = String(d.first_at || '').slice(0, 10); return !!f && f.slice(0, 4) < x.today.slice(0, 4) && f.slice(5, 7) === x.today.slice(5, 7); }],
 };
+// The Hebrew calendar, read through the platform's own calendar support. Each holiday: the month as
+// Node names it, the day, how many days it runs, and what is wished on it.
+const HOLIDAYS = [
+  ['Tishri', 1, 2, 'ראש השנה', 'שנה טובה ומתוקה', 'בפתח השנה החדשה רצינו לעצור רגע ולהגיד תודה. מה שעשינו בשנה שחלפה נעשה גם בזכותך.\n\nשתהיה לך ולמשפחתך שנה טובה ומתוקה, שנת בריאות ושמחה.'],
+  ['Tishri', 10, 1, 'יום הכיפורים', 'גמר חתימה טובה', 'לקראת יום הכיפורים רצינו להודות לך על השותפות, ולאחל לך ולמשפחתך גמר חתימה טובה.'],
+  ['Tishri', 15, 7, 'סוכות', 'חג סוכות שמח', 'בחג שכולו שמחה רצינו להגיד תודה על החלק שלך במה שאנחנו עושים, ולאחל לך ולמשפחתך חג שמח.'],
+  ['Kislev', 25, 8, 'חנוכה', 'חג אורים שמח', 'בחנוכה מוסיפים כל ערב נר, וכל נר מוסיף אור. ככה בדיוק נראית התרומה שלך אצלנו.\n\nרצינו להגיד תודה, ולאחל לך ולמשפחתך חג אורים שמח.'],
+  ['Adar', 14, 1, 'פורים', 'פורים שמח', 'פורים הוא חג של נתינה, ואת זה למדנו גם ממך. תודה על השותפות, ופורים שמח לך ולמשפחתך.'],
+  ['Adar II', 14, 1, 'פורים', 'פורים שמח', 'פורים הוא חג של נתינה, ואת זה למדנו גם ממך. תודה על השותפות, ופורים שמח לך ולמשפחתך.'],
+  ['Nisan', 15, 7, 'פסח', 'חג פסח כשר ושמח', 'לקראת ליל הסדר רצינו להגיד תודה. בזכות שותפים כמוך יש עוד משפחות שיושבות השנה לשולחן בלב שקט.\n\nחג פסח כשר ושמח לך ולכל המשפחה.'],
+  ['Sivan', 6, 1, 'שבועות', 'חג שבועות שמח', 'לכבוד חג השבועות רצינו להודות לך על השותפות ולאחל לך ולמשפחתך חג שמח.'],
+];
+function nextHoliday() {
+  const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long' });
+  const heb = d => { const p = f.formatToParts(d); return [p.find(x => x.type === 'month').value, +p.find(x => x.type === 'day').value]; };
+  for (let i = 0; i <= 21; i++) {                                         // look three weeks ahead
+    const d = new Date(Date.now() + i * 864e5); const [m, day] = heb(d);
+    for (const [hm, hd, len, name, wish, body] of HOLIDAYS) {
+      if (m !== hm) continue;
+      if (day === hd || (i === 0 && day > hd && day < hd + len)) return { name, wish, body, days: day === hd ? i : 0, now: i === 0 };
+    }
+  }
+  return null;
+}
 function donorAudience(oid) {
   const yr = new Date(); yr.setFullYear(yr.getFullYear() - 1); const yearAgo = yr.toISOString().slice(0, 10);
   const rows = donorRows(oid, false).map(r => ({ ...r, lapsed: !!(r.last_at && r.last_at < yearAgo) }));
   const sorted = rows.map(r => +r.total || 0).sort((a, b) => b - a);
   const x = { topMin: sorted.length ? Math.max(sorted[Math.max(0, Math.ceil(sorted.length * 0.1) - 1)], 1) : Infinity,
-    ending: new Set(standingOrders(oid).filter(o => o.soon).map(o => o.k)), d90: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10) };
+    ending: new Set(standingOrders(oid).filter(o => o.soon).map(o => o.k)), d90: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10),
+    d30: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), today: new Date().toISOString().slice(0, 10) };
   const out = new Set(db.prepare('SELECT k FROM optouts WHERE org=?').all(oid).map(r => r.k));
   return { rows, x, out };
 }
@@ -470,7 +498,15 @@ const fillDonor = (t, d, org) => String(t || '').replace(/\{שם מלא\}/g, d.n
   .replace(/\{סכום\}/g, '₪' + Math.round(+d.total || 0).toLocaleString('en-US')).replace(/\{עמותה\}/g, org || '');
 app.get('/api/dbook/audience', auth, needDonors, (req, res) => {
   const { rows, x, out } = donorAudience(req.user.oid);
-  res.json({ mailOn: mail.enabled(), optouts: out.size, segments: Object.entries(DSEG).map(([k, [label, fn]]) => { const m = rows.filter(d => fn(d, x)); const ok = m.filter(d => !out.has(d.k));
+  // what is worth writing right now, worked out from the calendar and from the giving itself
+  const cnt = k => rows.filter(d => DSEG[k][1](d, x) && !out.has(d.k)).length, tips = [], h = nextHoliday();
+  if (h && cnt('all')) tips.push({ tone: 'gold', seg: 'all', n: cnt('all'), title: h.now ? `${h.name} עכשיו` : h.days === 1 ? `${h.name} מחר` : `${h.name} בעוד ${h.days} ימים`, why: 'ברכת חג ותודה לכל התורמים, בנוסח מוכן שאפשר לשנות.', subject: `${h.wish} מ{עמותה}`, text: `שלום {שם},\n\n${h.body}\n\n{עמותה}` });
+  if (cnt('ending')) tips.push({ tone: 'amber', seg: 'ending', n: cnt('ending'), title: 'הוראות קבע שעומדות להסתיים', why: 'פנייה עכשיו, לפני שההוראה נגמרת, היא הסיכוי הטוב ביותר לחידוש.' });
+  if (cnt('month')) tips.push({ tone: 'green', seg: 'month', n: cnt('month'), title: 'תודה לתורמי החודש', why: 'מי שתרם בחודש האחרון ועוד לא שמע מכם מה התרומה שלו עשתה.', subject: '{שם}, תודה על התרומה', text: 'שלום {שם},\n\nתרמת לנו בחודש האחרון, ורצינו שתדע/י שזה לא נבלע. [משפט אחד על מה שנעשה בכסף]\n\nתודה מכל הלב,\n{עמותה}' });
+  if (cnt('fresh')) tips.push({ tone: 'pink', seg: 'fresh', n: cnt('fresh'), title: 'ברוכים הבאים לתורמים חדשים', why: 'מי שתרם לכם לראשונה בחודש האחרון. מילה אישית עכשיו הופכת תורם חד-פעמי לשותף.', subject: '{שם}, ברוכים הבאים למשפחה של {עמותה}', text: 'שלום {שם},\n\nזו הייתה התרומה הראשונה שלך אלינו, ורצינו להגיד תודה ולהכיר.\n\n[שניים-שלושה משפטים על העמותה ומה היא עושה]\n\nשמחים שהצטרפת,\n{עמותה}' });
+  if (cnt('anniv')) tips.push({ tone: 'cyan', seg: 'anniv', n: cnt('anniv'), title: 'שנה לתרומה הראשונה', why: 'תורמים שהחודש מלאה שנה או יותר מאז שתרמו לכם לראשונה. הזדמנות טבעית לחזור אליהם.', subject: '{שם}, עברה שנה', text: 'שלום {שם},\n\nהחודש לפני שנה תרמת לנו בפעם הראשונה. מאז [משפט על מה שקרה בשנה הזו].\n\nרצינו להגיד תודה שהיית שם מההתחלה.\n\n{עמותה}' });
+  if (cnt('lapsed')) tips.push({ tone: 'violet', seg: 'lapsed', n: cnt('lapsed'), title: 'תורמים שלא שמענו מהם שנה', why: 'עדכון קצר על מה שהשתנה מאז התרומה האחרונה שלהם.' });
+  res.json({ mailOn: mail.enabled(), optouts: out.size, tips, segments: Object.entries(DSEG).map(([k, [label, fn]]) => { const m = rows.filter(d => fn(d, x)); const ok = m.filter(d => !out.has(d.k));
     return { k, label, n: m.length, mail: ok.filter(d => d.email).length, phone: ok.filter(d => d.phone).length }; }),
     sent: db.prepare("SELECT id,audience,text,total,sent,failed,created FROM messages WHERE campaign_id IS NULL AND user_id IN (SELECT id FROM users WHERE id=? OR parent_id=?) ORDER BY id DESC LIMIT 12").all(req.user.oid, req.user.oid) });
 });

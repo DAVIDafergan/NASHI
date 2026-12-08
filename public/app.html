@@ -558,10 +558,11 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 
 .racct{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}@media(max-width:620px){.racct{grid-template-columns:1fr 1fr}.racct button[data-a="none"]{grid-column:1/-1}}.racct button{display:grid;gap:3px;text-align:start;padding:13px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:inherit;color:inherit;cursor:pointer;transition:.15s}.racct button b{font-size:14.5px}.racct button span{font-size:12px;color:var(--mut)}.racct button.on{border-color:var(--v,#7c5cff);box-shadow:0 0 0 3px rgba(124,92,255,.14);background:#faf9ff}
 /* the donors book */
-#content .ov .card.stat b,#modC .ov .card.stat b{display:block;font-size:26px;line-height:1.15}
-#content .ov .card.stat span,#modC .ov .card.stat span{display:block;margin-top:3px;font-size:13px;color:var(--mut)}
+/* only the plain number-over-label tiles; the campaign overview's ring keeps its own centred figure */
+#content .ov .card.stat>b,#modC .ov .card.stat>b{display:block;font-size:26px;line-height:1.15}
+#content .ov .card.stat>span,#modC .ov .card.stat>span{display:block;margin-top:3px;font-size:13px;color:var(--mut)}
 #modC .ov{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-#modC .ov .card.stat{padding:12px 14px}#modC .ov .card.stat b{font-size:21px}
+#modC .ov .card.stat{padding:12px 14px}#modC .ov .card.stat>b{font-size:21px}
 .dfil{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
 .dfil input{flex:1 1 260px;min-width:0}.dfil select{flex:0 0 auto;width:auto}
 .dchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
@@ -847,6 +848,31 @@ a.och{text-decoration:none}
 .cft select{flex:1 1 110px;width:auto;height:36px;padding:0 10px;font-size:13px}
 .cft .opb{height:36px;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700}
 .opb.dng{color:#b42318;border-color:#f3c7c2}
+
+/* writing to donors: each kind of message has its own colour, the way each has its own reason */
+.tips{margin-bottom:16px}.tips h3{margin:0 0 10px;font-size:17px}
+.tipg{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.tip{--c1:#7c5cff;--c2:#b8a8ff;--bg:#f4f1ff;position:relative;display:grid;gap:5px;align-content:start;text-align:start;padding:16px 16px 14px;border:0;border-radius:18px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer;overflow:hidden;transition:transform .18s,box-shadow .18s}
+.tip::before{content:"";position:absolute;inset:0 0 auto 0;height:5px;background:linear-gradient(90deg,var(--c1),var(--c2))}
+.tip:hover{transform:translateY(-3px);box-shadow:0 14px 28px -18px var(--c1)}
+.tip .tn{justify-self:start;min-width:34px;height:34px;padding:0 10px;border-radius:999px;display:grid;place-items:center;background:linear-gradient(135deg,var(--c1),var(--c2));color:#fff;font-size:15px;font-weight:800}
+.tip b{font-size:15.5px;line-height:1.3;margin-top:4px}.tip small{font-size:12.5px;line-height:1.55;color:#55504a}
+.tip em{font-style:normal;font-size:13px;font-weight:700;color:var(--c1);margin-top:4px}
+.tip.gold,.dseg.gold{--c1:#c98a04;--c2:#f6c84c;--bg:#fff8e1}
+.tip.amber,.dseg.amber{--c1:#e0650b;--c2:#fbb040;--bg:#fff3e6}
+.tip.green,.dseg.green{--c1:#0f9d58;--c2:#7ddc9b;--bg:#eafaf0}
+.tip.pink,.dseg.pink{--c1:#d6336c;--c2:#f9a8c4;--bg:#ffeef4}
+.tip.cyan,.dseg.cyan{--c1:#0891b2;--c2:#67d8ef;--bg:#e8f9fd}
+.tip.violet,.dseg.violet{--c1:#7c5cff;--c2:#b8a8ff;--bg:#f4f1ff}
+.tips.first .tip{animation:tipIn .6s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d)}
+@keyframes tipIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.tips.first .tip{animation:none}.tip:hover{transform:none}}
+.dseg{--c1:#7c5cff;--c2:#b8a8ff;--bg:#f4f1ff;position:relative;overflow:hidden;padding-inline-start:20px}
+.dseg::before{content:"";position:absolute;inset-block:10px;inset-inline-start:8px;width:4px;border-radius:4px;background:linear-gradient(180deg,var(--c1),var(--c2))}
+.dseg .sgb{position:absolute;inset-block:0;inset-inline-start:0;background:var(--bg);opacity:.75;z-index:0;transition:width .5s}
+.dseg b,.dseg small{position:relative;z-index:1}
+.dseg.on{border-color:var(--c1);box-shadow:inset 0 0 0 1px var(--c1)}
+#dmSend:not(:disabled){background:linear-gradient(135deg,#5b3df5,#0ea5b7);border-color:transparent}
 </style>
 </head>
 <body>
@@ -1285,14 +1311,18 @@ const DMSG={
  top:['{שם}, עדכון אישי מ{עמותה}','שלום {שם},\n\nאת/ה מהתורמים המשמעותיים שלנו, ולכן רצינו לעדכן אותך לפני כולם.\n\n[כאן כותבים את העדכון]\n\nנשמח גם לשוחח אישית, אם תרצה/י.\n\nבהערכה רבה,\n{עמותה}'],
  monthly:['{שם}, תודה על הוראת הקבע','שלום {שם},\n\nהוראת הקבע שלך היא מה שמאפשר לנו לתכנן קדימה ולא רק לכבות שריפות. רצינו לספר מה היא עשתה החודש.\n\n[כאן כותבים את העדכון]\n\nתודה,\n{עמותה}'],
  ending:['{שם}, הוראת הקבע שלך מסתיימת בקרוב','שלום {שם},\n\nהוראת הקבע שלך אצלנו עומדת להסתיים. בזכותה [משפט על מה שהיא אפשרה].\n\nנשמח מאוד אם תבחר/י לחדש אותה, ואפשר לעשות את זה כאן: [קישור לדף הקמפיין]\n\nתודה על כל מה שנתת עד היום,\n{עמותה}'],
+ month:['{שם}, תודה על התרומה','שלום {שם},\n\nתרמת לנו בחודש האחרון, ורצינו שתדע/י שזה לא נבלע. [משפט אחד על מה שנעשה בכסף]\n\nתודה מכל הלב,\n{עמותה}'],
+ fresh:['{שם}, ברוכים הבאים למשפחה של {עמותה}','שלום {שם},\n\nזו הייתה התרומה הראשונה שלך אלינו, ורצינו להגיד תודה ולהכיר.\n\n[שניים-שלושה משפטים על העמותה ומה היא עושה]\n\nשמחים שהצטרפת,\n{עמותה}'],
+ anniv:['{שם}, עברה שנה','שלום {שם},\n\nהחודש לפני שנה תרמת לנו בפעם הראשונה. מאז [משפט על מה שקרה בשנה הזו].\n\nרצינו להגיד תודה שהיית שם מההתחלה.\n\n{עמותה}'],
  recent:['{שם}, תודה על התרומה','שלום {שם},\n\nתרמת לנו לאחרונה ורצינו להגיד תודה ולספר איפה הדברים עומדים.\n\n[כאן כותבים את העדכון]\n\n{עמותה}']};
-let DML={seg:'all',subject:'',text:'',touched:false};
+let DML={seg:'all',subject:'',text:'',touched:false,custom:false};
+const DTONE={all:'violet',once:'cyan',repeat:'green',lapsed:'violet',top:'gold',monthly:'green',ending:'amber',recent:'cyan',month:'green',fresh:'pink',anniv:'cyan'};
 async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBody');
-  const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false}
-  const setTpl=()=>{if(DML.touched)return;[DML.subject,DML.text]=DMSG[DML.seg]};setTpl();
-  B.innerHTML=`<div class="dmg">
+  const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false;DML.custom=false;history.replaceState(null,'','#/donors/mail')}
+  const setTpl=()=>{if(DML.touched||DML.custom)return;[DML.subject,DML.text]=DMSG[DML.seg]};setTpl();const maxN=Math.max(1,...a.segments.map(g=>g.n));
+  B.innerHTML=`${(a.tips||[]).length?`<section class="tips${DML.seen?'':' first'}"><h3>מה כדאי לשלוח עכשיו</h3><div class="tipg">${a.tips.map((t,i)=>`<button type="button" class="tip ${t.tone}" data-i="${i}" style="--d:${i*70}ms"><span class="tn">${t.n}</span><b>${esc(t.title)}</b><small>${esc(t.why)}</small><em>לכתיבת ההודעה</em></button>`).join('')}</div></section>`:''}<div class="dmg">
    <div class="card"><h3>למי כותבים</h3><p class="small muted" style="margin:-4px 0 10px">הקבוצות מחושבות מהתרומות עצמן ומתעדכנות לבד.</p>
-     <div class="dsegs">${a.segments.map(g=>`<button type="button" class="dseg${g.k===DML.seg?' on':''}" data-k="${g.k}"${g.n?'':' disabled'}><b>${esc(g.label)}</b><small>${g.n?`${g.n} תורמים · ${g.mail} עם מייל · ${g.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}</small></button>`).join('')}</div>
+     <div class="dsegs">${a.segments.map(g=>`<button type="button" class="dseg ${DTONE[g.k]||''}${g.k===DML.seg?' on':''}" data-k="${g.k}"${g.n?'':' disabled'}><i class="sgb" style="width:${Math.round(g.n/maxN*100)}%"></i><b>${esc(g.label)}</b><small>${g.n?`${g.n} תורמים · ${g.mail} עם מייל · ${g.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}</small></button>`).join('')}</div>
      ${a.optouts?`<p class="small muted" style="margin:10px 0 0">${a.optouts} תורמים ביקשו לא לקבל הודעות, והם לא נספרים ולא יקבלו.</p>`:''}</div>
    <div class="card"><h3>ההודעה</h3>
      <p class="small muted" style="margin:-4px 0 10px">לכל קבוצה מוצע נוסח שמתאים לה. מה שבסוגריים מרובעים מחכה למילים שלכם. <b>{שם}</b>, <b>{סכום}</b> ו-<b>{עמותה}</b> מתחלפים לבד לכל תורם.</p>
@@ -1313,8 +1343,10 @@ async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBo
   {const h=$('#hbtn'),l=$('#dmPaid');if(l){if(h&&h.href&&!h.href.endsWith('#'))l.href=h.href.split('?')[0]+'?text='+encodeURIComponent('שלום, נשמח לשמוע על שליחה אוטומטית בוואטסאפ או ב-SMS לתורמים שלנו');else l.href='mailto:hello@giveil.com'}}
   const keep=()=>{DML.subject=$('#dmS').value;DML.text=$('#dmT').value};
   $('#dmS').oninput=()=>{DML.touched=true;keep()};$('#dmT').oninput=()=>{DML.touched=true;keep()};
-  $$('.dseg').forEach(b=>b.onclick=()=>{if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע לקבוצה הזו?')){DML.seg=b.dataset.k;$$('.dseg').forEach(x=>x.classList.toggle('on',x===b));return}DML.seg=b.dataset.k;DML.touched=false;donTabMail()});
-  $('#dmReset').onclick=()=>{DML.touched=false;donTabMail()};
+  DML.seen=1;$$('.tip').forEach(b=>b.onclick=()=>{const t=a.tips[+b.dataset.i];if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע?'))return;
+    DML.seg=t.seg;DML.touched=false;DML.custom=!!t.subject;if(t.subject){DML.subject=t.subject;DML.text=t.text}donTabMail().then(()=>{const c=$('#dmT');c&&c.scrollIntoView({behavior:'smooth',block:'center'})})});
+  $$('.dseg').forEach(b=>b.onclick=()=>{DML.custom=false;if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע לקבוצה הזו?')){DML.seg=b.dataset.k;$$('.dseg').forEach(x=>x.classList.toggle('on',x===b));return}DML.seg=b.dataset.k;DML.touched=false;donTabMail()});
+  $('#dmReset').onclick=()=>{DML.touched=false;DML.custom=false;donTabMail()};
   const seg=()=>a.segments.find(g=>g.k===DML.seg)||{};
   const body=t=>({segment:DML.seg,subject:$('#dmS').value,text:$('#dmT').value,test:!!t});
   const holes=()=>/\[[^\]]+\]/.test($('#dmT').value);
