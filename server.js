@@ -534,14 +534,15 @@ app.post('/api/dbook/send', auth, needDonors, limit(6, 864e5), async (req, res) 
 });
 function donorMail(text, d, org, b, oid) {
   const body = mail.esc(fillDonor(text, d, org)).split(/\n{2,}/).map(p => `<p style="margin:0 0 14px;line-height:1.75;white-space:pre-line">${p}</p>`).join('');
-  return mail.layout(org || 'עדכון', body, `קיבלתם את ההודעה כי תרמתם ל${mail.esc(org || 'עמותה')}. <a href="${b}/u/${unsubTok(oid, d.k)}">להסרה מרשימת התפוצה</a>`);
+  return mail.layout(org || 'עדכון', body, `קיבלתם את ההודעה כי תרמתם ל${mail.esc(org || 'עמותה')}. <a href="${b}/unsub/${unsubTok(oid, d.k)}">להסרה מרשימת התפוצה</a>`);
 }
-// one click, no login: the donor is off this nonprofit's list from now on
-app.get('/u/:tok', (req, res) => {
+// one click, no login: the donor is off this nonprofit's list from now on.
+// /u/ is where uploaded pictures live, so the old address answers only a real, signed token and lets every file through.
+app.get(['/unsub/:tok', '/u/:tok'], (req, res, next) => {
   const [p, sig] = String(req.params.tok || '').split('.'); let oid = 0, k = '';
   try { const raw = Buffer.from(p, 'base64url').toString(); const i = raw.indexOf('|'); oid = +raw.slice(0, i); k = raw.slice(i + 1); } catch { }
   const page = t => res.type('html').send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><div dir=rtl style="font-family:system-ui,sans-serif;max-width:460px;margin:18vh auto;padding:0 22px;text-align:center;line-height:1.7"><h2 style="margin:0 0 8px">${t[0]}</h2><p style="color:#666;margin:0">${t[1]}</p></div>`);
-  if (!oid || !k || unsubTok(oid, k) !== req.params.tok) return page(['הקישור לא תקין', 'אפשר להשיב למייל שקיבלתם ולבקש הסרה.']);
+  if (!oid || !k || unsubTok(oid, k) !== req.params.tok) { if (req.path.startsWith('/u/')) return next(); return page(['הקישור לא תקין', 'אפשר להשיב למייל שקיבלתם ולבקש הסרה.']); }
   db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k);
   page(['הוסרתם מרשימת התפוצה', 'לא תקבלו יותר הודעות מהעמותה הזו. תודה על התרומה.']);
 });
