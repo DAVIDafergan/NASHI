@@ -1245,6 +1245,57 @@ body.mx .lvl .tot{grid-column:1/-1;grid-row:5}body.mx .lvl .tot:empty{display:no
 body.mx .lvl.head{display:none!important}
 #shell .pzo .pza .b{min-height:52px!important;height:auto;border-radius:15px!important;background:transparent!important;color:#fff!important;border:1.5px solid rgba(255,255,255,.45)!important;font-size:16px!important}
 #shell .pzo .pza .b.p{background:#fff!important;color:#1c1917!important;border-color:#fff!important}
+/* ===== phone: one language for the content of every screen ===== */
+body.mx #content .card{border:0;box-shadow:0 0 0 1px #e7e5e4;border-radius:18px;padding:16px;background:#fff}
+body.mx #content .card .card{box-shadow:none;background:#f7f6f4;border-radius:14px;padding:14px}
+body.mx #content .card>h3{font-size:16px;font-weight:800;letter-spacing:-.01em}
+body.mx #content input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):not([type=hidden]),body.mx #content select,body.mx #content textarea,body.mx .mod input:not([type=checkbox]):not([type=radio]):not([type=file]),body.mx .mod select,body.mx .mod textarea{font-size:16px;border-radius:12px;min-height:48px}
+body.mx #content textarea,body.mx .mod textarea{min-height:96px}
+body.mx #content .b{min-height:44px;border-radius:12px}body.mx #content .b.s{min-height:40px}
+body.mx #content label{font-size:13px}
+/* page tabs: the same pills as inside a campaign */
+body.mx .anav{gap:6px;margin:0 -16px 14px;padding:2px 16px 4px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:none;mask-image:none;background:none;border:0;box-shadow:none}
+body.mx .anav::-webkit-scrollbar{display:none}
+body.mx .anav a{flex:none;min-height:36px;height:36px;padding:0 14px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1px #e7e5e4;font-size:14px;font-weight:600;color:#57534e}
+body.mx .anav a.on{background:var(--ink);color:#fff;box-shadow:none}
+/* filters: lighter chips, so they never look like tabs */
+body.mx #content .dchip{height:34px;min-height:34px;padding:0 13px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #dcd8d3;background:none;font-size:13.5px;font-weight:600;color:#57534e}
+body.mx #content .dchip.on{background:#ece8ff;box-shadow:none;color:var(--p2);font-weight:700}
+/* the main action of a top-level screen sits above the bar, like the manual-donation button */
+body.mx:not(.inc) #pgActs:not(:empty){position:fixed;inset-inline:auto 16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:43;display:flex;gap:8px;margin:0;padding:0;flex:none;width:auto}
+body.mx:not(.inc) #pgActs .b{height:50px;min-height:50px;padding:0 20px;border-radius:99px;font-size:15px;font-weight:700;box-shadow:0 10px 24px -8px rgba(28,25,23,.5)}
+body.mx:not(.inc) #pgActs .b:not(.p){background:#fff}
+body.mx #topbar h1 small{display:block;font-size:13.5px;font-weight:400;letter-spacing:0;line-height:1.45;margin-top:6px;color:#78716c}
+/* campaign overview */
+body.mx[data-pg=overview] .ov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+body.mx[data-pg=overview] #content .ov .card.stat{padding:12px}
+body.mx[data-pg=overview] #content .ov .card.stat.big{grid-column:1/-1;position:relative;overflow:hidden;isolation:isolate;padding:18px;border-radius:22px;background:#2b1c9c;color:#fff;box-shadow:0 18px 34px -18px rgba(59,36,200,.75)}
+body.mx[data-pg=overview] .ov .card.stat.big::before{content:"";position:absolute;z-index:-1;inset:-40% -20%;background:radial-gradient(38% 46% at 22% 30%,#7c5cff 0,transparent 70%),radial-gradient(34% 40% at 82% 22%,#22b8e6 0,transparent 70%),radial-gradient(40% 44% at 68% 88%,#5b3df5 0,transparent 72%);filter:blur(18px);animation:mxdrift 16s ease-in-out infinite alternate}
+body.mx[data-pg=overview] .ov .card.stat.big .l,body.mx[data-pg=overview] .ov .card.stat.big .d{color:rgba(255,255,255,.85)}
+body.mx[data-pg=overview] .ov .card.stat.big .v{font-size:clamp(32px,10.5vw,42px);font-weight:900;letter-spacing:-.03em;color:#fff}
+body.mx .feed .fd{border:0;border-bottom:1px solid #f1efec;border-radius:0;background:none;padding:10px 0;margin:0}body.mx .feed .fd:last-child{border-bottom:0}
+body.mx .feed .fd .av{width:40px;height:40px;border-radius:50%;background:#f1efec;color:#57534e}
+/* my campaigns: one compact card per campaign */
+body.mx .mcg{gap:10px}
+body.mx article.mc{display:grid;grid-template-columns:92px minmax(0,1fr);border:0;border-radius:18px;box-shadow:0 0 0 1px #e7e5e4;background:#fff;overflow:hidden;transform:none}
+body.mx article.mc .mcv{aspect-ratio:auto;height:auto;min-height:92px;margin:10px;margin-inline-end:0;border-radius:12px}
+body.mx article.mc .mcv .mcl{font-size:30px}
+body.mx article.mc .mcv .tag{top:6px;inset-inline-start:6px;padding:2px 7px;font-size:10.5px}
+body.mx article.mc .mcb{padding:12px 12px 12px 14px;min-width:0}
+body.mx article.mc .mct{font-size:16px}
+body.mx article.mc .mca{gap:6px;margin-top:10px}body.mx #content article.mc .mca .b{min-height:36px;height:36px;font-size:13.5px;padding:0 10px;flex:1;justify-content:center}
+body.mx .mcsum{border-radius:18px}
+/* donors list */
+body.mx #dlist .drow{padding:12px 0}
+body.mx #content .ov .card.stat>b{letter-spacing:-.02em}
+@media(prefers-reduced-motion:reduce){body.mx[data-pg=overview] .ov .card.stat.big::before{animation:none}}
+body.mx[data-pg=camps] #pgActs{display:none!important}
+html body.mx:not(#_) .seg.mv{display:flex;gap:6px;margin:0 -16px 14px;padding:2px 16px 4px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:none;mask-image:none;background:none;border:0;box-shadow:none;border-radius:0}
+html body.mx:not(#_) .seg.mv::-webkit-scrollbar{display:none}
+html body.mx:not(#_) .seg.mv>a{flex:none;min-height:36px;height:36px;padding:0 14px;border-radius:99px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #e7e5e4;font-size:14px;font-weight:600;color:#57534e;white-space:nowrap}
+html body.mx:not(#_) .seg.mv>a.on{background:var(--ink);color:#fff;box-shadow:none}
+html body.mx:not(#_) .setnav>button,html body.mx:not(#_) .audc>*,html body.mx:not(#_) .tabs.chrow>*{flex:none;height:36px;min-height:36px;padding:0 14px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #dcd8d3;background:none;font-size:14px;font-weight:600;color:#57534e;white-space:nowrap}
+html body.mx:not(#_) .setnav>button.on,html body.mx:not(#_) .audc>.on,html body.mx:not(#_) .tabs.chrow>.on{background:#ece8ff;box-shadow:none;color:var(--p2);font-weight:700}
 body.mx .dcards{display:block}
 body.mx #topbar{flex-wrap:wrap}body.mx #topbar>div:first-child{flex:1;min-width:0}
 body.mx.inc #topbar>div:first-child{display:none!important}
