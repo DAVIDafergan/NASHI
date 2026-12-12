@@ -898,6 +898,56 @@ main{background:
 #content.gxIn>*:nth-child(2){animation-delay:50ms}#content.gxIn>*:nth-child(3){animation-delay:100ms}#content.gxIn>*:nth-child(n+4){animation-delay:150ms}
 @keyframes gxRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .pgi{margin:2px 2px 18px}.pgi b{display:block;font:900 26px/1.15 var(--fh);letter-spacing:-.02em}.pgi p{margin:6px 0 0;max-width:58ch;color:#57534e;line-height:1.65}
+.when{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+.wh{display:grid;gap:8px;align-content:start;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:#fff;min-width:0}
+.whl{font-size:13px;font-weight:700;color:var(--mut)}
+.whi{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px}
+.whi input{width:100%;min-width:0;height:48px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:#fafaf9;font:600 16px var(--f);color:var(--ink);text-align:start;-webkit-appearance:none;appearance:none}
+.whi input:focus{outline:none;border-color:var(--ink);background:#fff}
+.whs{font-size:13.5px;color:var(--ink);font-weight:600;line-height:1.45}
+.whq{display:flex;flex-wrap:wrap;gap:6px}.whq button{height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:#fff;font:600 13px var(--f);color:var(--ink);cursor:pointer}.whq button:hover{border-color:var(--ink)}
+@media(max-width:640px){.when{grid-template-columns:1fr}.whq button{height:40px;font-size:14px}}
+/* a lock on what the yearly plan opens */
+.noplan aside a.lk::after{content:"";margin-inline-start:auto;width:14px;height:14px;opacity:.55;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat}
+.lki{width:14px;height:14px;flex:none}
+.plg{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.plhd,.plr3{display:grid;grid-template-columns:minmax(0,1fr) 92px 92px;align-items:center;gap:8px}
+.plhd{padding-bottom:10px;border-bottom:1px solid var(--line)}.plhd em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--mut);text-align:center}.plhd em.on{color:var(--ink)}
+.plr3{padding:12px 0;border-bottom:1px solid var(--line)}.plr3:last-child{border-bottom:0;padding-bottom:0}
+.plr3 b,.plr b{display:block;font-size:15px;font-weight:700}.plr3 small,.plr small{display:block;font-size:12.5px;color:var(--mut);margin-top:1px;line-height:1.45}
+.plk{display:grid;place-items:center;font-weight:800}.plk.ok{color:var(--ok);font-size:17px}.plk.no{color:#a8a29e}.plk.no .lki{width:17px;height:17px}
+.plf{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}.plr{display:flex;gap:10px;align-items:flex-start}
+.plpay{display:grid;gap:12px}.plpay h3{margin:0;font-size:17px;font-weight:800}
+.plo{background:#fff;border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--sh);display:grid;gap:8px}
+.ploh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.ploh b{font-size:16px;font-weight:800}
+.plp{font:900 28px var(--fh);letter-spacing:-.02em}.plp small{font:500 13px var(--f);color:var(--mut);letter-spacing:0}
+.plo p{margin:0;font-size:13.5px;line-height:1.6;color:#57534e}.plo .acts{margin-top:4px}.plo .acts .b{flex:1;justify-content:center;min-height:46px}
+.hlock{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:16px;padding:16px 18px;border:1px dashed #d6d3d1;border-radius:20px;text-decoration:none;color:var(--ink);background:#fff}
+.hlock:hover{border-color:var(--ink)}.hlock b{display:block;font-size:15.5px;font-weight:800;margin-bottom:8px}
+.hlock span{display:flex;flex-wrap:wrap;gap:6px}.hlock i{font-style:normal;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;color:#57534e;background:#f5f5f4;border-radius:999px;padding:5px 10px}.hlock i .lki{width:12px;height:12px;opacity:.6}
+.hlock em{flex:none;font-style:normal;font-weight:700;font-size:14px;background:var(--ink);color:#fff;border-radius:999px;padding:11px 18px}
+@media(min-width:761px){.pls.x3{grid-template-columns:repeat(3,1fr)}}
+/* donor card */
+.dch{display:flex;gap:12px;align-items:center;margin-bottom:14px}.dcav{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;font:800 22px var(--fh)}
+.dcst{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:16px;overflow:hidden}.dcst>div{padding:12px 14px;border-inline-start:1px solid var(--line);min-width:0}.dcst>div:first-child{border-inline-start:0}
+.dcst b{display:block;font:900 clamp(17px,5vw,22px) var(--fh);letter-spacing:-.01em}.dcst span{font-size:12.5px;color:var(--mut)}
+.dcacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.dcacts .b{flex:1;justify-content:center;min-height:42px}
+.dct{margin:20px 0 10px;font-size:14px;font-weight:800}
+.dcf{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}.dcf label{margin:0}.dcf .w{grid-column:1/-1}
+.dcsv{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+/* mailing */
+.mprev{min-width:0}.mprev h3{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mprev iframe{display:block;width:100%;height:560px;border:1px solid var(--line);border-radius:14px;background:#f5f5f4}
+.mpsub{font-size:13.5px;margin:-2px 0 10px;color:var(--ink)}.mpsub span{color:var(--mut)}
+.mdg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.mdl{font-size:13.5px;font-weight:700;margin:14px 0 8px}.mdl:first-of-type{margin-top:0}
+.msw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.msw button{width:34px;height:34px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}.msw button.on{box-shadow:0 0 0 2px var(--ink)}
+.mswc{margin:0;width:34px;height:34px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 1px var(--line);cursor:pointer;background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#6366f1,#f43f5e)}.mswc input{opacity:0;width:100%;height:100%;padding:0;border:0;cursor:pointer}
+.mlg{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.mlgi{width:120px;height:56px;border:1px dashed #d6d3d1;border-radius:12px;display:grid;place-items:center;overflow:hidden;background:#fafaf9}.mlgi img{max-width:100%;max-height:100%;object-fit:contain}.mlgi span{font-size:12px;color:var(--mut)}
+@media(max-width:900px){.plg,.mdg{grid-template-columns:1fr}.plhd,.plr3{grid-template-columns:minmax(0,1fr) 62px 62px}.plhd em{font-size:11.5px}.plf{grid-template-columns:1fr}
+  .hlock{flex-direction:column;align-items:stretch}.hlock em{text-align:center}
+  .dcf{grid-template-columns:1fr}.dcf input,.dcf textarea{font-size:16px}.dcsv .b{flex:1 1 100%;min-height:48px;justify-content:center}
+  .mprev iframe{height:460px}.msw button,.mswc{width:40px;height:40px}}
 /* my campaigns */
 .mcsum{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh);margin-bottom:18px;overflow:hidden}
 .mcs{padding:18px 20px;border-inline-start:1px solid var(--line);min-width:0}.mcs:first-child{border-inline-start:0}
@@ -1035,8 +1085,9 @@ main{background:
   <div class="logo"><img src="/logo.svg" alt="" style="width:30px;height:30px"><span dir="ltr" class="wmk">Give<b>IL</b></span> <small>ניהול</small></div>
   <a href="#/" data-p="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z"/></svg>דף הבית</a>
   <a href="#/camps" data-p="camps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="4" width="7.5" height="7.5" rx="2"/><rect x="3" y="14" width="7.5" height="6.5" rx="2"/><rect x="13.5" y="14" width="7.5" height="6.5" rx="2"/></svg>הקמפיינים שלי</a>
-  <a href="#/donors" data-p="donors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>תורמים</a>
-  <a href="#/gateways" data-p="gateways" id="gwNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10.5h20"/><path d="M15 15h3"/><path d="M9.5 3.5l2.5-2 2.5 2"/></svg>חיבורי סליקה</a>
+  <a href="#/donors" data-p="donors" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>תורמים</a>
+  <a href="#/mail" data-p="mail" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>דיוור</a>
+  <a href="#/gateways" data-p="gateways" id="gwNav" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10.5h20"/><path d="M15 15h3"/><path d="M9.5 3.5l2.5-2 2.5 2"/></svg>חיבורי סליקה</a>
   <div id="campNav" hidden>
     <div class="sec">קמפיין</div><div class="camp" id="campName"></div>
     <a data-p="c/overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 15l5-5 4 4 7-7"/></svg>סקירה חיה</a>
@@ -1212,7 +1263,7 @@ function drawer(on){$('#side').classList.toggle('open',on);$('#bk').classList.to
 const TABPERM={basic:'edit',design:'edit',levels:'edit',settings:'edit',donations:'donations',teams:'teams',messages:'messages',payment:'_owner',event:'donations'};
 const tabOk=k=>!U||!U.sub||!TABPERM[k]||!!U.sub[TABPERM[k]];
 const SHORT={overview:'סקירה',basic:'פרטים',design:'עיצוב',levels:'כפתורים',settings:'הגדרות',donations:'תרומות',teams:'שגרירים',payment:'סליקה',messages:'הודעות',share:'שיתוף',event:'אירוע'};
-async function route(){{const g=$('#gwNav');if(g)g.hidden=!!(U&&U.sub)}const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
+async function route(){{const g=$('#gwNav');if(g)g.hidden=!!(U&&U.sub)}planMark();const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
   if(a==='c'&&b){if(!C||C.id!=+b)C=await api('/campaigns/'+b);$('#campNav').hidden=false;$('#campName').textContent=C.title;campSwitch();{const run=C.status==='live'||C.status==='ended',r=$('#grpRun'),b=$('#grpBuild');if(run)r.parentNode.insertBefore(r,b);else b.parentNode.insertBefore(b,r)}$$('#campNav a').forEach(x=>{x.href=`#/c/${C.id}/${x.dataset.p.split('/')[1]}`;x.classList.toggle('on',x.dataset.p==='c/'+(c||'overview'))});
     const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;buildCtabs(cur);
     gxSkel();return Promise.resolve((pages['c_'+cur]||pages.c_overview)()).then(gxShow).then(()=>tourAuto(pages['c_'+cur]?cur:'overview'))}
@@ -1234,7 +1285,7 @@ const TOURS={
   {s:'[data-f=subtitle]',t:'משפט אחד שמסביר למה',d:'לא בטוחים איך לנסח? לחצו "✦ נסח לי" והמדריך יכתוב.'},
   {s:'[data-f=slug]',t:'כתובת הדף',d:'זה הקישור שתשתפו. אותיות באנגלית, קצר וקל לזכור.'},
   {s:'[data-f=goal]',t:'יעד',d:'יעד שאפשר לעבור. אחרי שעוברים אותו, יעד בונוס שומר על התנופה.'},
-  {s:'[data-f=end_at]',t:'מתי מסתיים',d:'ספירה לאחור יוצרת דחיפות. קמפיין קצר וממוקד מרגיש דחוף יותר.'},
+  {s:'#whenEnd',t:'מתי מסתיים',d:'ספירה לאחור יוצרת דחיפות. קמפיין קצר וממוקד מרגיש דחוף יותר.'},
   {s:'#pv',t:'תצוגה מקדימה',d:'ככה התורמים יראו את הדף. מתעדכנת אחרי שמירה.'},
   {s:'button[onclick="saveCamp()"]',t:'שומרים',d:'שינויים נשמרים רק בלחיצה כאן. אחרי השמירה נציע לכם את השלב הבא.'}],
  design:[{s:'[data-f=story]',t:'הסיפור',d:'שלוש פסקאות: מה הצורך, מה תעשו עם הכסף, ולמה עכשיו. "✦ שהמדריך יכתוב" נותן טיוטה ראשונה.'},
@@ -1338,6 +1389,19 @@ function newCamp(){
   modal(`<h3>קמפיין חדש</h3><div class="grid"><label>שם הקמפיין<input id="nTitle" placeholder="למשל: בונים את בית המדרש"></label><div class="row"><label>יעד (₪)<input id="nGoal" type="number" value="100000"></label></div><div class="row"><label>התחלה<input id="nStart" type="datetime-local" value="${toLocal(new Date())}"></label><label>סיום<input id="nEnd" type="datetime-local" value="${toLocal(new Date(Date.now()+2*864e5))}"></label></div><div class="row"><button class="b p" id="nGo">יצירה והמשך לאשף</button><button class="b" onclick="closeModal()">ביטול</button></div></div>`);
   $('#nGo').onclick=async()=>{const c=await api('/campaigns',{method:'POST',body:{title:$('#nTitle').value,goal:$('#nGoal').value,start_at:$('#nStart').value,end_at:$('#nEnd').value}});window.oaiq?.("measure", "custom", { type: "custom" }, { custom_event_name: "campaign_created" });closeModal();C=null;location.hash=`#/c/${c.id}/basic`}}
 
+// ---- when the campaign starts and ends: a date and an hour each, and the sentence they add up to ----
+function whenInit(){const part=(k,t)=>$(`input[type=${t}][data-w="${k}"]`);
+  const say=k=>{const v=$(`[data-f="${k}"]`).value,el=$(`[data-ws="${k}"]`);if(!v){el.textContent=k==='end_at'?'בלי תאריך סיום: הקמפיין נשאר פתוח עד שתסיימו אותו':'לא נקבע: מתחיל כשעולים לאוויר';return}
+    const d=new Date(v),days=Math.round((new Date(v.slice(0,10))-new Date(new Date().toDateString()))/864e5);
+    el.textContent=d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long'})+' בשעה '+v.slice(11,16)+(days===0?' · היום':days===1?' · מחר':days>1?` · בעוד ${days} ימים`:days===-1?' · אתמול':` · לפני ${-days} ימים`)};
+  const put=(k,v,fire)=>{const h=$(`[data-f="${k}"]`);h.value=v;part(k,'date').value=v.slice(0,10);part(k,'time').value=v.slice(11,16);say(k);if(fire)h.dispatchEvent(new Event('input',{bubbles:true}))};
+  ['start_at','end_at'].forEach(k=>{put(k,$(`[data-f="${k}"]`).value);
+    [part(k,'date'),part(k,'time')].forEach(i=>i.oninput=()=>{const d=part(k,'date').value,t=part(k,'time').value||(k==='end_at'?'22:00':'09:00');put(k,d?d+'T'+t:'',true)})});
+  $$('#whenEnd .whq button').forEach(b=>b.onclick=()=>{const n=+b.dataset.q;if(!n){put('end_at','',true);return}
+    const sv=$('[data-f="start_at"]').value,base=sv&&new Date(sv)>new Date()?new Date(sv):new Date();base.setDate(base.getDate()+n);
+    const mx=part('end_at','date').max;let d=`${base.getFullYear()}-${String(base.getMonth()+1).padStart(2,'0')}-${String(base.getDate()).padStart(2,'0')}`;if(mx&&d>mx)d=mx;
+    put('end_at',d+'T'+(part('end_at','time').value||'22:00'),true)})}
+
 // ---- numbers that run up when a screen opens ----
 function fxCount(){{const a=$('.anav a.on');if(a&&a.parentNode.scrollWidth>a.parentNode.clientWidth)a.scrollIntoView({block:'nearest',inline:'center'})}if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   $$('#content .stat>b,#content .hkc>b,#content .fxn').forEach(el=>{if(el.children.length)return;const m=el.textContent.match(/^(\D*)([\d,]+)(\D*)$/);if(!m)return;const to=+m[2].replace(/,/g,'');if(!to||to<2)return;
@@ -1379,7 +1443,7 @@ const gwLocked=()=>`<div class="card" style="text-align:center;padding:34px 20px
 pages.gateways=async()=>{if(U.sub){location.hash='#/';return}
   setTop('חיבורי סליקה','מחברים ספק סליקה פעם אחת, ובוחרים אותו בכל קמפיין');
   const F=$('#content');const r=await fetch('/api/gateways');const d=await r.json().catch(()=>({}));
-  if(r.status===402){F.innerHTML=gwLocked();return}
+  if(r.status===402){await planInto(F,'חיבורי סליקה שמורים');return}
   if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
   GW=d;if(d.list.length)setTop('חיבורי סליקה','מחברים ספק סליקה פעם אחת, ובוחרים אותו בכל קמפיין',`<button class="b p" onclick="gwForm()">+ חיבור חדש</button>`);
   F.innerHTML=(d.list.length?`<div class="gwg">${d.list.map((g,i)=>`<article class="gw">
@@ -1467,18 +1531,18 @@ async function memberDel(id){if(!confirm('למחוק את איש הצוות? ה�
 
 // ---- the donors book: every person who ever gave, across all the campaigns ----
 let DON={rows:[],f:'',q:'',sort:'total'};
-const DTABS=[['list','תורמים'],['orders','הוראות קבע'],['mail','דיוור'],['auto','דיוור אוטומטי']];
+const DTABS=[['list','תורמים'],['orders','הוראות קבע']];
 pages.donors=async()=>{
-  const want=(location.hash.split('/')[2]||'').split('?')[0];const tab=DTABS.some(t=>t[0]===want)?want:'list';
-  setTop('תורמים','הניהול השנתי של העמותה: מי תרם, מה צפוי להיכנס, ומה לכתוב למי');
+  const want=(location.hash.split('/')[2]||'').split('?')[0];if(want==='mail'||want==='auto'){location.hash=want==='auto'?'#/mail/auto':'#/mail';return}const tab=DTABS.some(t=>t[0]===want)?want:'list';
+  setTop('תורמים','כל מי שתרם לעמותה, עם כרטיס לכל תורם והוראות הקבע');
   const F=$('#content');F.innerHTML='<div class="card"><div class="sk"></div></div>';
   // fetched directly, so that "you are not subscribed" lands on the page below and not as an error toast
   const r=await fetch('/api/donors');const d=await r.json().catch(()=>({}));
-  if(r.status===402){F.innerHTML=donorsLocked();return}
+  if(r.status===402){await planInto(F,'ספר התורמים');return}
   if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
   DON.rows=d.donors;
   F.innerHTML=`<div class="anav" style="margin-top:0">${DTABS.map(([k,l])=>`<a href="#/donors/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="dBody"></div>`;
-  await ({list:donTabList,orders:donTabOrders,mail:donTabMail,auto:donTabAuto})[tab](d);
+  await ({list:donTabList,orders:donTabOrders})[tab](d);
 };
 function donTabList(d){$('#dBody').innerHTML=`<div class="ov" style="margin-bottom:14px">
     <div class="card stat"><b>${fmt(d.donors.length)}</b><span>תורמים</span></div>
@@ -1512,7 +1576,7 @@ async function donTabOrders(){const o=await api('/dbook/standing');const B=$('#d
      <div class="card stat"><b>${fmt(o.active)}</b><span>הוראות פעילות</span></div>
      <div class="card stat"><b>₪${fmt(o.year)}</b><span>צפוי ב-12 החודשים הבאים</span></div>
      <div class="card stat"><b>${fmt(o.soon)}</b><span>מסתיימות בחודשיים הקרובים</span></div></div>
-   ${soon.length?`<div class="card sgrp warn"><h3>מסתיימות בקרוב <span class="muted small">${soon.length}</span></h3><p class="small muted">זה הזמן לפנות ולבקש לחדש. אחרי שההוראה נגמרת קשה הרבה יותר להחזיר תורם.</p>${soon.map(line).join('')}<div class="acts" style="margin-top:12px"><a class="b s" href="#/donors/mail?seg=ending">כתיבת הודעה לכולם</a></div></div>`:''}
+   ${soon.length?`<div class="card sgrp warn"><h3>מסתיימות בקרוב <span class="muted small">${soon.length}</span></h3><p class="small muted">זה הזמן לפנות ולבקש לחדש. אחרי שההוראה נגמרת קשה הרבה יותר להחזיר תורם.</p>${soon.map(line).join('')}<div class="acts" style="margin-top:12px"><a class="b s" href="#/mail/new?seg=ending">כתיבת הודעה לכולם</a></div></div>`:''}
    <div class="card sgrp"><h3>פעילות <span class="muted small">${live.length-soon.length}</span></h3>${live.filter(x=>!x.soon).map(line).join('')||'<div class="muted small">כל ההוראות הפעילות מסתיימות בקרוב, והן מופיעות למעלה</div>'}</div>
    ${done.length?`<details class="card advbox"><summary><b>הסתיימו</b><span class="small muted">${done.length===1?'הוראה אחת':done.length+' הוראות'}</span></summary><div style="margin-top:10px">${done.map(line).join('')}</div></details>`:''}
    <p class="small muted" style="margin:14px 2px 0;line-height:1.7">הסכומים והתאריכים הם לפי ההוראה שהתורם פתח. הגבייה עצמה נעשית אצל ספק הסליקה שלכם, ושם רואים אם חיוב מסוים נכשל.</p>`}
@@ -1532,7 +1596,7 @@ const DMSG={
 let DML={seg:'all',subject:'',text:'',touched:false,custom:false};
 const DTONE={all:'violet',once:'cyan',repeat:'green',lapsed:'violet',top:'gold',monthly:'green',ending:'amber',recent:'cyan',month:'green',fresh:'pink',anniv:'cyan'};
 async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBody');
-  const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false;DML.custom=false;history.replaceState(null,'','#/donors/mail')}
+  const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false;DML.custom=false;history.replaceState(null,'','#/mail')}
   const setTpl=()=>{if(DML.touched||DML.custom)return;[DML.subject,DML.text]=DMSG[DML.seg]};setTpl();const maxN=Math.max(1,...a.segments.map(g=>g.n));
   B.innerHTML=`${(a.tips||[]).length?`<section class="tips${DML.seen?'':' first'}"><h3>מה כדאי לשלוח עכשיו</h3><div class="tipg">${a.tips.map((t,i)=>`<button type="button" class="tip ${t.tone}" data-i="${i}" style="--d:${i*70}ms"><span class="tn">${t.n}</span><b>${esc(t.title)}</b><small>${esc(t.why)}</small><em>לכתיבת ההודעה</em></button>`).join('')}</div></section>`:''}<div class="dmg">
    <div class="card"><h3>למי כותבים</h3><p class="small muted" style="margin:-4px 0 10px">הקבוצות מחושבות מהתרומות עצמן ומתעדכנות לבד.</p>
@@ -1552,11 +1616,12 @@ async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBo
      <p class="small muted" style="margin:8px 0 0">בכל מייל יש קישור הסרה, ומי שלחץ עליו לא יקבל יותר הודעות.</p>
      <div class="dpaid"><div><b>שליחה אוטומטית לכולם בוואטסאפ או ב-SMS</b><span>ההודעה יוצאת לכל הקבוצה בבת אחת, בלי ללחוץ על כל תורם. זה שירות בתשלום נפרד, לפי כמות ההודעות.</span></div><a class="b s" id="dmPaid" target="_blank" rel="noopener" href="#">דברו איתנו</a></div>
      <div id="dmOut"></div></div>
-   ${a.sent.length?`<div class="card"><h3>מה נשלח עד היום</h3>${a.sent.map(m=>`<div class="lrow"><span><b>${esc(String(m.text||'').split('\n')[0])}</b><div class="small muted">${esc((a.segments.find(g=>g.k===m.audience)||{}).label||m.audience)}</div></span><span class="small">${m.sent||0} מתוך ${m.total} נשלחו${m.failed?` · ${m.failed} נכשלו`:''}</span><small>${dt(m.created)}</small></div>`).join('')}</div>`:''}
+   <div class="card mprev"><h3>כך זה ייראה אצל התורם <span><a class="b s" href="#/mail/design">עיצוב ההודעות</a></span></h3><div class="mpsub" id="dmPS"></div><iframe id="dmPrev" title="תצוגה מקדימה של ההודעה" sandbox=""></iframe></div>
   </div>`;
   {const h=$('#hbtn'),l=$('#dmPaid');if(l){if(h&&h.href&&!h.href.endsWith('#'))l.href=h.href.split('?')[0]+'?text='+encodeURIComponent('שלום, נשמח לשמוע על שליחה אוטומטית בוואטסאפ או ב-SMS לתורמים שלנו');else l.href='mailto:hello@giveil.com'}}
   const keep=()=>{DML.subject=$('#dmS').value;DML.text=$('#dmT').value};
-  $('#dmS').oninput=()=>{DML.touched=true;keep()};$('#dmT').oninput=()=>{DML.touched=true;keep()};
+  const prev=()=>mailPrev('#dmPrev','#dmPS',{subject:$('#dmS').value,text:$('#dmT').value});prev();
+  $('#dmS').oninput=()=>{DML.touched=true;keep();prev()};$('#dmT').oninput=()=>{DML.touched=true;keep();prev()};
   DML.seen=1;$$('.tip').forEach(b=>b.onclick=()=>{const t=a.tips[+b.dataset.i];if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע?'))return;
     DML.seg=t.seg;DML.touched=false;DML.custom=!!t.subject;if(t.subject){DML.subject=t.subject;DML.text=t.text}donTabMail().then(()=>{const c=$('#dmT');c&&c.scrollIntoView({behavior:'smooth',block:'center'})})});
   $$('.dseg').forEach(b=>b.onclick=()=>{DML.custom=false;if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע לקבוצה הזו?')){DML.seg=b.dataset.k;$$('.dseg').forEach(x=>x.classList.toggle('on',x===b));return}DML.seg=b.dataset.k;DML.touched=false;donTabMail()});
@@ -1591,18 +1656,101 @@ function donList(){const el=$('#dlist');if(!el)return;
   el.insertAdjacentHTML('afterbegin',`<div class="small muted" style="margin:10px 0 8px">${fmt(r.length)} מתוך ${fmt(DON.rows.length)}</div>`);
 }
 async function donOpen(k){const x=DON.rows.find(y=>encodeURIComponent(y.k)===k);if(!x)return;
-  modal(`<h3 style="margin:0 0 2px">${esc(x.name||'ללא שם')}</h3>
-    <div class="small muted" dir="ltr" style="text-align:start;margin-bottom:14px">${esc(x.phone||'')}${x.phone&&x.email?' · ':''}${esc(x.email||'')}</div>
-    <div class="ov"><div class="card stat"><b>₪${fmt(Math.round(x.total))}</b><span>סך הכל</span></div>
-      <div class="card stat"><b>${x.gifts}</b><span>תרומות</span></div>
-      <div class="card stat"><b>₪${fmt(Math.round(x.biggest))}</b><span>הגדולה ביותר</span></div></div>
-    <div class="small muted" style="margin:12px 0 4px">תרם לראשונה ${(x.first_at||'').slice(0,10)} · לאחרונה ${(x.last_at||'').slice(0,10)}</div>
-    <div id="dgifts"><div class="sk"></div></div>
-    ${x.phone?`<div class="acts" style="margin-top:14px"><a class="b s g" target="_blank" rel="noopener" href="https://wa.me/${String(x.phone).replace(/\\D/g,'').replace(/^0/,'972')}">💬 וואטסאפ</a>${x.email?`<a class="b s" href="mailto:${esc(x.email)}">מייל</a>`:''}</div>`:''}`);
-  try{const g=await api('/donors/'+k);
-    $('#dgifts').innerHTML=g.gifts.map(d=>`<div class="dgift"><div><b>₪${fmt(d.amount)}</b>${d.monthly?' <i class="tag paid">קבע</i>':''}<div class="small muted">${esc(d.title)}</div></div><span class="small muted">${(d.paid_at||'').slice(0,10)}</span></div>`).join('');
+  modal(`<div class="dch"><span class="dcav">${esc(String(x.name||'?').trim()[0]||'?')}</span><div><h3 style="margin:0">${esc(x.name||'ללא שם')}</h3><div class="small muted">תרם לראשונה ${dmy((x.first_at||'').slice(0,10))} · לאחרונה ${dmy((x.last_at||'').slice(0,10))}</div></div></div>
+    <div class="dcst"><div><b>₪${fmt(Math.round(x.total))}</b><span>סך הכל</span></div><div><b>${x.gifts}</b><span>תרומות</span></div><div><b>₪${fmt(Math.round(x.biggest))}</b><span>הגדולה ביותר</span></div></div>
+    <div class="dcacts">${x.phone?`<a class="b s" target="_blank" rel="noopener" href="https://wa.me/${String(x.phone).replace(/\D/g,'').replace(/^0/,'972')}">וואטסאפ</a><a class="b s" href="tel:${esc(x.phone)}">חיוג</a>`:''}${x.email?`<a class="b s" href="mailto:${esc(x.email)}">מייל</a>`:''}</div>
+    <h4 class="dct">פרטי התורם</h4>
+    <div class="dcf" id="dcf"><div class="sk"></div></div>
+    <h4 class="dct">התרומות</h4>
+    <div id="dgifts"><div class="sk"></div></div>`,'min(640px,96vw)');
+  try{const g=await api('/donors/'+k);const f=g.profile||{};const nm=String(x.name||'').trim().split(/\s+/);
+    const F=(id,l,v,o={})=>`<label${o.wide?' class="w"':''}>${l}<input id="dc_${id}" value="${esc(v||'')}" ${o.ltr?'dir="ltr" ':''}${o.type?`type="${o.type}" `:''}${o.mode?`inputmode="${o.mode}" `:''}autocomplete="off"></label>`;
+    $('#dcf').innerHTML=F('first','שם פרטי',f.first||(f.last?'':nm[0]))+F('last','שם משפחה',f.last||(f.first?'':nm.slice(1).join(' ')))
+      +F('phone','טלפון',f.phone||x.phone,{ltr:1,mode:'tel'})+F('phone2','טלפון נוסף',f.phone2,{ltr:1,mode:'tel'})
+      +F('email','מייל',f.email||x.email,{ltr:1,wide:1})
+      +F('address','כתובת',f.address,{wide:1})+F('city','עיר',f.city)+F('zip','מיקוד',f.zip,{ltr:1,mode:'numeric'})
+      +F('idnum','תעודת זהות',f.idnum,{ltr:1,mode:'numeric'})+F('birthday','תאריך לידה',f.birthday,{type:'date'})
+      +F('title','תפקיד או חברה',f.title,{wide:1})
+      +`<label class="w">הערות<textarea id="dc_notes" rows="3" maxlength="2000" placeholder="מה חשוב לזכור על התורם: קשר לעמותה, מתי לפנות, במה מתעניין">${esc(f.notes||'')}</textarea></label>
+       <div class="w dcsv"><span class="small muted">תעודת הזהות נשמרת מוצפנת ונראית רק לכם.</span><button class="b p" id="dcSave">שמירת הפרטים</button></div><div class="err w" id="dcErr"></div>`;
+    $('#dcSave').onclick=async()=>{const body={};['first','last','phone','phone2','email','address','city','zip','idnum','birthday','title','notes'].forEach(n=>body[n]=$('#dc_'+n).value.trim());
+      try{await api('/donors/'+k+'/profile',{method:'PUT',body});const full=[body.first,body.last].filter(Boolean).join(' ');if(full)x.name=full;if(body.phone)x.phone=body.phone;if(body.email)x.email=body.email;toast('הפרטים נשמרו ✓');$('#dcErr').textContent='';if($('#dlist'))donList()}catch(e){$('#dcErr').textContent=e.message}};
+    $('#dgifts').innerHTML=g.gifts.map(d=>`<div class="dgift"><div><b>₪${fmt(d.amount)}</b>${d.monthly?' <i class="tag paid">קבע</i>':''}<div class="small muted">${esc(d.title)}${d.dedication?' · '+esc(d.dedication):''}</div></div><span class="small muted">${dmy((d.paid_at||'').slice(0,10))}</span></div>`).join('');
   }catch(e){$('#dgifts').innerHTML=`<div class="err">${esc(e.message)}</div>`}
 }
+
+// ---- mailing: its own place. Write now, what goes out by itself, how the messages look, what went out ----
+const MTABS=[['new','הודעה חדשה'],['auto','אוטומטי'],['design','עיצוב ההודעות'],['sent','מה נשלח']];
+pages.mail=async()=>{const want=(location.hash.split('/')[2]||'').split('?')[0];const tab=MTABS.some(t=>t[0]===want)?want:'new';
+  setTop('דיוור','כותבים לתורמים בעיצוב של העמותה, עכשיו או אוטומטית');
+  const F=$('#content');F.innerHTML='<div class="card"><div class="sk"></div></div>';
+  const r=await fetch('/api/dbook/design');const d=await r.json().catch(()=>({}));
+  if(r.status===402){await planInto(F,'הדיוור לתורמים');return}
+  if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
+  window._MD=d;
+  F.innerHTML=`<div class="anav" style="margin-top:0">${MTABS.map(([k,l])=>`<a href="#/mail/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="dBody"></div>`;
+  await ({new:donTabMail,auto:donTabAuto,design:mailTabDesign,sent:mailTabSent})[tab]()};
+let _mpT=0;
+function mailPrev(frame,sub,body){clearTimeout(_mpT);_mpT=setTimeout(async()=>{try{const r=await api('/dbook/preview',{method:'POST',body});const f=$(frame);if(!f)return;f.srcdoc=r.html;const s=sub&&$(sub);if(s)s.innerHTML=`<b>נושא:</b> ${esc(r.subject||'')}${r.to?` <span>· לדוגמה אל ${esc(r.to)}</span>`:''}`}catch{}},350)}
+const MSW=['#1c1917','#5b3df5','#0e7490','#0f766e','#15803d','#b45309','#be123c','#7e22ce','#1d4ed8','#6b1228'];
+async function mailTabDesign(){const d=window._MD,g={...d.design};const B=$('#dBody');
+  const SAMPLE='שלום {שם},\n\nרצינו לעדכן אותך במה שהתרומה שלך אפשרה החודש, ולהגיד תודה.\n\nבזכות שותפים כמוך אנחנו ממשיכים.';
+  B.innerHTML=`<div class="mdg"><div class="card"><h3>המראה של ההודעות</h3><p class="small muted" style="margin:-4px 0 12px">כל מייל שיוצא מהמערכת לתורמים, גם הדיוור וגם ההודעות האוטומטיות, ייראה כך.</p>
+    <div class="mdl">צבע</div><div class="msw">${MSW.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="צבע ${c}"></button>`).join('')}<label class="mswc" title="צבע אחר"><input type="color" id="mdCol" value="${esc(g.color)}"></label></div>
+    <div class="mdl">לוגו</div><div class="mlg"><div class="mlgi" id="mdLgI"></div><button type="button" class="b s" id="mdLgUp">העלאת לוגו</button><button type="button" class="b s" id="mdLgRm">הסרה</button><input type="file" id="mdLgF" accept="image/png,image/jpeg,image/webp" hidden></div>
+    <label>הכותרת בראש ההודעה<input id="mdHead" maxlength="80" value="${esc(g.head)}" placeholder="${esc(d.org||'שם העמותה')}"></label>
+    <label>חתימה בסוף ההודעה<textarea id="mdSign" rows="3" maxlength="300" placeholder="בברכה,&#10;שם המנהל, התפקיד">${esc(g.sign)}</textarea></label>
+    <div class="mdl">כפתור בהודעה <span class="small muted" style="font-weight:400">לא חובה</span></div>
+    <div class="row"><label>מה כתוב עליו<input id="mdBt" maxlength="40" value="${esc(g.btnText)}" placeholder="לתרומה"></label><label>לאן הוא מוביל<input id="mdBu" dir="ltr" value="${esc(g.btnUrl)}" placeholder="https://giveil.com/c/..."></label></div>
+    <div class="acts" style="margin-top:14px"><button class="b p" id="mdSave">שמירת העיצוב</button></div><div class="err" id="mdErr"></div></div>
+   <div class="card mprev"><h3>כך זה ייראה אצל התורם</h3><iframe id="mdPrev" title="תצוגה מקדימה של ההודעה" sandbox=""></iframe></div></div>`;
+  const cur=()=>({color:g.color,logo:g.logo,head:$('#mdHead').value,sign:$('#mdSign').value,btnText:$('#mdBt').value,btnUrl:$('#mdBu').value});
+  const draw=()=>{$$('.msw button').forEach(b=>b.classList.toggle('on',b.dataset.c.toLowerCase()===String(g.color).toLowerCase()));$('#mdLgI').innerHTML=g.logo?`<img src="${esc(g.logo)}" alt="">`:'<span>אין לוגו</span>';$('#mdLgRm').hidden=!g.logo;mailPrev('#mdPrev',null,{subject:'',text:SAMPLE,design:cur()})};
+  $$('.msw button').forEach(b=>b.onclick=()=>{g.color=b.dataset.c;$('#mdCol').value=g.color;draw()});$('#mdCol').oninput=e=>{g.color=e.target.value;draw()};
+  ['mdHead','mdSign','mdBt','mdBu'].forEach(id=>$('#'+id).oninput=draw);
+  $('#mdLgUp').onclick=()=>$('#mdLgF').click();$('#mdLgRm').onclick=()=>{g.logo='';draw()};
+  $('#mdLgF').onchange=async e=>{const f=e.target.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);$('#mdLgUp').textContent='מעלה…';
+    try{const r=await fetch('/api/upload',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||'ההעלאה נכשלה');g.logo=j.url;draw()}catch(er){$('#mdErr').textContent=er.message}$('#mdLgUp').textContent='העלאת לוגו';e.target.value=''};
+  $('#mdSave').onclick=async()=>{const c=cur();if(c.btnText&&!/^https:\/\//.test(c.btnUrl)){$('#mdErr').textContent='לכפתור צריך קישור שמתחיל ב-https://';return}
+    try{const r=await api('/dbook/design',{method:'PUT',body:c});window._MD.design=r.design;$('#mdErr').textContent='';toast('העיצוב נשמר ✓')}catch(er){$('#mdErr').textContent=er.message}};
+  draw()}
+async function mailTabSent(){const a=await api('/dbook/sent');const B=$('#dBody');
+  B.innerHTML=(a.auto.length?`<div class="card" style="margin-bottom:14px"><h3>הודעות אוטומטיות</h3>${a.auto.map(x=>`<div class="lrow"><span><b>${esc(x.label)}</b></span><span class="small">נשלחה ל-${fmt(x.n)} תורמים</span></div>`).join('')}</div>`:'')
+   +(a.sent.length?`<div class="card"><h3>דיוור ששלחתם</h3>${a.sent.map(m=>`<div class="lrow"><span><b>${esc(String(m.text||'').split('\n')[0])}</b><div class="small muted">${esc(m.label)}</div></span><span class="small">${m.sent||0} מתוך ${m.total} נשלחו${m.failed?` · ${m.failed} נכשלו`:''}</span><small>${dt(m.created)}</small></div>`).join('')}</div>`
+     :(a.auto.length?'':`<div class="card empty"><b>עוד לא נשלח דיוור</b>ההודעה הראשונה נכתבת בלשונית "הודעה חדשה".<br><br><a class="b p" href="#/mail/new">לכתיבת הודעה</a></div>`))}
+
+// ---- the yearly plan: what it opens, and the two ways to pay for it ----
+const PLANF=[['כל התורמים של העמותה במקום אחד','ספר תורמים עם חיפוש, סינון וייצוא'],['כרטיס לכל תורם','פרטים מלאים, תעודת זהות, הערות וכל התרומות שלו'],['בקרה על הוראות הקבע','מה נכנס החודש, מה צפוי ומה עומד להסתיים'],['דיוור לתורמים בעיצוב של העמותה','קבוצות מוכנות, נוסחים מוצעים ותצוגה מקדימה'],['הודעות שיוצאות לבד','ברוכים הבאים, ברכת חג, יום שנה לתרומה'],['חיבורי סליקה שמורים','מחברים פעם אחת ובוחרים בכל קמפיין'],['קמפיינים ללא הגבלה','במסלול קמפיין משלמים על כל קמפיין בנפרד'],['קמפיין בלי הגבלת משך','במסלול קמפיין: עד חודשיים באוויר']];
+let _BL=null;
+async function billState(force){if(force||!_BL||Date.now()-_BL.t>60000)_BL={t:Date.now(),v:await api('/billing')};return _BL.v}
+function planMark(){if(!U||U.sub||U.role==='admin'){document.body.classList.remove('noplan');return}billState().then(b=>document.body.classList.toggle('noplan',!b.donorsActive)).catch(()=>{})}
+const LOCKI='<svg class="lki" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+function planBtns(bl,k,price,title){if(bl.pending.some(x=>x.kind===k))return '<span class="tag pending">התשלום בבדיקה אצלנו</span>';
+  if(bl.card)return `<button class="b p" onclick="planPay('${k}',this)">תשלום בכרטיס</button>`;
+  if(bl.links[k])return `<a class="b p" target="_blank" rel="noopener" href="${esc(bl.links[k])}">לתשלום</a><button class="b" onclick="planClaim('${k}')">שילמתי</button>`;
+  if(SUP.phone){const txt=`שלום, אנחנו רוצים לעבור למנוי השנתי ב-GiveIL\nעמותה: ${U.org_name||U.org||''}\nתשלום: ${title} – ₪${fmt(price)}\nמייל: ${U.email||''}\nנשמח לקישור לתשלום`;
+    return `<a class="b p" target="_blank" rel="noopener" href="https://wa.me/${SUP.phone.replace(/\D/g,'').replace(/^0/,'972')}?text=${encodeURIComponent(txt)}" onclick="planClaim('${k}',1)">לתשלום בוואטסאפ</a>`}
+  return `<button class="b p" onclick="planClaim('${k}')">בקשת תשלום</button>`}
+async function planPay(kind,btn){btn.disabled=true;btn.textContent='מעבירים לתשלום…';try{const r=await api('/billing/pay',{method:'POST',body:{kind}});location.href=r.url}catch{btn.disabled=false;btn.textContent='תשלום בכרטיס'}}
+async function planClaim(kind,wa){const ref=wa?'וואטסאפ – ממתין לקישור תשלום':(prompt('אסמכתא או 4 ספרות אחרונות של הכרטיס (לא חובה):')??null);if(ref===null)return;try{await api('/billing/claim',{method:'POST',body:{kind,ref}});_BL=null;toast(wa?'נשלח לכם קישור לתשלום בוואטסאפ':'קיבלנו ✓ נאשר ונעדכן במייל');if(!wa)route()}catch{}}
+function planHTML(bl,what){const P=bl.pricing,vat=P.vat==='plus'?' + מע״מ':'',save=P.monthly*12-P.yearly;
+  if(bl.donorsActive)return `<div class="pgi"><b>המנוי השנתי פעיל</b><p>בתוקף עד ${dmy(String(bl.donorsUntil||'').slice(0,10))}. כל הכלים לניהול העמותה פתוחים לכם.</p></div>
+    <div class="card"><div class="plf">${PLANF.map(([t,d])=>`<div class="plr"><span class="plk ok">✓</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div></div>`;
+  return `<div class="pgi"><b>${what?esc(what)+' נפתח במנוי השנתי':'הכול נפתח במנוי השנתי'}</b><p>אתם במסלול קמפיין: דף הקמפיין וכל כלי הגיוס פתוחים לכם. הכלים לניהול העמותה לאורך כל השנה נעולים, ואפשר לפתוח אותם בכל רגע.</p></div>
+   <div class="plg"><div class="card"><div class="plhd"><span></span><em>מסלול קמפיין</em><em class="on">מנוי שנתי</em></div>
+     <div class="plr3"><div><b>דף קמפיין וכל כלי הגיוס</b><small>שגרירים, מסכי אירוע, מודעות, תעודות</small></div><span class="plk ok">✓</span><span class="plk ok">✓</span></div>
+     ${PLANF.map(([t,d])=>`<div class="plr3"><div><b>${t}</b><small>${d}</small></div><span class="plk no">${LOCKI}</span><span class="plk ok">✓</span></div>`).join('')}</div>
+    <div class="plpay"><h3>שתי דרכים לשלם</h3>
+     <div class="plo"><div class="ploh"><b>חודשי</b><div class="plp">₪${fmt(P.monthly)}<small> לחודש${vat}</small></div></div><p>12 חיובים. החיוב יורד מהכרטיס אוטומטית כל חודש, וקבלה נשלחת אליכם אחרי כל תשלום.</p><div class="acts">${planBtns(bl,'monthly',P.monthly,'חודשי')}</div></div>
+     <div class="plo"><div class="ploh"><b>פעם אחת לשנה</b><div class="plp">₪${fmt(P.yearly)}<small> לשנה${vat}</small></div></div><p>תשלום אחד, והמנוי פתוח לשנה שלמה בלי חיובים נוספים.${save>0?` חוסכים ₪${fmt(save)} לעומת תשלום חודשי.`:''}</p><div class="acts">${planBtns(bl,'yearly',P.yearly,'פעם אחת לשנה')}</div></div>
+     <p class="small muted" style="margin:4px 2px 0;line-height:1.65">כל מה שבניתם נשאר כמו שהוא, וקמפיינים שכבר באוויר ממשיכים כרגיל. אין עמלה מהתרומות באף מסלול.</p></div></div>`}
+async function planInto(F,what){let bl;try{bl=await billState(true)}catch(e){F.innerHTML=`<div class="card"><div class="err">${esc(e.message)}</div></div>`;return}
+  if(U.sub){F.innerHTML=`<div class="card empty"><b>${esc(what||'המסך הזה')} כלול במנוי השנתי</b>מנהל החשבון בעמותה יכול להפעיל את המנוי.</div>`;return}F.innerHTML=planHTML(bl,what)}
+pages.plan=async()=>{setTop('המנוי השנתי','כל הכלים לניהול העמותה לאורך כל השנה');await planInto($('#content'),'')};
+// on the home page of an organisation on the campaign track: what is waiting behind the lock
+{const _home=pages.home;pages.home=async()=>{await _home();if(!U||U.sub||U.role==='admin'||$('#hlock'))return;let bl;try{bl=await billState()}catch{return}if(bl.donorsActive||location.hash.replace(/^#\/?/,'')!=='')return;
+  const el=document.createElement('a');el.id='hlock';el.className='hlock';el.href='#/plan';
+  el.innerHTML=`<div><b>במנוי השנתי נפתח לכם עוד</b><span>${PLANF.slice(0,6).map(x=>`<i>${LOCKI}${x[0]}</i>`).join('')}</span></div><em>מה כולל המנוי</em>`;$('#content').appendChild(el)}}
 
 // ---- account ----
 pages.account=async()=>{setTop('החשבון שלי','פרטים אישיים, העמותה, אבטחה והגדרות');const {user}=await api('/me');U=user;const S=U.sub;const v=U.org_verified;
@@ -1721,7 +1869,11 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
   if(step==='basic')F.innerHTML=`<div class="card"><h3>פרטי הקמפיין</h3><div class="grid"><label>שם הקמפיין<input data-f="title" value="${esc(C.title)}"></label><label>כותרת משנה (משפט אחד שמסביר למה) <button class="b s" style="justify-self:start" onclick="aiFill('subtitle','כתוב משפט אחד קצר ומרגש (עד 20 מילים) שמסביר למה לתרום לקמפיין: '+($('[data-f=title]').value)+'. בלי מירכאות.')">✦ נסח לי</button><input data-f="subtitle" value="${esc(C.subtitle)}"></label>
     <div class="row"><label>כתובת הדף<div class="copy"><span>${location.origin}/c/</span><input data-f="slug" value="${esc(C.slug)}" style="width:160px;padding:6px 8px" dir="ltr"></div></label></div>
     <div class="row"><label>יעד<input data-f="goal" type="number" value="${C.goal}"></label><label>יעד בונוס (אחרי שהיעד הושג)<input data-f="bonus_goal" type="number" value="${C.bonus_goal||''}" placeholder="לא חובה"></label><label>מטבע<select data-f="currency"><option value="ILS" ${C.currency==='ILS'?'selected':''}>₪ שקל</option><option value="USD" ${C.currency==='USD'?'selected':''}>$ דולר</option></select></label></div>
-    <div class="row"><label>התחלה<input data-f="start_at" type="datetime-local" value="${toLocal(C.start_at)}"></label><label>סיום<input data-f="end_at" type="datetime-local" value="${toLocal(C.end_at)}" ${C.limit&&C.limit.live?`max="${C.limit.maxEnd}"`:''}></label></div>${C.limit?`<div class="small muted" style="margin-top:-4px">⏳ בתוכנית קמפיין חד-פעמי הקמפיין יכול להיות באוויר עד חודשיים${C.limit.live?` – כלומר עד ${C.limit.maxEnd.slice(8,10)}.${C.limit.maxEnd.slice(5,7)}.${C.limit.maxEnd.slice(0,4)}`:' מיום העלייה לאוויר'}. במנוי שנתי אין הגבלה.</div>`:''}</div></div>`;
+    <div class="when">
+      <div class="wh" id="whenStart"><span class="whl">מתי מתחיל</span><div class="whi"><input type="date" data-w="start_at" aria-label="תאריך התחלה"><input type="time" data-w="start_at" aria-label="שעת התחלה"></div><small class="whs" data-ws="start_at"></small><input type="hidden" data-f="start_at" value="${toLocal(C.start_at)}"></div>
+      <div class="wh" id="whenEnd"><span class="whl">מתי מסתיים</span><div class="whi"><input type="date" data-w="end_at" aria-label="תאריך סיום" ${C.limit&&C.limit.live?`max="${C.limit.maxEnd.slice(0,10)}"`:''}><input type="time" data-w="end_at" aria-label="שעת סיום"></div><small class="whs" data-ws="end_at"></small><input type="hidden" data-f="end_at" value="${toLocal(C.end_at)}">
+        <div class="whq"><button type="button" data-q="7">שבוע</button><button type="button" data-q="14">שבועיים</button><button type="button" data-q="30">חודש</button><button type="button" data-q="0">בלי תאריך סיום</button></div></div>
+    </div>${C.limit?`<div class="small muted" style="margin-top:8px">בתוכנית קמפיין חד-פעמי הקמפיין יכול להיות באוויר עד חודשיים${C.limit.live?` – כלומר עד ${C.limit.maxEnd.slice(8,10)}.${C.limit.maxEnd.slice(5,7)}.${C.limit.maxEnd.slice(0,4)}`:' מיום העלייה לאוויר'}. במנוי שנתי אין הגבלה.</div>`:''}</div></div>`;whenInit();
   if(step==='design'){const langsExtra=(s.langs||[C.lang||'he']).filter(l=>l!==(C.lang||'he'));F.innerHTML=`<div class="card"><h3>הסיפור <span><button class="b s" onclick="aiFill('story','כתוב סיפור קמפיין מרגש ומשכנע ב-3 פסקאות קצרות, בגוף ראשון רבים, בלי כותרות, לקמפיין: '+C.title+'. '+C.subtitle+'. אם יש טקסט קיים, שפר אותו: '+($('[data-f=story]')?.value||''))">✦ שהמדריך יכתוב</button> <button class="b s" onclick="aiFill('story','שפר וקצר את הניסוח של הטקסט הבא, שמור על התוכן, בלי כותרות: '+($('[data-f=story]')?.value||''))">✦ שפר ניסוח</button></span></h3><label>למה אנחנו מגייסים, מה יקרה עם הכסף, ולמה דווקא עכשיו<div class="rte"><div class="rtb"><button type="button" class="rtbtn" onmousedown="event.preventDefault();rteCmd('bold')" title="מודגש (Ctrl+B)"><b>B</b></button><button type="button" class="rtbtn" onmousedown="event.preventDefault();rteCmd('italic')" title="נטוי (Ctrl+I)"><i>I</i></button><span class="small muted">מסמנים מילים ולוחצים להדגשה או הטיה</span></div><div class="rted" contenteditable="true" dir="rtl" id="storyEd"></div></div><textarea data-f="story" hidden>${esc(C.story)}</textarea></label></div>
     <div class="card mm" id="mm"></div>
     <div class="card"><h3>תמונת שיתוף לוואטסאפ / פייסבוק</h3><div class="mg"><div class="mg-up"><label><div class="up"><input type="file" accept="image/*" data-up="share">${s.share?`<img src="${esc(s.share)}">`:'לא חובה – אם ריק, תמונת הקמפיין משמשת לשיתוף'}</div></label>${s.share?`<button class="b s r" style="margin-top:6px" onclick="api('/campaigns/'+C.id,{method:'PUT',body:{settings:{share:''}}}).then(()=>pages.c_edit('design'))">הסרת תמונת שיתוף</button>`:''}</div><div class="mg-txt"><b>כך זה ייראה בוואטסאפ</b><div class="wapv"><div class="wapv-img" style="background-image:url('${esc(s.share||C.cover||'')}')"></div><div class="wapv-t"><b>${esc(C.title)}</b><span>${esc(C.subtitle||'')}</span><small>${location.host}</small></div></div><ul><li><b>1200×630</b>, JPG, עד 1MB. וואטסאפ חותך כמעט לריבוע – העיקר במרכז.</li><li>מומלץ: לוגו + שם הקמפיין בגדול.</li></ul></div></div></div>
@@ -2063,7 +2215,7 @@ async function goLive(){if(C.status==='live')return toast('הקמפיין כבר
   if(bl){const ct=bl.contract;
     if(!ct||ct.status==='rejected')B.push(['הסכם שימוש','חותמים פעם אחת, וזה תקף לכל הקמפיינים של העמותה.','לחתימה על ההסכם','@sign']);
     else if(ct.status!=='approved')B.push(['ההסכם בבדיקה אצלנו','נעדכן במייל ברגע שאפשר לעלות לאוויר.','','']);
-    else if(!bl.campaignPaid&&!bl.planActive)B.push(['תשלום','בוחרים תוכנית: קמפיין בודד או מנוי חודשי. אין עמלה מהתרומות.','לבחירת תוכנית','@pay'])}
+    else if(!bl.campaignPaid&&!bl.planActive)B.push(['תשלום','בוחרים תוכנית: קמפיין בודד או מנוי שנתי. אין עמלה מהתרומות.','לבחירת תוכנית','@pay'])}
   if(B.length){modal(`<h3 style="margin:0 0 4px">🚀 כמעט באוויר</h3><div class="small muted" style="margin-bottom:12px">${B.length===1?'נשאר דבר אחד לסדר:':'נשארו '+B.length+' דברים לסדר:'}</div>
     <div class="grid" style="gap:10px">${B.map(([t,d,lb,h],i)=>`<div class="card" style="padding:14px"><b>${esc(t)}</b><div class="small muted" style="margin:4px 0 ${lb?'10px':'0'}">${esc(d)}</div>${lb?`<button class="b p s" data-fix="${i}">${esc(lb)} ←</button>`:'<span class="tag pending">ממתין לנו</span>'}</div>`).join('')}</div>
     <div class="small muted" style="margin-top:12px">אפשר להמשיך לבנות את הקמפיין בינתיים. הדף נשאר במצב בדיקה עד שהכול מסודר.</div>`,'min(560px,94vw)');
@@ -2071,12 +2223,12 @@ async function goLive(){if(C.status==='live')return toast('הקמפיין כבר
   if(!confirm('לעלות לאוויר? תרומות הבדיקה יימחקו והסליקה האמיתית תופעל.'))return;
   try{const lr=await api(`/campaigns/${C.id}/status`,{method:'POST',body:{status:'live',clearTest:true}});if(lr.clamped)setTimeout(()=>toast(`⏳ תאריך הסיום נקבע ל-${lr.clamped.slice(8,10)}.${lr.clamped.slice(5,7)} (עד חודשיים בתוכנית קמפיין)`),1800);window.oaiq?.("measure","custom",{type:"custom"},{custom_event_name:"campaign_published"});toast('🚀 הקמפיין באוויר!');C=await api('/campaigns/'+C.id);location.hash=`#/c/${C.id}/overview`;route()}
   catch(e){const m=String(e.message||'');modal(`<h3 style="margin:0 0 6px">רגע לפני העלייה לאוויר</h3><div class="small" style="margin-bottom:12px">${esc(m||'לא הצלחנו להעלות לאוויר')}</div><button class="b p" onclick="closeModal();location.hash='#/c/${C.id}/payment'">למסך הסליקה ←</button>`,'min(520px,94vw)')}}
-function payModal(bl){const P=bl.pricing,vat=P.vat==='plus'?' + מע״מ':'';const pend=k=>bl.pending.some(x=>x.kind===k&&(k==='monthly'||x.campaign_id===C.id));
+function payModal(bl){const P=bl.pricing,vat=P.vat==='plus'?' + מע״מ':'';const pend=k=>bl.pending.some(x=>x.kind===k&&(k!=='campaign'||x.campaign_id===C.id));
   const opt=(k,t,price,sub,feats)=>`<div class="pl${k==='campaign'?' hl':''}"><b>${t}</b><div class="pp">₪${fmt(price)}<small>${sub}</small></div><div class="small muted">${feats}</div>${pend(k)?'<span class="tag pending" style="margin-top:8px">⏳ התשלום בבדיקה</span>':`<div class="row" style="margin-top:10px">${bl.card?`<button class="b p" onclick="payCard('${k}',this)">💳 תשלום בכרטיס</button>`:bl.links[k]?`<a class="b p" target="_blank" href="${esc(bl.links[k])}">לתשלום</a><button class="b" onclick="payClaim('${k}')">שילמתי</button>`:SUP.phone?`<a class="b p" style="background:#25D366;border-color:#25D366;color:#fff" target="_blank" rel="noopener" href="${esc(payWaLink(k,price,t))}" onclick="payWa('${k}')">💬 לתשלום בוואטסאפ</a>`:`<button class="b" onclick="payClaim('${k}')">בקשת תשלום</button>`}</div>`}</div>`;
   modal(`<h3>עוד צעד אחד לעלייה לאוויר</h3>${bl.planOtherOrg?'<div class="hint" style="margin-bottom:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px">המנוי השנתי שלכם מכסה עמותה אחת'+(bl.planOrg?' (מס׳ '+esc(bl.planOrg)+')':'')+', והקמפיין הזה שייך לעמותה אחרת. לקמפיין הזה משלמים בנפרד.</div>':U.acct==='agency'?'<div class="small muted" style="margin-bottom:10px">לסוכנויות גיוס: המנוי השנתי מכסה עמותה אחת – העמותה של הקמפיין הראשון שעולה לאוויר במסגרתו. לעמותות נוספות משלמים לפי קמפיין.</div>':''}${P.custom?'<div class="tag ok" style="margin-bottom:8px">🎁 מחיר מיוחד לעמותה שלכם</div>':''}<div class="small muted" style="margin-bottom:12px">בונים ובודקים בחינם. התשלום הוא לפלטפורמה בלבד – התרומות נכנסות ישירות לעמותה, בלי אחוזים.</div>
-  <div class="pls">${opt('campaign','קמפיין',P.campaign,' / קמפיין'+vat,'תשלום חד-פעמי לקמפיין הזה · עד חודשיים באוויר')}${opt('monthly','מנוי חודשי',P.monthly,' / חודש'+vat,'12 חודשים · קמפיינים ללא הגבלה · בלי הגבלת ימים · תרומות חודשיות')}</div>
+  <div class="pls x3">${opt('campaign','קמפיין',P.campaign,' / קמפיין'+vat,'תשלום חד-פעמי לקמפיין הזה · עד חודשיים באוויר')}${opt('monthly','מנוי שנתי, חודשי',P.monthly,' / חודש'+vat,'12 חיובים, יורד אוטומטית כל חודש · קמפיינים ללא הגבלה · כל כלי ניהול העמותה')}${opt('yearly','מנוי שנתי, פעם אחת',P.yearly,' / שנה'+vat,'תשלום אחד לשנה שלמה · קמפיינים ללא הגבלה · כל כלי ניהול העמותה')}</div><div class="small" style="margin-top:8px"><a href="#/plan" onclick="closeModal()">מה כולל המנוי השנתי</a></div>
   <div class="small muted" style="margin-top:10px">${bl.card?'תשלום מאובטח בכרטיס אשראי. מיד אחרי התשלום הקמפיין נפתח לעלייה לאוויר, וקבלה נשלחת אליכם במייל'+(' ')+'(במנוי – גם בכל חודש, אוטומטית).':bl.links.campaign||bl.links.monthly?'אחרי התשלום לחצו "שילמתי" – נאשר תוך זמן קצר ותקבלו קבלה.':SUP.phone?'לחיצה פותחת וואטסאפ עם הפרטים – נשלח לכם קישור מאובטח לתשלום, ואחרי התשלום נעלה את הקמפיין לאוויר ותקבלו קבלה.':'לחצו על התוכנית המתאימה ונחזור אליכם עם קישור לתשלום וקבלה.'}</div><div class="row" style="margin-top:12px"><button class="b" onclick="closeModal()">סגירה</button></div>`)}
-function payWaLink(k,price,t){const vat='';const txt=`שלום, אני רוצה להעלות קמפיין לאוויר ב-GiveIL 🚀\nעמותה: ${U.org_name||U.org||''}\nקמפיין: ${C?.title||''}\nתוכנית: ${t} – ₪${fmt(price)}${k==='monthly'?' לחודש':''}${vat}\nמייל: ${U.email||''}\nאשמח לקישור לתשלום 🙏`;return 'https://wa.me/'+SUP.phone.replace(/\D/g,'').replace(/^0/,'972')+'?text='+encodeURIComponent(txt)}
+function payWaLink(k,price,t){const vat='';const txt=`שלום, אני רוצה להעלות קמפיין לאוויר ב-GiveIL 🚀\nעמותה: ${U.org_name||U.org||''}\nקמפיין: ${C?.title||''}\nתוכנית: ${t} – ₪${fmt(price)}${k==='monthly'?' לחודש':k==='yearly'?' לשנה':''}${vat}\nמייל: ${U.email||''}\nאשמח לקישור לתשלום 🙏`;return 'https://wa.me/'+SUP.phone.replace(/\D/g,'').replace(/^0/,'972')+'?text='+encodeURIComponent(txt)}
 async function payWa(kind){try{await api('/billing/claim',{method:'POST',body:{kind,campaignId:C?.id,ref:'וואטסאפ – ממתין לקישור תשלום'}});setTimeout(()=>{closeModal();toast('נפתח וואטסאפ ✓ נשלח קישור לתשלום ונעלה לאוויר')},400)}catch{}}
 async function payCard(kind,btn){btn.disabled=true;btn.textContent='מעבירים לתשלום…';try{const r=await api('/billing/pay',{method:'POST',body:{kind,campaignId:C?.id}});location.href=r.url}catch{btn.disabled=false;btn.textContent='💳 תשלום בכרטיס'}}
 async function payClaim(kind){const ref=prompt('אסמכתא / 4 ספרות אחרונות של הכרטיס (לא חובה):')??'';try{await api('/billing/claim',{method:'POST',body:{kind,campaignId:C?.id,ref}});closeModal();toast('קיבלנו ✓ נאשר ונעדכן במייל')}catch{}}
@@ -2347,7 +2499,7 @@ ADMT.live=async()=>{
    <div class="bcb"><i style="width:${pct}%;min-width:${c.raised?'10px':'0'}"></i></div>
    <div class="bca"><a class="b s" target="_blank" rel="noopener" href="/c/${esc(c.slug)}">הדף ↗</a><a class="b s" href="#/c/${c.id}/donations">תרומות</a><a class="b s" href="#/admin/camp/${c.id}">🩺 בדיקת תקינות</a><button class="b s" onclick="admPause(${c.id},${c.paused?0:1})">${c.paused?'▶️ חידוש תרומות':'⏸ השהיית תרומות'}</button></div></div>`}).join('')}</div>`:'<div class="card"><div class="muted small">אין כרגע קמפיין באוויר</div></div>');
   const ps=B.pays||[];
-  $('#bPay').innerHTML=`<div class="card"><h3>תשלומים לפלטפורמה${ps.length?' <span class="tag pending">'+ps.length+' ממתינים</span>':''}</h3><p class="small muted" style="margin:4px 0 10px">דיווחי העברה / ביט / צ׳ק שעמותות שלחו. אישור פותח מיד את הקמפיין או המנוי.</p>${ps.length?ps.map(x=>`<div class="pyr"><div><b>${esc(x.org_name||x.org||x.email||'')}</b> <span class="amt">₪${fmt(x.amount)}</span><div class="small muted">${x.kind==='monthly'?'מנוי שנתי (חודש)':'קמפיין: '+esc(x.title||'')} · אסמכתא: ${esc(x.ref||'—')} · ${dt(x.created)}</div></div><div class="acts"><button class="b s g" onclick="payRev(${x.id},'approved')">התקבל ✓</button><button class="b s r" onclick="payRev(${x.id},'rejected')">דחייה</button></div></div>`).join(''):'<div class="muted small">אין תשלומים שמחכים לאישור</div>'}</div>`;
+  $('#bPay').innerHTML=`<div class="card"><h3>תשלומים לפלטפורמה${ps.length?' <span class="tag pending">'+ps.length+' ממתינים</span>':''}</h3><p class="small muted" style="margin:4px 0 10px">דיווחי העברה / ביט / צ׳ק שעמותות שלחו. אישור פותח מיד את הקמפיין או המנוי.</p>${ps.length?ps.map(x=>`<div class="pyr"><div><b>${esc(x.org_name||x.org||x.email||'')}</b> <span class="amt">₪${fmt(x.amount)}</span><div class="small muted">${x.kind==='monthly'?'מנוי שנתי (חודש)':x.kind==='yearly'?'מנוי שנתי (שנה מראש)':'קמפיין: '+esc(x.title||'')} · אסמכתא: ${esc(x.ref||'—')} · ${dt(x.created)}</div></div><div class="acts"><button class="b s g" onclick="payRev(${x.id},'approved')">התקבל ✓</button><button class="b s r" onclick="payRev(${x.id},'rejected')">דחייה</button></div></div>`).join(''):'<div class="muted small">אין תשלומים שמחכים לאישור</div>'}</div>`;
   $('#bNum').innerHTML=`<div class="bnum">
    <div><div class="l">גויס היום</div><div class="v">₪${fmt(T.donations.s)}</div><div class="d">${T.donations.n} תרומות${T.recovered&&T.recovered.n?` · 💚 ${T.recovered.n} הוצלו`:''}</div></div>
    <div><div class="l">כניסות לאתר היום</div><div class="v">${fmt(vt)}</div><div class="d">${l.health.sse} צופים עכשיו בדפי קמפיין</div></div>
@@ -2371,7 +2523,7 @@ ADMT.todo=async()=>{$('#aBody').innerHTML='<div id="aLeads"></div><div id="admPr
   const cts=await api('/admin/contracts');const CTST={pending:'<span class="tag pending">⏳ ממתין לאישור</span>',approved:'<span class="tag ok">מאושר</span>',rejected:'<span class="tag" style="color:#dc2626">נדחה</span>'};const dl=(n,t)=>n?`<a class="b s" target="_blank" href="/api/doc/${esc(n)}">${t}</a>`:'';
   $('#aCt').innerHTML=`<div class="card" style="margin-top:14px"><h3>הסכמים ואימות מורשי חתימה (${cts.filter(c=>c.status==='pending').length} ממתינים)</h3><div class="hint" style="margin-bottom:10px">לפני אישור: בדקו שהשם בת.ז. תואם לחותם, שמסמך ההסכמה מציין אותו כמורשה חתימה, ושהוא מופיע כבעל תפקיד ב<a href="https://www.guidestar.org.il" target="_blank">גיידסטאר</a>. מומלץ להתקשר למספר הטלפון הרשום של העמותה (לא למספר שהמשתמש מסר).</div><div class="tblwrap"><table class="tbl"><tr><th>#</th><th>עמותה</th><th>חותם</th><th>מסמכים</th><th>סטטוס</th><th></th></tr>${cts.map(c=>`<tr><td>${c.id}</td><td><b>${esc(c.org)}</b><div class="small muted">${esc(c.org_number||'')} · <a target="_blank" href="https://www.guidestar.org.il/organization/${encodeURIComponent(c.org_number||'')}">גיידסטאר ↗</a></div></td><td><a href="javascript:admUser(${c.user_id})">${esc(c.name)}</a><div class="small muted">ת.ז. ${esc(c.id_number)} · ${esc(c.role_title||'')}<br><span dir="ltr">${esc(c.email)}</span> ${esc(c.phone||'')}<br>${dt(c.created)} · ${c.method==='manual'?'חתימה ידנית':'חתימה דיגיטלית'}</div></td><td><div class="acts"><a class="b s" target="_blank" href="/contract/${c.id}">הסכם</a>${dl(c.file,'חתום')}${dl(c.docs.id,'ת.ז.')}${dl(c.docs.auth,'הסמכה')}</div></td><td>${CTST[c.status]||''}${c.review_note?`<div class="small muted">${esc(c.review_note)}</div>`:''}</td><td><div class="acts">${c.status!=='approved'?`<button class="b s g" onclick="ctRev(${c.id},'approved')">אישור</button>`:''}${c.status!=='rejected'?`<button class="b s r" onclick="ctRev(${c.id},'rejected')">דחייה</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="6"><div class="empty">עדיין אין הסכמים</div></td></tr>'}</table></div></div>`;
   const pays=await api('/admin/payments');
-  $('#aPay').innerHTML=`<div class="card" style="margin-top:14px"><h3>תשלומים לפלטפורמה (${pays.filter(x=>x.status==='pending').length} ממתינים)</h3><div class="tblwrap"><table class="tbl"><tr><th>#</th><th>עמותה</th><th>סוג</th><th>סכום</th><th>אסמכתא</th><th>תאריך</th><th>סטטוס</th><th></th></tr>${pays.map(x=>`<tr><td>${x.id}</td><td><a href="javascript:admUser(${x.user_id})"><b>${esc(x.org_name||x.org||'')}</b></a><div class="small muted" dir="ltr">${esc(x.email||'')}</div></td><td>${x.kind==='monthly'?'מנוי שנתי (חודש)':'קמפיין: '+esc(x.title||'')}</td><td class="amt">₪${fmt(x.amount)}</td><td class="small">${esc(x.ref)}</td><td class="small">${dt(x.created)}</td><td>${x.status==='pending'?'<span class="tag pending">ממתין</span>':x.status==='approved'?'<span class="tag ok">אושר</span>':'<span class="tag">נדחה</span>'}</td><td>${x.status==='pending'?`<div class="acts"><button class="b s g" onclick="payRev(${x.id},'approved')">התקבל ✓</button><button class="b s r" onclick="payRev(${x.id},'rejected')">דחייה</button></div>`:''}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">אין תשלומים עדיין</div></td></tr>'}</table></div></div>`};
+  $('#aPay').innerHTML=`<div class="card" style="margin-top:14px"><h3>תשלומים לפלטפורמה (${pays.filter(x=>x.status==='pending').length} ממתינים)</h3><div class="tblwrap"><table class="tbl"><tr><th>#</th><th>עמותה</th><th>סוג</th><th>סכום</th><th>אסמכתא</th><th>תאריך</th><th>סטטוס</th><th></th></tr>${pays.map(x=>`<tr><td>${x.id}</td><td><a href="javascript:admUser(${x.user_id})"><b>${esc(x.org_name||x.org||'')}</b></a><div class="small muted" dir="ltr">${esc(x.email||'')}</div></td><td>${x.kind==='monthly'?'מנוי שנתי (חודש)':x.kind==='yearly'?'מנוי שנתי (שנה מראש)':'קמפיין: '+esc(x.title||'')}</td><td class="amt">₪${fmt(x.amount)}</td><td class="small">${esc(x.ref)}</td><td class="small">${dt(x.created)}</td><td>${x.status==='pending'?'<span class="tag pending">ממתין</span>':x.status==='approved'?'<span class="tag ok">אושר</span>':'<span class="tag">נדחה</span>'}</td><td>${x.status==='pending'?`<div class="acts"><button class="b s g" onclick="payRev(${x.id},'approved')">התקבל ✓</button><button class="b s r" onclick="payRev(${x.id},'rejected')">דחייה</button></div>`:''}</td></tr>`).join('')||'<tr><td colspan="8"><div class="empty">אין תשלומים עדיין</div></td></tr>'}</table></div></div>`};
 async function admOv(force){if(force||!ADM.o||Date.now()-ADM.oAt>20000){ADM.o=await api('/admin/overview');ADM.oAt=Date.now()}return ADM.o}
 ADMT.camps=async()=>{const o=await admOv(true);const f=ADM.cf||{q:'',s:''};ADM.cf=f;
   const today=new Date().toISOString().slice(0,10);
@@ -2519,7 +2671,7 @@ ADMT.log=async()=>{const f=ADM.lf||{type:'',level:'',q:'',uid:0,cid:0};ADM.lf=f;
 function admLogFor(k,id){ADM.lf={type:'',level:'',q:'',uid:k==='uid'?id:0,cid:k==='cid'?id:0};closeModal();if(location.hash==='#/admin/log')ADMT.log();else location.hash='#/admin/log'}
 ADMT.settings=async()=>{const pr=await api('/admin/pricing');const bc=await api('/admin/billing');const nt=await api('/admin/notify');const mc=await api('/admin/msg');const ml=await api('/admin/mail');
   $('#aBody').innerHTML=`<div class="card"><h3>מחירון וקישורי תשלום</h3><div class="grid"><div class="row"><label>קמפיין (₪)<input id="prC" type="number" value="${pr.campaign}"></label><label>מנוי שנתי – לחודש (₪)<input id="prM" type="number" value="${pr.monthly}"></label><label>מע״מ<select id="prV"><option value="incl" ${pr.vat==='incl'?'selected':''}>כולל מע״מ</option><option value="plus" ${pr.vat==='plus'?'selected':''}>+ מע״מ</option></select></label></div>
-  <label>קישור לתשלום קמפיין (Grow / Morning / iCount / ביט עסקי…)<input id="prCU" dir="ltr" value="${esc(pr.payCampaignUrl)}" placeholder="https://pay.example.com/...?sum={amount}"></label><label>קישור לתשלום מנוי חודשי (הוראת קבע)<input id="prMU" dir="ltr" value="${esc(pr.payMonthlyUrl)}"></label><div class="hint">אפשר לשלב {amount} {campaign} {org} {email}. בלי קישור – העמותה שולחת "בקשת תשלום" בוואטסאפ ואתם חוזרים אליה.</div><div><button class="b p" onclick="savePricing()">שמירה</button></div></div></div>
+  <label>קישור לתשלום קמפיין (Grow / Morning / iCount / ביט עסקי…)<input id="prCU" dir="ltr" value="${esc(pr.payCampaignUrl)}" placeholder="https://pay.example.com/...?sum={amount}"></label><label>קישור לתשלום מנוי חודשי (הוראת קבע)<input id="prMU" dir="ltr" value="${esc(pr.payMonthlyUrl)}"></label><label>מחיר מנוי בתשלום אחד לשנה (0 = 12 × המחיר החודשי)<input id="prY" type="number" value="${pr.yearlySet?pr.yearly:0}"></label><label>קישור לתשלום מנוי שנתי בתשלום אחד<input id="prYU" dir="ltr" value="${esc(pr.payYearlyUrl||'')}"></label><div class="hint">אפשר לשלב {amount} {campaign} {org} {email}. בלי קישור – העמותה שולחת "בקשת תשלום" בוואטסאפ ואתם חוזרים אליה.</div><div><button class="b p" onclick="savePricing()">שמירה</button></div></div></div>
   <div class="card" style="margin-top:14px"><h3>עדכונים למייל</h3><div class="hint" style="margin-bottom:10px">מייל אליך על כל אירוע שמסומן כאן. ריק = נשלח לכל המנהלים (${esc(nt.admins.join(', '))}).${nt.mail?'':' <b style="color:var(--bad)">שליחת מיילים לא מחוברת בשרת.</b>'}</div>
   <label>כתובות מייל (אפשר כמה, מופרדות בפסיק)<input id="nEm" dir="ltr" value="${esc(nt.email)}" placeholder="${esc(nt.admins[0]||'you@example.com')}"></label>
   <div class="hc-ch" style="margin-top:10px">${Object.entries(nt.labels).map(([k,l])=>`<label><input type="checkbox" data-nt="${k}" ${nt.types[k]?'checked':''}> ${esc(l)}</label>`).join('')}</div>
@@ -2588,7 +2740,7 @@ async function admUser(id){if(!id)return;$('#aQr')&&($('#aQr').hidden=true);cons
      <div class="row" style="align-items:end"><label>קמפיין (₪)<input id="upC" type="number" min="0" value="${u.price_campaign??''}" placeholder="${r.base.campaign}"></label><label>מנוי לחודש (₪)<input id="upM" type="number" min="0" value="${u.price_monthly??''}" placeholder="${r.base.monthly}"></label><button class="b p s" onclick="admPrice(${u.id})">שמירת המחיר</button>${u.price_campaign!=null||u.price_monthly!=null?`<button class="b s" onclick="admPrice(${u.id},1)">חזרה למחיר הרגיל</button>`:''}</div>
    </section>
 
-   ${r.payments.length?`<section><h4>תשלומים</h4>${r.payments.map(p=>`<div class="lrow"><span>${p.kind==='monthly'?'מנוי':'קמפיין'} ₪${fmt(p.amount)}</span><span class="tag ${p.status==='approved'?'ok':p.status==='pending'?'pending':''}">${{approved:'אושר',pending:'ממתין',rejected:'נדחה'}[p.status]||p.status}</span><small>${dt(p.created)}</small></div>`).join('')}</section>`:''}
+   ${r.payments.length?`<section><h4>תשלומים</h4>${r.payments.map(p=>`<div class="lrow"><span>${p.kind==='monthly'?'מנוי חודשי':p.kind==='yearly'?'מנוי לשנה':'קמפיין'} ₪${fmt(p.amount)}</span><span class="tag ${p.status==='approved'?'ok':p.status==='pending'?'pending':''}">${{approved:'אושר',pending:'ממתין',rejected:'נדחה'}[p.status]||p.status}</span><small>${dt(p.created)}</small></div>`).join('')}</section>`:''}
    <section><h4>פעילות אחרונה</h4><div class="afeed sm">${r.events.map(evRow).join('')||'<div class="muted small">אין פעילות רשומה עדיין</div>'}</div></section>
   </div>`);$('#modC').style.width='min(680px,100%)'}
 async function admPrice(id,reset){await api(`/admin/users/${id}/pricing`,{method:'POST',body:reset?{campaign:null,monthly:null}:{campaign:$('#upC').value,monthly:$('#upM').value}});toast(reset?'חזר למחיר הרגיל':'המחיר לעמותה נשמר ✓');admUser(id)}
@@ -2628,7 +2780,7 @@ async function saveNotify(){const types={};$$('[data-nt]').forEach(c=>types[c.da
 async function testNotify(){await saveNotify();$('#nMsg').textContent='שולח…';const r=await api('/admin/notify/test',{method:'POST'});$('#nMsg').innerHTML=r.ok?'<span class="tag ok">נשלח – בדקו את תיבת המייל</span>':'<span style="color:var(--bad)">'+esc(r.msg||'שגיאה')+'</span>'}
 async function saveBill(){const b={companyId:$('#bSid').value,docType:$('#bDoc').value,months:$('#bMon').value};if($('#bKey').value.trim())b.apiKey=$('#bKey').value.trim();await api('/admin/billing',{method:'PUT',body:b});$('#bKey').value='';toast('נשמר');testBill()}
 async function testBill(){$('#bMsg').textContent='בודק…';const r=await api('/admin/billing/test',{method:'POST'});$('#bMsg').innerHTML=r.ok?'<span class="tag ok">'+esc(r.msg)+'</span>':'<span style="color:var(--bad)">'+esc(r.msg)+'</span>'}
-async function savePricing(){await api('/admin/pricing',{method:'PUT',body:{campaign:$('#prC').value,monthly:$('#prM').value,vat:$('#prV').value,payCampaignUrl:$('#prCU').value,payMonthlyUrl:$('#prMU').value}});toast('נשמר')}
+async function savePricing(){await api('/admin/pricing',{method:'PUT',body:{campaign:$('#prC').value,monthly:$('#prM').value,vat:$('#prV').value,payCampaignUrl:$('#prCU').value,payMonthlyUrl:$('#prMU').value,yearly:$('#prY').value,payYearlyUrl:$('#prYU').value}});toast('נשמר')}
 async function admPaid(id,v){await api(`/admin/campaigns/${id}/paid`,{method:'POST',body:{paid:v}});toast('עודכן');location.hash.startsWith('#/admin/camp/')?ADMT.camp(id):pages.admin()}
 async function admPlan(id,cur){const v=prompt('מנוי שנתי בתוקף עד (YYYY-MM-DD). ריק = ביטול:',cur||new Date(Date.now()+365*864e5).toISOString().slice(0,10));if(v===null)return;await api(`/admin/users/${id}/plan`,{method:'POST',body:{until:v.trim()}});toast('עודכן');ADM.o=null;admBack(id)}
 // after a change from inside the card: refresh the card itself, or the list behind it
