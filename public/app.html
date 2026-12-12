@@ -1294,8 +1294,35 @@ html body.mx:not(#_) .seg.mv{display:flex;gap:6px;margin:0 -16px 14px;padding:2p
 html body.mx:not(#_) .seg.mv::-webkit-scrollbar{display:none}
 html body.mx:not(#_) .seg.mv>a{flex:none;min-height:36px;height:36px;padding:0 14px;border-radius:99px;border:0;background:#fff;box-shadow:inset 0 0 0 1px #e7e5e4;font-size:14px;font-weight:600;color:#57534e;white-space:nowrap}
 html body.mx:not(#_) .seg.mv>a.on{background:var(--ink);color:#fff;box-shadow:none}
-html body.mx:not(#_) .setnav>button,html body.mx:not(#_) .audc>*,html body.mx:not(#_) .tabs.chrow>*{flex:none;height:36px;min-height:36px;padding:0 14px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #dcd8d3;background:none;font-size:14px;font-weight:600;color:#57534e;white-space:nowrap}
-html body.mx:not(#_) .setnav>button.on,html body.mx:not(#_) .audc>.on,html body.mx:not(#_) .tabs.chrow>.on{background:#ece8ff;box-shadow:none;color:var(--p2);font-weight:700}
+html body.mx:not(#_) .setnav>button,html body.mx:not(#_) .chrow>a,html body.mx:not(#_) .chrow>button{flex:none;height:36px;min-height:36px;padding:0 14px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #dcd8d3;background:none;font-size:14px;font-weight:600;color:#57534e;white-space:nowrap}
+html body.mx:not(#_) .setnav>button.on,html body.mx:not(#_) .chrow>.on{background:#ece8ff;box-shadow:none;color:var(--p2);font-weight:700}
+/* option rows inside a card wrap; they never scroll out of the card */
+html body.mx:not(#_) #content .card .chrow,html body.mx:not(#_) #content .card #tplRow,html body.mx:not(#_) #content .card .audc{display:flex;flex-wrap:wrap!important;overflow:visible!important;gap:6px;margin:0;padding:0;-webkit-mask-image:none!important;mask-image:none!important;height:auto;border:0;box-shadow:none;background:none;border-radius:0}
+html body.mx:not(#_) #content .card .audc{display:block}
+html body.mx:not(#_) #content .card #tplRow>*{flex:none;height:36px;min-height:36px;padding:0 14px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #dcd8d3;background:none;font-size:14px;font-weight:600;color:#57534e}
+body.mx #content .card.msgc{padding:0;overflow:hidden}body.mx .msgc .msgw,body.mx .msgc .msgr{padding:16px}body.mx .msgc .chs{padding:12px 16px}
+/* account on a phone: a settings list, each line opens its own screen */
+.mxset{margin-top:14px}.mxset .mxd .d{background:#f1efec;color:#44403c}.mxset .mxd .d svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mxset .mxd::after{content:"";flex:none;width:8px;height:8px;border-left:2px solid #c8c3bc;border-bottom:2px solid #c8c3bc;transform:rotate(45deg);margin-inline-start:4px}[dir=ltr] .mxset .mxd::after{transform:rotate(-135deg)}
+.mxset .mxd .t span{white-space:normal}
+.mxback{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;height:36px;padding:0 12px 0 14px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1px #e7e5e4;font-size:14px;font-weight:700;color:#44403c}
+.mxback::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg)}[dir=ltr] .mxback::before{transform:rotate(-135deg)}
+body.mx.acsub .ahero,body.mx[data-pg=account] #aTabs{display:none!important}body.mx.aclist #aPane{display:none!important}
+body.mx .ahero{display:flex;align-items:center;gap:14px}
+/* donors book */
+body.mx[data-pg=donors] #dBody .ov{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0;background:#fff;border-radius:18px;box-shadow:0 0 0 1px #e7e5e4;overflow:hidden;margin-bottom:12px}
+body.mx[data-pg=donors] #dBody .ov .card.stat{box-shadow:none;border-radius:0;padding:14px 8px;text-align:center;border-inline-end:1px solid #f1efec;grid-column:auto}
+body.mx[data-pg=donors] #dBody .ov .card.stat:last-child{border:0}
+body.mx[data-pg=donors] #dBody .ov .card.stat>b{font-size:clamp(15px,4.6vw,19px)!important}body.mx[data-pg=donors] #dBody .ov .card.stat>span{font-size:11px;line-height:1.3;display:block}
+body.mx #dlist .drow{cursor:pointer}
+/* inside a campaign there is one menu only: the tabs at the top */
+body.mx .setnav{display:none!important}
+html body.mx.inc:not(#_) .seg.mv{margin:0 0 14px;padding:3px;gap:0;background:#e9e6e1;border-radius:12px;overflow:hidden}
+html body.mx.inc:not(#_) .seg.mv>a{flex:1 1 0;display:flex;align-items:center;justify-content:center;height:34px;min-height:34px;padding:0 6px;border-radius:9px;background:none;box-shadow:none;font-size:13.5px;text-align:center;color:#57534e}
+html body.mx.inc:not(#_) .seg.mv>a.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14);font-weight:700}
+body.mx #content #aPane .card.apane:has(.card){background:none;box-shadow:none;padding:0;border-radius:0}
+body.mx #content #aPane .card.apane:has(.card) .card{background:#fff;box-shadow:0 0 0 1px #e7e5e4;border-radius:18px;padding:16px;margin-bottom:12px}
+body.mx #content #aPane .card.apane:has(.card) .card .card{box-shadow:none;background:#f7f6f4;border-radius:14px;padding:14px}
 body.mx .dcards{display:block}
 body.mx #topbar{flex-wrap:wrap}body.mx #topbar>div:first-child{flex:1;min-width:0}
 body.mx.inc #topbar>div:first-child{display:none!important}
@@ -3291,6 +3318,13 @@ function mxTeam(id){const t=C.teamStats.find(x=>x.id===id);if(!t)return;const tm
    <button class="mxr" data-x onclick="teamForm(MXTM)">${MXI.flag}עריכה</button>
    <button class="mxr r" data-x onclick="delTeam(${t.id})">${MXI.trash}מחיקה</button>`)}
 function mxCopyT(u){(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק'),()=>prompt('הקישור האישי',u))}
+/* account on a phone: list first, one screen per subject */
+const MXAC={me:['פרטים אישיים','שם, טלפון ומייל לכניסה','<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'],org:['העמותה ואימות','פרטי העמותה, לוגו ואימות מול רשם העמותות','<svg viewBox="0 0 24 24"><path d="M4 21V8l8-5 8 5v13M9 21v-6h6v6"/></svg>'],plan:['מסלול ותשלום','המסלול שלכם, חיובים וקבלות','<svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10.5h20M6 15h4"/></svg>'],upd:['עדכונים במייל','אילו עדכונים מגיעים אליכם, ולאן','<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>'],sec:['אבטחה וחשבון','סיסמה, כניסות ומחיקת חשבון','<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>']};
+function mxAcct(t){const B=document.body;B.classList.remove('aclist','acsub');if(!MX()||CURP!=='account')return;const tabs=$$('#aTabs a');if(!tabs.length||$('.mxset')||$('.mxback'))return;
+  if(t&&MXAC[t]){B.classList.add('acsub');$('#aPane').insertAdjacentHTML('beforebegin','<a class="mxback" href="#/account">החשבון שלי</a>');const h=$('#pgTitle');if(h)h.innerHTML=esc(MXAC[t][0]);return}
+  B.classList.add('aclist');$('#aTabs').insertAdjacentHTML('afterend',`<div class="mxl mxset">${tabs.map(a=>{const k=a.dataset.t,m=MXAC[k]||[a.textContent.trim(),'',''];return `<a class="mxd" href="#/account?t=${k}"><span class="d">${m[2]}</span><span class="t"><b>${esc(m[0])}</b><span>${esc(m[1])}</span></span></a>`}).join('')}</div>
+   <div class="mxl mxset">${U.sub?'':`<a class="mxd" href="#/profile"><span class="d">${MXAC.org[2]}</span><span class="t"><b>פרופיל העמותה</b><span>העמוד הציבורי של העמותה</span></span></a><a class="mxd" href="#/team"><span class="d">${MXI.donors}</span><span class="t"><b>צוות והרשאות</b><span>מי נכנס לחשבון ומה הוא רואה</span></span></a>`}</div>`)}
+{const _a=pages.account;pages.account=async()=>{const t=(location.hash.split('?t=')[1]||'').split('&')[0];await _a();mxAcct(t)};const _r2=route;route=async function(){document.body.classList.remove('aclist','acsub');return _r2.apply(this,arguments)}}
 mxInit();
 </script>
 <script src="/a11y.js?v=5" defer></script>
