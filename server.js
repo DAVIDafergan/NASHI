@@ -176,15 +176,15 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   return nd;
 }
 // ---- the organisation's own updates: a mail when a donation comes in, when a new donor appears, and so on ----
-try { db.exec("CREATE TABLE IF NOT EXISTS camp_notify(campaign_id INTEGER PRIMARY KEY, cfg TEXT DEFAULT '{}')"); } catch { }
+try { db.exec("CREATE TABLE IF NOT EXISTS org_notify(org INTEGER PRIMARY KEY, cfg TEXT DEFAULT '{}')"); } catch { }
 const CN_DEF = { donation: false, donor: false, monthly: false, big: 0, goal: true, daily: false, to: '' };
 const CN_LABEL = { donation: 'תרומה חדשה', donor: 'תורם חדש', monthly: 'הוראת קבע חדשה', big: 'תרומה גדולה', goal: 'חצי מהיעד והיעד כולו', daily: 'סיכום יומי' };
 const ADDR_OK = x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
-const campNotify = cid => ({ ...CN_DEF, ...J((db.prepare('SELECT cfg FROM camp_notify WHERE campaign_id=?').get(cid) || {}).cfg) });
+const orgNotify = oid => ({ ...CN_DEF, ...J((db.prepare('SELECT cfg FROM org_notify WHERE org=?').get(oid) || {}).cfg) });
 const cnTo = (c, cfg) => { const list = String(cfg.to || '').split(/[,;\s]+/).filter(ADDR_OK).slice(0, 5); if (list.length) return list; const o = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id); return o && o.email ? [o.email] : []; };
 const cnSent = new Map();   // campaign → times of the last mails, so a busy hour cannot flood an inbox
 async function ownerNotify(c, d) {
-  if (d.test || !mail.enabled()) return; const cfg = campNotify(c.id); const why = [];
+  if (d.test || !mail.enabled()) return; const cfg = orgNotify(c.user_id); const why = [];
   if (cfg.donation) why.push('donation');
   if (cfg.monthly && d.monthly) why.push('monthly');
   if (+cfg.big > 0 && +d.amount >= +cfg.big) why.push('big');
@@ -198,19 +198,23 @@ async function ownerNotify(c, d) {
   const cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '', e = mail.esc;
   const subject = mile ? (mile === 1 ? `הגעתם ליעד! ${c.title}` : `חצי מהיעד מאחוריכם: ${c.title}`) : `${why.includes('donor') ? 'תורם חדש' : why.includes('big') ? 'תרומה גדולה' : why.includes('monthly') ? 'הוראת קבע חדשה' : 'תרומה חדשה'}: ${money(d.amount)} מ${d.name || 'תורם'}`;
   const rows = [['תורם', d.name || 'ללא שם'], ['סכום', money(d.amount) + (d.monthly ? ' בהוראת קבע' : '')], d.phone ? ['טלפון', d.phone] : null, d.email ? ['מייל', d.email] : null, d.dedication ? ['הקדשה', [d.ded_kind, d.dedication].filter(Boolean).join(' ')] : null, ['נאסף עד עכשיו', `${money(st.total)}${goal ? ` מתוך ${money(goal)} (${st.pct}%)` : ''}`]].filter(Boolean);
-  const html = mail.layout(mile ? (mile === 1 ? 'הגעתם ליעד' : 'חצי מהיעד מאחוריכם') : 'תרומה חדשה נכנסה', `<p style="margin:0 0 12px">${e(c.title)}</p><table style="border-collapse:collapse;width:100%">${rows.map(([a, b]) => `<tr><td style="padding:7px 0;color:#78716c;width:120px">${e(a)}</td><td style="padding:7px 0;font-weight:bold">${e(b)}</td></tr>`).join('')}</table>${log.length === CAP ? '<p style="margin:14px 0 0;color:#78716c">נכנסות הרבה תרומות עכשיו, אז עצרנו את המיילים לשעה הקרובה. הכול מופיע בסקירת הקמפיין.</p>' : ''}<p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/donations">לכל התרומות</a></p>`, `קיבלתם את העדכון כי הפעלתם עדכונים במייל בהגדרות הקמפיין. <a href="${B}/app#/c/${c.id}/settings">לשינוי</a>`);
+  const html = mail.layout(mile ? (mile === 1 ? 'הגעתם ליעד' : 'חצי מהיעד מאחוריכם') : 'תרומה חדשה נכנסה', `<p style="margin:0 0 12px">${e(c.title)}</p><table style="border-collapse:collapse;width:100%">${rows.map(([a, b]) => `<tr><td style="padding:7px 0;color:#78716c;width:120px">${e(a)}</td><td style="padding:7px 0;font-weight:bold">${e(b)}</td></tr>`).join('')}</table>${log.length === CAP ? '<p style="margin:14px 0 0;color:#78716c">נכנסות הרבה תרומות עכשיו, אז עצרנו את המיילים לשעה הקרובה. הכול מופיע בסקירת הקמפיין.</p>' : ''}<p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/donations">לכל התרומות</a></p>`, `קיבלתם את העדכון כי הפעלתם עדכונים במייל בהגדרות החשבון. <a href="${B}/app#/account?t=upd">לשינוי</a>`);
   for (const t of to) await mail.send({ to: t, subject, html }).catch(() => { });
 }
 // the daily summary: once an evening, only for campaigns that asked for it and had a day worth telling
 async function ownerDaily() {
   if (!mail.enabled()) return; const il = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })); if (il.getHours() !== 20 || il.getDay() === 5 || il.getDay() === 6) return;
   const day = `${il.getFullYear()}-${String(il.getMonth() + 1).padStart(2, '0')}-${String(il.getDate()).padStart(2, '0')}`; const seen = getKV('cnDaily'); if (seen.day === day) return; setKV('cnDaily', { day });
-  for (const r of db.prepare('SELECT campaign_id FROM camp_notify').all()) { try {
-    const c = db.prepare("SELECT * FROM campaigns WHERE id=? AND status='live'").get(r.campaign_id); if (!c) continue; const cfg = campNotify(c.id); if (!cfg.daily) continue;
-    const t = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid' AND paid_at >= datetime('now','-24 hours')").get(c.id); if (!t.n) continue;
-    const st = stats(c, false), cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '';
-    const html = mail.layout('סיכום היום', `<p style="margin:0 0 12px">${mail.esc(c.title)}</p><p style="font-size:26px;font-weight:bold;margin:0">${money(t.s)}</p><p style="margin:2px 0 14px;color:#78716c">ב-${t.n} תרומות ב-24 השעות האחרונות</p><p style="margin:0">נאסף עד עכשיו: <b>${money(st.total)}</b>${+c.goal ? ` מתוך ${money(c.goal)} (${st.pct}%)` : ''}</p><p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/overview">לסקירת הקמפיין</a></p>`, `קיבלתם את הסיכום כי הפעלתם אותו בהגדרות הקמפיין. <a href="${B}/app#/c/${c.id}/settings">לשינוי</a>`);
-    for (const to of cnTo(c, cfg)) await mail.send({ to, subject: `סיכום היום: ${money(t.s)} ב-${t.n} תרומות`, html }).catch(() => { });
+  for (const r of db.prepare('SELECT org FROM org_notify').all()) { try {
+    const cfg = orgNotify(r.org); if (!cfg.daily) continue; const B = process.env.BASE_URL || '', rows = []; let sum = 0, n = 0;
+    for (const c of db.prepare("SELECT * FROM campaigns WHERE user_id=? AND status='live'").all(r.org)) {
+      const t = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid' AND paid_at >= datetime('now','-24 hours')").get(c.id); if (!t.n) continue;
+      const st = stats(c, false), cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'); sum += t.s; n += t.n;
+      rows.push(`<tr><td style="padding:10px 0;border-top:1px solid #e7e5e4"><b>${mail.esc(c.title)}</b><br><span style="color:#78716c">${money(t.s)} ב-${t.n} תרומות היום · נאסף עד עכשיו ${money(st.total)}${+c.goal ? ` מתוך ${money(c.goal)} (${st.pct}%)` : ''}</span></td><td style="padding:10px 0;border-top:1px solid #e7e5e4;text-align:left"><a href="${B}/app#/c/${c.id}/overview">לסקירה</a></td></tr>`);
+    }
+    if (!rows.length) continue; const o = db.prepare('SELECT email FROM users WHERE id=?').get(r.org) || {};
+    const html = mail.layout('סיכום היום', `<p style="font-size:26px;font-weight:bold;margin:0">₪${Math.round(sum).toLocaleString('en-US')}</p><p style="margin:2px 0 14px;color:#78716c">ב-${n} תרומות ב-24 השעות האחרונות</p><table style="border-collapse:collapse;width:100%">${rows.join('')}</table>`, `קיבלתם את הסיכום כי הפעלתם אותו בהגדרות החשבון. <a href="${B}/app#/account?t=upd">לשינוי</a>`);
+    for (const to of cnTo({ user_id: r.org }, cfg)) await mail.send({ to, subject: `סיכום היום: ₪${Math.round(sum).toLocaleString('en-US')} ב-${n} תרומות`, html }).catch(() => { });
   } catch (e) { console.error('ownerDaily', e.message); } }
 }
 setInterval(() => ownerDaily().catch(() => { }), 20 * 60e3).unref();
@@ -640,7 +644,7 @@ const cleanDesign = x => { x = x || {}; const o = { ...DESIGN_DEF };
   if (/^\/u\/[\w.-]+$/.test(x.logo || '')) o.logo = x.logo;
   o.head = String(x.head || '').trim().slice(0, 80); o.sign = String(x.sign || '').trim().slice(0, 300); o.btnText = String(x.btnText || '').trim().slice(0, 40);
   o.btnUrl = /^https:\/\/[^\s"'<>]{4,300}$/.test(x.btnUrl || '') ? x.btnUrl : ''; return o; };
-const mailDesign = oid => cleanDesign(J((db.prepare('SELECT cfg FROM dmail_design WHERE org=?').get(oid) || {}).cfg));
+const mailDesign = oid => { const g = cleanDesign(J((db.prepare('SELECT cfg FROM dmail_design WHERE org=?').get(oid) || {}).cfg)); if (!g.logo) { const o = db.prepare('SELECT logo FROM users WHERE id=?').get(oid); if (o && /^\/u\/[\w.-]+$/.test(o.logo || '')) g.logo = o.logo; } return g; };
 // One mail to one donor, in the organisation's own look: its colour and logo on top, the words, an optional button, the signature.
 function donorMail(text, d, org, b, oid, design) {
   const g = design || mailDesign(oid), e = mail.esc;
@@ -859,7 +863,7 @@ app.post('/api/reset', limit(10, 600000), (req, res) => {
   setSid(res, r.user_id); res.json({ ok: true });
 });
 app.post('/api/me/password', auth, (req, res) => { const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id); if (!checkPw(String(req.body?.current || ''), u.pass)) return bad(res, 'הסיסמה הנוכחית שגויה'); if (String(req.body?.password || '').length < 6) return bad(res, 'סיסמה: לפחות 6 תווים'); db.prepare('UPDATE users SET pass=?, tv=COALESCE(tv,0)+1 WHERE id=?').run(hashPw(req.body.password), req.user.id); setSid(res, req.user.id); ev(req, 'auth.password'); res.json({ ok: true }); });
-app.get('/api/me', (req, res) => { const u = user(req); if (!u) return res.json({ user: null }); const x = db.prepare('SELECT org_number,org_name,org_verified,org_status,phone,role_title,org,avatar,website,s46,address,city,marketing,created,plan,plan_until FROM users WHERE id=?').get(u.oid); { const me = db.prepare('SELECT email_verified,avatar FROM users WHERE id=?').get(u.id); x.email_verified = me.email_verified; x.avatar = me.avatar || ''; } if (u.sub) { delete x.phone; delete x.role_title; const o = db.prepare('SELECT name,email FROM users WHERE id=?').get(u.oid); x.owner = { name: o.name, email: o.email }; x.email_verified = 1; } const ct = db.prepare('SELECT id,created,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(u.oid); res.json({ user: { ...u, ...x, contract: ct || null, mailEnabled: mail.enabled() } }); });
+app.get('/api/me', (req, res) => { const u = user(req); if (!u) return res.json({ user: null }); const x = db.prepare('SELECT org_number,org_name,org_verified,org_status,phone,role_title,org,avatar,logo,website,s46,address,city,marketing,created,plan,plan_until FROM users WHERE id=?').get(u.oid); { const me = db.prepare('SELECT email_verified,avatar FROM users WHERE id=?').get(u.id); x.email_verified = me.email_verified; x.avatar = me.avatar || ''; } if (u.sub) { delete x.phone; delete x.role_title; const o = db.prepare('SELECT name,email FROM users WHERE id=?').get(u.oid); x.owner = { name: o.name, email: o.email }; x.email_verified = 1; } const ct = db.prepare('SELECT id,created,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(u.oid); res.json({ user: { ...u, ...x, contract: ct || null, mailEnabled: mail.enabled() } }); });
 // ---- team members: the NGO owner gives colleagues their own login with chosen permissions ----
 const ownerOnly = (req, res, next) => req.user.sub ? bad(res, 'רק מנהל החשבון יכול לנהל הרשאות', 403) : next();
 const memberOut = m => ({ id: m.id, email: m.email, name: m.name, perms: subPerms(m.perms), created: m.created, last_seen: m.last_seen || '', blocked: !!m.blocked });
@@ -884,11 +888,13 @@ app.put('/api/members/:mid', auth, ownerOnly, (req, res) => {
   ev(req, 'member.update', { msg: m.email }); res.json(memberOut(db.prepare('SELECT * FROM users WHERE id=?').get(m.id)));
 });
 app.delete('/api/members/:mid', auth, ownerOnly, (req, res) => { const m = db.prepare('SELECT id,email FROM users WHERE id=? AND parent_id=?').get(req.params.mid, req.user.id); if (!m) return bad(res, 'not found', 404); db.prepare('DELETE FROM users WHERE id=?').run(m.id); ev(req, 'member.remove', { msg: m.email }); res.json({ ok: true }); });
+try { db.exec("ALTER TABLE users ADD COLUMN logo TEXT DEFAULT ''"); } catch { }
 app.put('/api/me', auth, (req, res) => {
   const b = req.body || {}; const S = (v, n) => String(v ?? '').trim().slice(0, n); const cur = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
   if (b.name !== undefined && S(b.name, 60).length < 2) return bad(res, 'נא להזין שם מלא');
   const av = b.avatar === undefined ? cur.avatar : (b.avatar === '' ? '' : (/^\/u\/[\w.-]+$/.test(String(b.avatar)) ? String(b.avatar) : cur.avatar));
   db.prepare('UPDATE users SET name=?,phone=?,avatar=?,role_title=?,marketing=? WHERE id=?').run(b.name !== undefined ? S(b.name, 60) : cur.name, b.phone !== undefined ? S(b.phone, 20) : cur.phone, av, b.role_title !== undefined ? S(b.role_title, 40) : cur.role_title, b.marketing !== undefined ? (b.marketing ? 1 : 0) : cur.marketing, req.user.id);
+  if (!req.user.sub && b.logo !== undefined && (b.logo === '' || /^\/u\/[\w.-]+$/.test(String(b.logo)))) db.prepare('UPDATE users SET logo=? WHERE id=?').run(String(b.logo), req.user.id);
   if (!req.user.sub) db.prepare('UPDATE users SET org=?,website=?,s46=?,address=?,city=? WHERE id=?').run(b.org !== undefined ? S(b.org, 80) : cur.org, b.website !== undefined ? S(b.website, 160) : cur.website, b.s46 !== undefined ? S(b.s46, 10) : cur.s46, b.address !== undefined ? S(b.address, 120) : cur.address, b.city !== undefined ? S(b.city, 60) : cur.city, req.user.id);
   res.json({ ok: true });
 });
@@ -1041,12 +1047,12 @@ app.post('/api/campaigns/:id/status', auth, own, (req, res) => {
     const L = campLimit(req.c); if (L && (!req.c.end_at || String(req.c.end_at).slice(0, 16) > L.maxEnd)) { db.prepare('UPDATE campaigns SET end_at=? WHERE id=?').run(L.maxEnd, req.c.id); clamped = L.maxEnd; } }
   db.prepare('UPDATE campaigns SET status=? WHERE id=?').run(s, req.c.id); if (s !== req.c.status) ev(req, 'campaign.status', { cid: req.c.id, msg: `${req.c.title}: ${req.c.status} → ${s}${force ? ' (בלי סליקה)' : ''}` }); res.json({ ok: true, clamped });
 });
-app.get('/api/campaigns/:id/notify', auth, own, (req, res) => { const o = db.prepare('SELECT email FROM users WHERE id=?').get(req.c.user_id) || {}; res.json({ cfg: campNotify(req.c.id), labels: CN_LABEL, owner: o.email || '', mailOn: mail.enabled() }); });
-app.put('/api/campaigns/:id/notify', auth, own, (req, res) => { const b = req.body || {}, cfg = {};
+app.get('/api/me/notify', auth, (req, res) => { const o = db.prepare('SELECT email FROM users WHERE id=?').get(req.user.oid) || {}; res.json({ cfg: orgNotify(req.user.oid), owner: o.email || '', mailOn: mail.enabled() }); });
+app.put('/api/me/notify', auth, (req, res) => { if (req.user.sub) return bad(res, 'רק מנהל החשבון יכול לשנות את העדכונים', 403); const b = req.body || {}, cfg = {};
   for (const k of ['donation', 'donor', 'monthly', 'goal', 'daily']) cfg[k] = !!b[k];
   cfg.big = Math.max(0, Math.min(10000000, Math.round(+b.big || 0)));
   const to = String(b.to || '').split(/[,;\s]+/).filter(Boolean).slice(0, 5); if (to.some(x => !ADDR_OK(x))) return bad(res, 'אחת מכתובות המייל לא תקינה'); cfg.to = to.join(', ');
-  db.prepare('INSERT INTO camp_notify(campaign_id,cfg) VALUES(?,?) ON CONFLICT(campaign_id) DO UPDATE SET cfg=excluded.cfg').run(req.c.id, JSON.stringify(cfg)); res.json({ ok: true, cfg }); });
+  db.prepare('INSERT INTO org_notify(org,cfg) VALUES(?,?) ON CONFLICT(org) DO UPDATE SET cfg=excluded.cfg').run(req.user.oid, JSON.stringify(cfg)); res.json({ ok: true, cfg }); });
 app.delete('/api/campaigns/:id', auth, own, (req, res) => { if (J(req.c.settings).demo) return bad(res, 'זה קמפיין הדוגמה שמוצג בדף הבית של GiveIL, ולכן אי אפשר למחוק אותו. הוא לא מופיע ברשימת הקמפיינים שלכם, ואפשר לערוך אותו מניהול-על.'); const real = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid'").get(req.c.id); if (real.n && req.user.role !== 'admin') return bad(res, `בקמפיין יש ${real.n} תרומות אמיתיות, ולכן אי אפשר למחוק אותו. אפשר לסיים אותו, או לפנות אלינו.`); db.prepare('DELETE FROM campaigns WHERE id=?').run(req.c.id); ev(req, 'campaign.delete', { level: real.n ? 'warn' : 'info', cid: req.c.id, msg: `${req.c.title}${real.n ? ` (${real.n} תרומות, ₪${real.s})` : ''}` }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/duplicate', auth, own, (req, res) => {
   const c = req.c; let slug = c.slug + '-copy'; while (db.prepare('SELECT 1 FROM campaigns WHERE slug=?').get(slug)) slug += crypto.randomBytes(1).toString('hex');
