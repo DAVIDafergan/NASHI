@@ -986,6 +986,16 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
       if (c.status === 'live') return bad(res, 'מטעמי אבטחה אי אפשר לשנות פרטי סליקה בקמפיין שבאוויר. פנו אלינו ונעדכן יחד.');
       ev(req, 'provider.change', { level: 'warn', cid: c.id, msg: `${c.title}: ${provSummary(next)}` });
       const st = J(c.settings); st.providerReview = { fp: provFp(next), status: 'pending', at: new Date().toISOString() }; b.settings = { ...(b.settings || {}), providerReview: st.providerReview };
+      // Approved by itself when there is nothing to doubt: the organisation is verified against the registrar, the account at
+      // the clearing provider carries the organisation's own registration number, and no real donation has come in on another account.
+      const ow = db.prepare('SELECT org_number,org_verified FROM users WHERE id=?').get(c.user_id) || {}, dg = v => String(v || '').replace(/\D/g, '');
+      const sameNo = next.type === 'nedarim' && dg(ow.org_number).length >= 8 && dg(next.mosadId) === dg(ow.org_number);
+      const hadReal = db.prepare("SELECT COUNT(*) n FROM donations WHERE campaign_id=? AND test=0 AND status='paid'").get(c.id).n;
+      if (sameNo && ow.org_verified === 1 && !(st.org || {}).number && !hadReal) {
+        st.providerReview = { fp: provFp(next), status: 'approved', auto: true, at: new Date().toISOString(), note: 'אושר אוטומטית: קוד המוסד זהה למספר העמותה המאומת' };
+        b.settings = { ...(b.settings || {}), providerReview: st.providerReview, providerOk: provFp(next) };
+        ev(req, 'provider.auto', { cid: c.id, msg: `${c.title}: אושר אוטומטית, קוד המוסד זהה למספר העמותה` });
+      } else
       if (mail.enabled()) { const u = db.prepare('SELECT email,org_name,org,org_number FROM users WHERE id=?').get(c.user_id) || {}; mail.send({ to: process.env.ADMIN_EMAIL || contract.OPERATOR.email, subject: `סליקה לאישור – ${(J(c.settings).org || {}).name || u.org_name || u.org || ''}`, html: mail.layout('פרטי סליקה ממתינים לאישור', `<p><b>${mail.esc((J(c.settings).org || {}).name || u.org_name || u.org || '')}</b> (ע"ר ${mail.esc((J(c.settings).org || {}).number || u.org_number || '—')})${(J(c.settings).org || {}).name ? ' · דרך סוכנות הגיוס ' + mail.esc(u.org || '') : ''} · ${mail.esc(u.email || '')}<br>קמפיין: ${mail.esc(c.title)}<br>${mail.esc(provSummary(next))}</p><p>ודאו שחשבון הסליקה רשום על שם העמותה (שם המוטב בדף התשלום / אישור מהספק), ואשרו בניהול-על ← סליקות לאישור.</p>`) }).catch(() => { }); }
     }
   }
