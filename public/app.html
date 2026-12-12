@@ -1062,6 +1062,115 @@ main{background:
   .gwpl{grid-template-columns:1fr}.gwp{min-height:54px}.gwpa .b{flex:1;justify-content:center;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){#content.gxIn>*{animation:none}.mc:hover{transform:none}}
+/* ===== phone app shell: one bar at the bottom, one header at the top, content starts right away ===== */
+#mxTop,#mxTab,#mxSh,#mxNote,#mxFab{display:none}
+body.mx{background:#f4f3f0}
+body.mx .mbar,body.mx .burger,body.mx .hbtn,body.mx .gbtn,body.mx .a11y-btn,body.mx #pgState,body.mx #pgCamp{display:none!important}
+body.mx #shell main{padding:0 16px calc(92px + env(safe-area-inset-bottom))!important;background:#f4f3f0!important;min-height:100dvh}
+body.mx.inc.hasact #shell main{padding-bottom:calc(164px + env(safe-area-inset-bottom))!important}
+body.mx #mxTop{display:flex;position:sticky;top:0;z-index:42;align-items:center;gap:8px;height:56px;margin:0 -16px;padding:0 16px;background:rgba(244,243,240,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+#mxTop .lg{display:flex;align-items:center;gap:8px;font:900 20px var(--fh);letter-spacing:-.02em;color:var(--ink)}#mxTop .lg img{width:28px;height:28px}#mxTop .lg b{color:var(--p2)}
+#mxTop .sp{flex:1}
+#mxTop .ib{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#fff;border:0;box-shadow:0 0 0 1px #e7e5e4;color:var(--ink);cursor:pointer}
+#mxTop .ib svg,#mxTab svg,.mxr svg,.mxq svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#mxTop .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:#fff;font-weight:700;font-size:15px}
+#mxTop .nm{flex:1;min-width:0;display:block;text-align:start;background:none;border:0;padding:0 4px;font:inherit;color:inherit;cursor:pointer}
+#mxTop .nm b{display:block;font-size:17px;font-weight:800;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mxTop .nm span{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#78716c}
+#mxTop .nm span i{width:7px;height:7px;border-radius:50%;background:#a8a29e}
+#mxTop .nm span.live{color:#0f7f4b}#mxTop .nm span.live i{background:#16a34a}
+#mxTop .nm span.test{color:#b45309}#mxTop .nm span.test i{background:#f59e0b}
+/* section tabs inside a campaign: under the header, not at the bottom */
+body.mx #ctabs:not([hidden]){position:sticky!important;inset:auto!important;top:56px!important;z-index:41;display:flex!important;gap:6px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px 10px;background:rgba(244,243,240,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border:0;scrollbar-width:none;grid-template-columns:none!important}
+body.mx #ctabs::-webkit-scrollbar{display:none}body.mx #ctabs::after{display:none!important}
+body.mx #ctabs>a{flex:none;flex-direction:row;height:36px;padding:0 14px;border-radius:99px;background:#fff;box-shadow:inset 0 0 0 1px #e7e5e4;font-size:14px;font-weight:600;color:#57534e}
+body.mx #ctabs>a.on{background:var(--ink);color:#fff;box-shadow:none}
+body.mx #mxNote{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:10px 12px 10px 10px;border-radius:14px;background:#fff7e6;font-size:13.5px;color:#7c5a12;line-height:1.35}
+#mxNote b{color:#5f4308}#mxNote span{flex:1}#mxNote button{flex:none;height:38px;padding:0 14px;border-radius:99px;border:0;background:var(--ink);color:#fff;font:inherit;font-weight:700;font-size:13.5px}
+/* page title */
+body.mx #topbar{display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:10px;margin:6px 0 16px}
+body.mx #topbar h1{font-size:28px;font-weight:900;letter-spacing:-.025em;line-height:1.1}
+body.mx.inc #topbar>div:first-child{display:none}body.mx.inc #topbar{margin:0}
+body.mx[data-pg=home] #pgActs{display:none!important}
+/* inside a campaign the page's own actions sit above the bar, where the thumb is */
+body.mx.inc #pgActs:not(:empty){position:fixed;inset:auto 0 calc(62px + env(safe-area-inset-bottom)) 0;z-index:44;display:flex;flex-wrap:nowrap;gap:8px;margin:0;padding:10px 16px;background:rgba(244,243,240,.96);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #e7e5e4;overflow-x:auto;scrollbar-width:none}
+body.mx.inc #pgActs .b{flex:none;min-height:46px;border-radius:14px;font-size:15px;justify-content:center}body.mx.inc #pgActs .b.p{flex:1 0 auto;order:-1}
+body.mx[data-pg=donations] #pgActs,body.mx #saveBar.on~#topbar #pgActs{display:none!important}
+html body.mx:not(#_) .savebar{left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateY(160%);border-radius:16px;justify-content:space-between}
+html body.mx:not(#_) .savebar.on{transform:none}html body.mx:not(#_) .savebar b{margin-inline-end:auto}
+html body.mx:not(#_) .toast{bottom:calc(78px + env(safe-area-inset-bottom))!important}
+/* the bar */
+body.mx #mxTab{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset:auto 0 0 0;z-index:45;height:calc(62px + env(safe-area-inset-bottom));padding:6px 6px env(safe-area-inset-bottom);background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #e7e5e4}
+#mxTab>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:#8a8580;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#mxTab>.on{color:var(--ink);font-weight:800}#mxTab>.on svg{stroke-width:2.2}
+#mxTab .pl{width:46px;height:46px;border-radius:16px;background:var(--p2);color:#fff;display:grid;place-items:center;transition:transform .12s}#mxTab .pl svg{width:24px;height:24px;stroke-width:2.2}#mxTab button:active .pl{transform:scale(.92)}
+/* sheet */
+#mxSh.on{display:block;position:fixed;inset:0;z-index:130}
+#mxSh .dim{position:absolute;inset:0;background:rgba(20,18,16,.45);animation:mxf .2s}
+#mxSh .sh{position:absolute;inset:auto 0 0 0;max-height:88dvh;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:8px 16px calc(18px + env(safe-area-inset-bottom));animation:mxu .26s cubic-bezier(.2,.9,.3,1)}
+#mxSh .sh::before{content:"";display:block;width:38px;height:4px;border-radius:9px;background:#dcd8d3;margin:2px auto 12px}
+@keyframes mxf{from{opacity:0}}@keyframes mxu{from{transform:translateY(100%)}}
+.mxsh-h{padding:2px 4px 10px}.mxsh-h b{display:block;font-size:18px;font-weight:800}.mxsh-h span{font-size:13px;color:#78716c}
+.mxr{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 4px;border:0;border-bottom:1px solid #f1efec;background:none;font:inherit;font-size:16px;font-weight:600;color:var(--ink);text-align:start;cursor:pointer}
+.mxr:last-child{border:0}.mxr svg{flex:none;color:#78716c}.mxr em{margin-inline-start:auto;font-style:normal;font-size:12.5px;font-weight:600;color:#a8a29e}.mxr.on{color:var(--p2)}.mxr.r{color:#c0392b}.mxr.r svg{color:#c0392b}
+.mxr.pri{justify-content:center;margin:10px 0 4px;min-height:50px;border:0;border-radius:14px;background:var(--p2);color:#fff;font-weight:700}
+.mxgl{padding:14px 4px 4px;font-size:12.5px;font-weight:700;color:#a8a29e}
+/* home */
+body.mx #mxHome~.hk,body.mx #mxHome~.hals,body.mx #mxHome~.hg{display:none!important}
+.mxhero{display:block;border-radius:22px;padding:18px 18px 16px;color:#fff;background:#4f35e0}
+.mxhero.off{background:#292524}
+.mxhero .chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.16);font-size:12.5px;font-weight:700}
+.mxhero .chip i{width:7px;height:7px;border-radius:50%;background:#a3ff6f}.mxhero.off .chip i{background:#fbbf24}
+.mxhero em{display:block;margin-top:12px;font-style:normal;font-size:15px;font-weight:500;opacity:.9}
+.mxhero strong{display:block;font-size:clamp(34px,11.5vw,46px);font-weight:900;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.mxhero small{display:block;font-size:14px;opacity:.8}
+.mxhero .pb{height:6px;border-radius:9px;background:rgba(255,255,255,.22);margin:14px 0 10px;overflow:hidden}.mxhero .pb i{display:block;height:100%;border-radius:9px;background:#a3ff6f;min-width:6px}
+.mxhero .hm{display:flex;justify-content:space-between;gap:8px;font-size:13px;opacity:.95}.mxhero .hm b{font-weight:800}
+.mxqa{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 20px}
+.mxq{display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:0;background:none;font:inherit;font-size:12.5px;font-weight:600;color:#44403c;cursor:pointer}
+.mxq span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px #e7e5e4;color:var(--ink)}.mxq:active span{background:#f1efec}
+.mxtodo{display:flex;align-items:center;gap:12px;margin-bottom:8px;padding:12px 14px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px #e7e5e4;color:var(--ink)}
+.mxtodo>i{flex:none;min-width:32px;height:32px;padding:0 8px;border-radius:99px;display:grid;place-items:center;background:#fef3c7;color:#92400e;font-style:normal;font-weight:800;font-size:14px}
+.mxtodo b{display:block;font-size:14.5px;font-weight:700;line-height:1.3}.mxtodo span{font-size:12.5px;color:#78716c}.mxtodo u{margin-inline-start:auto;flex:none;text-decoration:none;font-size:13px;font-weight:700;color:var(--p2)}
+.mxh{display:flex;justify-content:space-between;align-items:baseline;margin:20px 4px 8px}.mxh b{font-size:16px;font-weight:800}.mxh a{font-size:13px;font-weight:700;color:var(--p2)}
+.mxl{background:#fff;border-radius:18px;box-shadow:0 0 0 1px #e7e5e4;overflow:hidden}
+.mxd{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border:0;border-bottom:1px solid #f1efec;background:none;font:inherit;color:var(--ink);text-align:start;cursor:pointer}
+.mxd:last-child{border-bottom:0}.mxd:active{background:#faf9f7}
+.mxd .d{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:#f1efec;color:#57534e;font-weight:700;font-size:14px;background-size:cover;background-position:center}
+.mxd .d.sq{border-radius:12px}
+.mxd .t{flex:1;min-width:0}.mxd .t b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mxd .t span{display:block;font-size:12.5px;color:#8a8580;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxd .a{flex:none;text-align:end;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}.mxd .a small{display:block;font-size:11.5px;font-weight:600;color:#8a8580}
+.mxd.np .a{color:#a8a29e}.mxd .a small.w{color:#b45309}.mxd .a small.f{color:#c0392b}.mxd .a small.g{color:#0f7f4b}
+.mxday{display:flex;justify-content:space-between;margin:16px 6px 6px;font-size:12.5px;font-weight:700;color:#8a8580}.mxday:first-child{margin-top:4px}
+.mxempty{padding:36px 16px;text-align:center;color:#78716c;font-size:14.5px}.mxempty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
+/* donations */
+body.mx[data-pg=donations] .toolbar{display:flex;flex-wrap:nowrap;gap:8px;margin:0 0 10px;padding:0;background:none;border:0;box-shadow:none}
+body.mx[data-pg=donations] .toolbar select,body.mx[data-pg=donations] .toolbar>.b{display:none}
+body.mx[data-pg=donations] #dq{flex:1;min-width:0;height:46px;border-radius:14px;border:0;box-shadow:0 0 0 1px #e7e5e4;background:#fff;padding:0 14px;font-size:15px}
+body.mx[data-pg=donations] #dsum{display:none}
+.mxmore{flex:none;width:46px;height:46px;border-radius:14px;border:0;background:#fff;box-shadow:0 0 0 1px #e7e5e4;display:grid;place-items:center;color:var(--ink)}.mxmore svg{width:21px;height:21px;fill:currentColor}
+.mxchips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 6px;padding:0 16px 6px;scrollbar-width:none}.mxchips::-webkit-scrollbar{display:none}
+.mxchips button{flex:none;height:34px;padding:0 13px;border-radius:99px;border:0;box-shadow:inset 0 0 0 1px #dcd8d3;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#57534e}
+.mxchips button.on{background:#ece8ff;box-shadow:none;color:var(--p2);font-weight:700}
+.mxsum{margin:0 6px 10px;font-size:12.5px;color:#8a8580}
+body.mx[data-pg=donations] .unf{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:12px 14px;border-radius:16px;border:0;background:#fff;box-shadow:0 0 0 1px #e7e5e4}
+body.mx[data-pg=donations] .unf .ui,body.mx[data-pg=donations] .unf .ut span,body.mx[data-pg=donations] .unf .ua .b.s{display:none}
+body.mx[data-pg=donations] .unf .ut{flex:1}body.mx[data-pg=donations] .unf .ut b{font-size:14px;font-weight:700;line-height:1.35}
+body.mx[data-pg=donations] .unf .ua{margin:0;flex:none}body.mx[data-pg=donations] .unf .ua .b.p{min-height:38px;height:38px;padding:0 14px;border-radius:99px;font-size:13.5px;background:var(--ink);border-color:var(--ink)}
+body.mx #mxFab{display:flex;position:fixed;inset-inline-end:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:43;align-items:center;gap:8px;height:50px;padding:0 18px 0 20px;border-radius:99px;border:0;background:var(--ink);color:#fff;font:inherit;font-weight:700;font-size:15px;box-shadow:0 10px 24px -8px rgba(28,25,23,.6)}
+#mxFab svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round}
+.mxdh{display:flex;align-items:center;gap:12px;padding:2px 2px 12px}.mxdh .d{flex:none;width:50px;height:50px;border-radius:50%;display:grid;place-items:center;background:#f1efec;font-weight:800;font-size:17px;color:#57534e}
+.mxdh .t{flex:1;min-width:0}.mxdh .t b{display:block;font-size:18px;font-weight:800;line-height:1.2}.mxdh .t span{font-size:13px;color:#78716c}.mxdh .a{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums}
+.mxkv{display:flex;justify-content:space-between;gap:16px;padding:11px 2px;border-bottom:1px solid #f1efec;font-size:14.5px}.mxkv>span{flex:none;color:#8a8580}.mxkv>div{text-align:end;font-weight:600;min-width:0;overflow-wrap:anywhere}.mxkv .small{font-weight:400}
+.mxacts{display:flex;gap:8px;margin-top:14px}.mxacts>*{flex:1;height:48px;border-radius:14px;border:0;display:grid;place-items:center;background:#f1efec;color:var(--ink);font:inherit;font-size:15px;font-weight:700}
+.mxacts .p{background:var(--p2);color:#fff;flex:1.4}.mxacts.q>*{background:none;height:40px;font-size:14px;color:#78716c}.mxacts.q .r{color:#c0392b}
+@media(prefers-reduced-motion:reduce){#mxSh .sh,#mxSh .dim{animation:none}}
+body.mx .dcards{display:block}
+body.mx #topbar{flex-wrap:wrap}body.mx #topbar>div:first-child{flex:1;min-width:0}
+body.mx.inc #topbar>div:first-child{display:none!important}
+body.mx[data-pg=donations] .unf{flex-wrap:nowrap}body.mx[data-pg=donations] .unf .ut{flex:1 1 0}body.mx[data-pg=donations] .unf .ua{width:auto}body.mx[data-pg=donations] .unf .ua .b{flex:none}
+body.mx.inc #pgActs:not(:empty){padding:10px 16px!important;box-sizing:border-box;left:0!important;right:0!important;width:auto!important;max-width:none!important;margin:0!important}body.mx.inc #pgActs .b{margin:0}body.mx.inc #pgActs .b.p{flex:1 1 0;min-width:0}
+body.mx[data-pg=overview] #content{display:flex;flex-direction:column}body.mx[data-pg=overview] #content>.card.todo{order:5;margin-top:14px}
 </style>
 </head>
 <body>
@@ -2121,7 +2230,7 @@ pages.c_donations=async()=>{setTop('תרומות',C.title,`<a class="b" href="/a
   const load=async()=>{if(!C||!C.id||!location.hash.includes('/donations'))return;const l=await api(`/campaigns/${C.id}/donations?q=${encodeURIComponent($('#dq').value)}&status=${$('#ds').value}&test=${$('#dtst').value}`);const cur=SYM[C.currency];
     $('#dsum').textContent=`${l.length} רשומות · ${cur}${fmt(l.filter(d=>d.status==='paid').reduce((a,d)=>a+d.amount,0))} שולם`;
     $('#dtbl').innerHTML=`<tr><th style="width:34px"><input type="checkbox" id="bkAll" aria-label="בחירת הכל"></th><th>#</th><th>תאריך</th><th>תורם</th><th>סכום</th><th>הקדשה</th><th>שגריר</th><th>אופן התשלום</th><th>סטטוס</th><th>אסמכתא</th><th></th></tr>`+(l.map(d=>`<tr><td><input type="checkbox" class="bkx" value="${d.id}" ${BK.has(d.id)?'checked':''}></td><td class="muted">${d.id}</td><td class="small" style="white-space:nowrap">${dt(d.paid_at||d.created)}</td><td><b>${esc(d.name)}</b>${d.anonymous?' <span class="tag">אנונימי</span>':''}<div class="small muted" dir="ltr" style="text-align:right">${esc(d.phone)} ${esc(d.email)}${d.id_number?" · ת.ז. "+esc(d.id_number):""}</div></td><td class="amt">${cur}${fmt(d.amount)}${d.monthly?`<div class="small muted">הו״ק · ${cur}${fmt(Math.round(d.amount/Math.max(1,d.installments)))} × ${d.installments}</div>`:d.installments>1?`<div class="small muted">${d.installments} תשלומים</div>`:''}</td><td class="small">${esc(d.dedication)}</td><td class="small">${esc(d.team||'')}</td><td class="small">${howTag(d)}</td><td>${stTag(d)}${d.provider==='nedarim'?(d.status==='paid'?(d.verified?'<div class="small" style="color:#16a34a">אומת ✓</div>':'<div class="small" style="color:#d97706">לא אומת</div>'):d.status==='pending'?`<button class="b s" onclick="reconcile()" title="בדיקה מול נדרים">אמת עכשיו</button>`:''):''}</td><td class="small muted" dir="ltr" style="text-align:right">${esc(d.provider)} ${esc(d.ref)}${d.note?`<div dir="rtl" style="text-align:right;color:${/⚠/.test(d.note)?'#dc2626':'inherit'}">${esc(d.note)}</div>`:''}</td><td><div class="acts">${d.status!=='paid'?`<button class="b s g" onclick="donSt(${d.id},'paid')">אישור</button>`:''}${certBtn(d)}<button class="b s" onclick="editDon(${d.id})">✎</button><button class="b s r" onclick="delDon(${d.id})">✕</button></div></td></tr>`).join('')||'<tr><td colspan="10"><div class="empty">אין תרומות להצגה</div></td></tr>');
-    $('#dcards').innerHTML=l.map(d=>`<div class="dc"><div class="dc-h"><b>${esc(d.name)||'אנונימי'}</b><span class="amt">${cur}${fmt(d.amount)}</span></div><div class="dc-m">${stTag(d)}${d.provider==='nedarim'?(d.status==='paid'?(d.verified?'<span class="tag ok">אומת ✓</span>':'<span class="tag pending">לא אומת</span>'):d.status==='pending'?`<button class="b s" onclick="reconcile()">אמת עכשיו</button>`:''):''}${d.monthly?'<span class="tag">חודשי</span>':''}${d.installments>1?`<span class="tag">${d.installments} תשלומים</span>`:''}<span class="hw">${HOW[d.how]||HOW.card}</span><span class="muted small">${dt(d.paid_at||d.created)}</span></div>${d.dedication?`<div class="small">“${esc(d.dedication)}”</div>`:''}<div class="small muted" dir="ltr" style="text-align:right">${esc(d.phone)} ${esc(d.email)}${d.id_number?' · ת.ז. '+esc(d.id_number):''}</div>${d.team?`<div class="small muted">שגריר: ${esc(d.team)}</div>`:''}${d.note?`<div class="small" style="color:${/⚠/.test(d.note)?'#dc2626':'var(--mut)'}">${esc(d.note)}</div>`:''}<div class="acts">${d.status!=='paid'?`<button class="b s g" onclick="donSt(${d.id},'paid')">אישור</button>`:''}${certBtn(d)}<button class="b s" onclick="editDon(${d.id})">עריכה</button><button class="b s r" onclick="delDon(${d.id})">מחיקה</button></div></div>`).join('')||'<div class="card empty">אין תרומות להצגה</div>'};
+    $('#dcards').innerHTML=MX()?mxDons(l,cur):l.map(d=>`<div class="dc"><div class="dc-h"><b>${esc(d.name)||'אנונימי'}</b><span class="amt">${cur}${fmt(d.amount)}</span></div><div class="dc-m">${stTag(d)}${d.provider==='nedarim'?(d.status==='paid'?(d.verified?'<span class="tag ok">אומת ✓</span>':'<span class="tag pending">לא אומת</span>'):d.status==='pending'?`<button class="b s" onclick="reconcile()">אמת עכשיו</button>`:''):''}${d.monthly?'<span class="tag">חודשי</span>':''}${d.installments>1?`<span class="tag">${d.installments} תשלומים</span>`:''}<span class="hw">${HOW[d.how]||HOW.card}</span><span class="muted small">${dt(d.paid_at||d.created)}</span></div>${d.dedication?`<div class="small">“${esc(d.dedication)}”</div>`:''}<div class="small muted" dir="ltr" style="text-align:right">${esc(d.phone)} ${esc(d.email)}${d.id_number?' · ת.ז. '+esc(d.id_number):''}</div>${d.team?`<div class="small muted">שגריר: ${esc(d.team)}</div>`:''}${d.note?`<div class="small" style="color:${/⚠/.test(d.note)?'#dc2626':'var(--mut)'}">${esc(d.note)}</div>`:''}<div class="acts">${d.status!=='paid'?`<button class="b s g" onclick="donSt(${d.id},'paid')">אישור</button>`:''}${certBtn(d)}<button class="b s" onclick="editDon(${d.id})">עריכה</button><button class="b s r" onclick="delDon(${d.id})">מחיקה</button></div></div>`).join('')||'<div class="card empty">אין תרומות להצגה</div>'};
   BK.clear();$('#bkTeam').onchange=e=>{if(e.target.value!=='')bulkDo('team',{team_id:+e.target.value});e.target.value=''};$('#dtbl').onchange=e=>{if(e.target.id==='bkAll'){$$('#dtbl .bkx').forEach(x=>{x.checked=e.target.checked;x.checked?BK.add(+x.value):BK.delete(+x.value)})}else if(e.target.classList.contains('bkx')){e.target.checked?BK.add(+e.target.value):BK.delete(+e.target.value)}bulkUI()};
   $('#dq').oninput=()=>{clearTimeout(load.t);load.t=setTimeout(load,300)};$('#ds').onchange=$('#dtst').onchange=load;load();pages.c_donations.reload=load;live(()=>load());unfinCard();keepFresh(()=>{load();unfinCard()})};
 // a donor who filled in name and amount and moved to payment: "in process" for 20 minutes, then "did not finish"
@@ -2869,6 +2978,113 @@ function renderSug(){const s=C?['מה המצב?','מה חסר כדי לעלות 
 async function askGuide(q){toggleGuide(true);if(!q)return;$('#gIn').value='';gMsg('u',q);gHist.push({role:'user',content:q});$('#gTyping').hidden=false;try{const r=await api('/assist',{method:'POST',body:{messages:gHist,campaignId:C?C.id:null}});gHist.push({role:'assistant',content:r.reply});gMsg('a',r.reply);const box=$('#gMsgs').lastElementChild;if(r.go&&r.go[1]){const g=document.createElement('a');g.className='b s';g.style.cssText='display:inline-block;margin-top:8px';g.href=r.go[1];g.textContent='← '+r.go[0];g.onclick=()=>{if(innerWidth<=900)toggleGuide(false)};box.appendChild(document.createElement('br'));box.appendChild(g)}if(r.related&&r.related.length){$('#gSug').innerHTML=r.related.map(x=>`<button>${esc(x)}</button>`).join('');$$('#gSug button').forEach(b=>b.onclick=()=>askGuide(b.textContent))}}catch{gMsg('a','לא הצלחתי לענות כרגע.')}finally{$('#gTyping').hidden=true}}
 $('#gSend').onclick=()=>askGuide($('#gIn').value.trim());$('#gIn').onkeydown=e=>{if(e.key==='Enter')askGuide($('#gIn').value.trim())};
 boot();
+/* ===== phone app shell ===== */
+const MXQ=matchMedia('(max-width:900px)'),MX=()=>MXQ.matches;let MXADD=0,MXDL=[];
+const MXI={home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ camps:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>',
+ donors:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>',
+ more:'<svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+ plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+ back:'<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>',
+ eye:'<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ dots:'<svg viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg>',
+ link:'<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.700l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.700l1-1"/></svg>',
+ share:'<svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg>',
+ msg:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>',
+ flag:'<svg viewBox="0 0 24 24"><path d="M5 21V4h11l-1.5 4L16 12H5"/></svg>',
+ help:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.500a2.5 2.5 0 1 1 3.5 2.300c-.700.3-1 .900-1 1.700M12 17h.01"/></svg>',
+ chat:'<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-11.8 7L4 20l1-4.200A8 8 0 1 1 20 12z"/></svg>',
+ acc:'<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.5"/><path d="M5 8.500h14M12 8.500V14m0 0l-3.5 6M12 14l3.5 6"/></svg>',
+ out:'<svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h9"/></svg>',
+ xls:'<svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></svg>',
+ imp:'<svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 19h14"/></svg>',
+ swap:'<svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>',
+ trash:'<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>'};
+const mxIni=n=>{const w=String(n||'').trim().split(/\s+/).filter(Boolean);return w.length?(w[0][0]+(w[1]?w[1][0]:'')):'·'};
+function mxSheet(html){const s=$('#mxSh');s.querySelector('.sh').innerHTML=html;s.classList.add('on');s.querySelector('.sh').scrollTop=0}
+function mxClose(){$('#mxSh').classList.remove('on')}
+function mxInit(){if($('#mxTab'))return;const sh=$('#shell'),main=sh.querySelector('main');
+  main.insertAdjacentHTML('afterbegin','<div id="mxTop"></div>');$('#ctabs').insertAdjacentHTML('afterend','<div id="mxNote"></div>');
+  sh.insertAdjacentHTML('beforeend',`<nav id="mxTab" aria-label="ניווט ראשי"><a href="#/" data-t="home">${MXI.home}בית</a><a href="#/camps" data-t="camps">${MXI.camps}קמפיינים</a><button type="button" onclick="mxPlus()" aria-label="חדש"><span class="pl">${MXI.plus}</span></button><a href="#/donors" data-t="donors">${MXI.donors}תורמים</a><button type="button" data-t="more" onclick="mxMore()">${MXI.more}עוד</button></nav>`);
+  document.body.insertAdjacentHTML('beforeend','<div id="mxSh"><div class="dim"></div><div class="sh" role="dialog" aria-modal="true"></div></div>');
+  $('#mxSh .dim').onclick=mxClose;$('#mxSh .sh').addEventListener('click',e=>{if(e.target.closest('a[href],[data-x]'))mxClose()});
+  const f=()=>{document.body.classList.toggle('mx',MX());mxChrome()};MXQ.addEventListener('change',f);document.body.classList.toggle('mx',MX())}
+function mxChrome(){const B=document.body;if(!$('#mxTab')||!B.classList.contains('mx'))return;const inC=!!(C&&location.hash.startsWith('#/c/'));
+  B.classList.toggle('inc',inC);B.dataset.pg=CURP||'';const t=inC?'camps':CURP==='home'||CURP==='camps'||CURP==='donors'?CURP:'more';
+  $$('#mxTab [data-t]').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  const a=$('#pgActs');B.classList.toggle('hasact',!!(inC&&a&&a.children.length&&CURP!=='donations'));
+  const T=$('#mxTop'),N=$('#mxNote');
+  if(inC){const live=C.status==='live',ended=C.status==='ended',k=live?'live':ended?'done':'test';
+    T.innerHTML=`<a class="ib" href="#/camps" aria-label="חזרה לקמפיינים">${MXI.back}</a><button type="button" class="nm" onclick="mxCamp()"><b>${esc(C.title)}</b><span class="${k}"><i></i>${live?'באוויר':ended?'הסתיים':'מצב בדיקה'}</span></button>${C.slug?`<a class="ib" href="/c/${esc(C.slug)}" target="_blank" aria-label="צפייה בדף">${MXI.eye}</a>`:''}<button type="button" class="ib" onclick="mxCamp()" aria-label="פעולות בקמפיין">${MXI.dots}</button>`;
+    const show=!live&&!ended&&C.slug&&CURP==='overview';N.style.display=show?'':'none';N.innerHTML=show?`<span><b>מצב בדיקה.</b> הדף פתוח רק לכם, ולא נגבה כסף.</span><button type="button" onclick="goLive()">עלייה לאוויר</button>`:''}
+  else{N.style.display='none';T.innerHTML=`<a class="lg" href="#/"><img src="/logo.svg" alt=""><span dir="ltr">Give<b>IL</b></span></a><span class="sp"></span><a class="av" href="#/account" aria-label="החשבון שלי">${esc(mxIni(U&&U.name).slice(0,1))}</a>`}}
+function mxCamp(){if(!C)return;const live=C.status==='live',ended=C.status==='ended';const others=(CLIST||[]).filter(c=>c.id!==C.id);
+  mxSheet(`<div class="mxsh-h"><b>${esc(C.title)}</b><span>${live?'באוויר. הדף פתוח לתורמים והתרומות אמיתיות.':ended?'הקמפיין הסתיים. הדף פתוח לקריאה בלבד.':'מצב בדיקה. הדף פתוח רק לכם ולא נגבה כסף.'}</span></div>
+  ${!live&&!ended?`<button class="mxr pri" data-x onclick="goLive()">עלייה לאוויר</button>`:''}
+  ${C.slug?`<a class="mxr" href="/c/${esc(C.slug)}" target="_blank">${MXI.eye}${live||ended?'צפייה בדף':'תצוגה מקדימה'}</a><button class="mxr" data-x onclick="mxCopy()">${MXI.link}העתקת הקישור לדף</button>`:''}
+  ${tabOk('share')?`<a class="mxr" href="#/c/${C.id}/share">${MXI.share}שיתוף</a>`:''}
+  ${live?`<button class="mxr" data-x onclick="liveMenu()">${MXI.flag}שינוי מצב הקמפיין</button>`:''}
+  ${others.length?`<div class="mxgl">מעבר לקמפיין אחר</div>`+others.slice(0,8).map(c=>`<a class="mxr" href="#/c/${c.id}/${CURP||'overview'}">${MXI.swap}${esc(c.title)}</a>`).join(''):''}`)}
+function mxCopy(){const u=location.origin+'/c/'+C.slug;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק'),()=>prompt('הקישור לדף',u))}
+function mxMore(){const rows=$$('#side>a[data-p]').filter(a=>!a.hidden&&!['home','camps','donors'].includes(a.dataset.p)).map(a=>`<a class="mxr ${a.dataset.p===CURP?'on':''}" href="${a.getAttribute('href')}">${a.querySelector('svg').outerHTML}${esc(a.textContent.trim())}${a.classList.contains('lk')&&document.body.classList.contains('noplan')?'<em>במנוי שנתי</em>':''}</a>`).join('');
+  const hb=$('#hbtn'),ac=document.querySelector('.a11y-btn');
+  mxSheet(`<div class="mxsh-h"><b>${esc(U.name||'')}</b><span>${esc(U.org_name||U.org||'')}</span></div>${rows}
+  <div class="mxgl">עזרה</div><button class="mxr" data-x onclick="toggleGuide(true)">${MXI.help}המדריך</button>
+  ${hb&&!hb.hidden&&hb.getAttribute('href')!=='#'?`<a class="mxr" href="${esc(hb.href)}" target="_blank" rel="noopener">${MXI.chat}עזרה בוואטסאפ</a>`:''}
+  ${ac?`<button class="mxr" data-x onclick="document.querySelector('.a11y-btn').click()">${MXI.acc}נגישות</button>`:''}
+  <button class="mxr r" data-x onclick="$('#logout').click()">${MXI.out}יציאה</button>`)}
+function mxAddDon(id){if(C&&C.id==id&&CURP==='donations'){addDon();return}MXADD=1;location.hash=`#/c/${id}/donations`}
+function mxPlus(){const o=[];const hc=(HOME&&HOME.campaigns)||[];const c=(C&&location.hash.startsWith('#/c/'))?C:(hc.find(x=>x.status==='live')||hc[0]);
+  if(c&&tabOk('donations'))o.push(`<button class="mxr" data-x onclick="mxAddDon(${c.id})">${MXI.plus}תרומה ידנית<em>${esc(c.title)}</em></button>`);
+  if(c&&tabOk('teams'))o.push(`<a class="mxr" href="#/c/${c.id}/teams">${MXI.donors}שגריר חדש<em>${esc(c.title)}</em></a>`);
+  if(!U.sub)o.push(`<button class="mxr" data-x onclick="newCamp()">${MXI.camps}קמפיין חדש</button>`);
+  if(o.length===1&&!U.sub&&!c){newCamp();return}if(!o.length)return;mxSheet(`<div class="mxsh-h"><b>מה מוסיפים?</b></div>`+o.join(''))}
+{const _r=route;route=async function(){mxClose();let r;try{r=await _r.apply(this,arguments)}finally{mxChrome()}return r};
+ const _b=buildCtabs;buildCtabs=function(cur){if(!MX())return _b(cur);const n=$('#ctabs');if(!n||!C)return;const have=$$('#campNav a').filter(x=>!x.hidden).map(x=>x.dataset.p.split('/')[1]);
+  const L={...SHORT,langs:'שפות'};n.dataset.open='';n.style.gridTemplateColumns='';
+  n.innerHTML=['overview','donations','teams','messages','share','event','basic','design','levels','langs','settings','payment'].filter(k=>have.includes(k)).map(k=>`<a href="#/c/${C.id}/${k}" class="${k===cur?'on':''}">${L[k]||k}</a>`).join('');
+  const on=n.querySelector('.on');if(on)requestAnimationFrame(()=>{n.scrollLeft=on.offsetLeft-(n.clientWidth-on.offsetWidth)/2});mxChrome()}}
+/* home on a phone: the live campaign, what needs you, what just came in */
+{const _h=pages.home;pages.home=async()=>{await _h();if(MX())mxHome()}}
+function mxHome(){const H=HOME,hk=$('#content .hk');if(!H||!hk||!H.campaigns.length||$('#mxHome'))return;
+  const live=H.campaigns.filter(c=>c.status==='live'),c=live[0]||H.campaigns[0],cs=SYM[c.currency]||'₪',on=c.status==='live';
+  let left='';if(on&&c.end_at){const ms=new Date(String(c.end_at).replace(' ','T'))-Date.now();if(ms>0){const h=Math.round(ms/36e5);left=h<48?` · נשארו ${Math.max(1,h)} שעות`:` · נשארו ${Math.round(h/24)} ימים`}}
+  const q=[tabOk('donations')?`<button type="button" class="mxq" onclick="mxAddDon(${c.id})"><span>${MXI.plus}</span>תרומה</button>`:'',tabOk('share')?`<a class="mxq" href="#/c/${c.id}/share"><span>${MXI.share}</span>שיתוף</a>`:'',`<a class="mxq" href="/c/${esc(c.slug)}" target="_blank"><span>${MXI.eye}</span>לדף</a>`,tabOk('messages')?`<a class="mxq" href="#/c/${c.id}/messages"><span>${MXI.msg}</span>הודעות</a>`:''].filter(Boolean);
+  const todo=[H.pending&&live[0]&&tabOk('donations')?`<a class="mxtodo" href="#/c/${live[0].id}/donations"><i>${H.pending}</i><div><b>התחילו לתרום ולא סיימו</b><span>אפשר לשלוח להם תזכורת</span></div><u>לרשימה</u></a>`:'',...H.ending.map(e=>`<a class="mxtodo" href="#/c/${e.id}/overview"><i>${e.hours}ש׳</i><div><b>${esc(e.title)} מסתיים בקרוב</b><span>בעוד ${e.hours} שעות</span></div><u>לסקירה</u></a>`)].join('');
+  const rest=H.campaigns.filter(x=>x.id!==c.id);const stl={live:'באוויר',ended:'הסתיים',test:'בבדיקה',draft:'טיוטה'};
+  const feed=[...(H.feed||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,6);const multi=H.campaigns.length>1;
+  hk.insertAdjacentHTML('beforebegin',`<div id="mxHome">
+   <a class="mxhero ${on?'':'off'}" href="#/c/${c.id}/overview"><span class="chip"><i></i>${on?'באוויר':c.status==='ended'?'הסתיים':'מצב בדיקה'}${left}</span><em>${esc(c.title)}</em><strong>${cs}${fmt(c.stats.total)}</strong><small>מתוך ${cs}${fmt(c.goal)}</small><div class="pb"><i style="width:${Math.min(100,c.stats.pct)}%"></i></div><div class="hm"><span><b>${c.stats.pct}%</b> מהיעד</span><span><b>${fmt(c.stats.count)}</b> תורמים</span><span>היום <b>${cs}${fmt(c.today.s)}</b></span></div></a>
+   <div class="mxqa" style="grid-template-columns:repeat(${q.length},1fr)">${q.join('')}</div>${todo}
+   ${rest.length?`<div class="mxh"><b>עוד קמפיינים</b><a href="#/camps">הכול</a></div><div class="mxl">${rest.slice(0,4).map(x=>{const s=SYM[x.currency]||'₪';return `<a class="mxd" href="#/c/${x.id}/overview"><span class="d sq" style="${x.cover?`background-image:url('${esc(x.cover)}')`:''}">${x.cover?'':esc(mxIni(x.title))}</span><span class="t"><b>${esc(x.title)}</b><span>${stl[x.status]||''} · ${x.stats.pct}% מהיעד</span></span><span class="a">${s}${fmt(x.stats.total)}</span></a>`}).join('')}</div>`:''}
+   <div class="mxh"><b>תרומות אחרונות</b>${tabOk('donations')?`<a href="#/c/${c.id}/donations">הכול</a>`:''}</div>
+   <div class="mxl">${feed.map(d=>{const nm=d.anonymous||!d.name?'תורם אנונימי':d.name;return `<a class="mxd" href="#/c/${d.cid}/${tabOk('donations')?'donations':'overview'}"><span class="d">${esc(mxIni(d.anonymous?'':d.name))}</span><span class="t"><b>${esc(nm)}</b><span>${ago(d.at)}${d.team?' · דרך '+esc(d.team):''}${multi?' · '+esc(d.ctitle):''}</span></span><span class="a">₪${fmt(d.amount)}${d.monthly?'<small>הוראת קבע</small>':''}</span></a>`}).join('')||'<div class="mxempty"><b>עוד לא נכנסו תרומות</b>כשתיכנס תרומה היא תופיע כאן.</div>'}</div></div>`)}
+/* donations on a phone: rows by day, details in a sheet */
+const mxHow=d=>String(HOW[d.how]||HOW.card).replace(/^[^֐-׿A-Za-z]+/,'');
+const mxDate=s=>new Date(String(s).includes('T')?s:String(s).replace(' ','T')+'Z');
+function mxDons(l,cur){MXDL=l;if(!l.length)return '<div class="mxl"><div class="mxempty"><b>אין תרומות להצגה</b>נסו חיפוש או סינון אחר.</div></div>';
+  const day=d=>{const x=mxDate(d.paid_at||d.created);return x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate()},now=new Date(),yk=new Date(now-864e5);
+  const key=x=>x.getFullYear()+'-'+x.getMonth()+'-'+x.getDate(),G=[];l.forEach(d=>{const k=day(d);let g=G[G.length-1];if(!g||g.k!==k)G.push(g={k,r:[],s:0,x:mxDate(d.paid_at||d.created)});g.r.push(d);if(d.status==='paid')g.s+=d.amount});
+  const paid=l.filter(d=>d.status==='paid');
+  return `<div class="mxsum">${l.length} רשומות · ${cur}${fmt(paid.reduce((a,d)=>a+d.amount,0))} שולם</div>`+G.map(g=>`<div class="mxday"><span>${g.k===key(now)?'היום':g.k===key(yk)?'אתמול':g.x.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'})}</span><span>${g.s?cur+fmt(g.s):''}</span></div><div class="mxl">${g.r.map(d=>{const ok=d.status==='paid'||d.status==='recovered';const pend=d.status==='pending',m=pend?dAge(d):0;
+    const tag=d.doneLater&&!ok?'<small class="g">הושלם בניסיון אחר</small>':pend?`<small class="w">${m<20?'בתהליך':'לא הושלם'}</small>`:d.status==='failed'?'<small class="f">נכשל</small>':d.status==='refunded'?'<small>הוחזר</small>':d.monthly?`<small>הוראת קבע</small>`:d.installments>1?`<small>${d.installments} תשלומים</small>`:'';
+    return `<button type="button" class="mxd ${ok?'':'np'}" onclick="mxDon(${d.id})"><span class="d">${esc(mxIni(d.name))}</span><span class="t"><b>${esc(d.name)||'תורם אנונימי'}</b><span>${mxDate(d.paid_at||d.created).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})} · ${mxHow(d)}${d.team?' · '+esc(d.team):''}</span></span><span class="a">${cur}${fmt(d.amount)}${tag}</span></button>`}).join('')}</div>`).join('')}
+function mxDon(id){const d=MXDL.find(x=>x.id===id);if(!d)return;const cur=SYM[C.currency],ML='em'+'ail',ph=String(d.phone||'').replace(/\D/g,''),wa=ph?(ph.startsWith('0')?'972'+ph.slice(1):ph):'';
+  const kv=(k,v)=>v?`<div class="mxkv"><span>${k}</span><div>${v}</div></div>`:'';
+  mxSheet(`<div class="mxdh"><div class="d">${esc(mxIni(d.name))}</div><div class="t"><b>${esc(d.name)||'תורם אנונימי'}</b><span>תרומה מספר ${d.id}${d.anonymous?' · מוצג כאנונימי':''}</span></div><div class="a">${cur}${fmt(d.amount)}</div></div>
+   ${kv('סטטוס',stTag(d))}${kv('מתי',dt(d.paid_at||d.created))}${kv('אופן התשלום',mxHow(d)+(d.monthly?` · הוראת קבע ${cur}${fmt(Math.round(d.amount/Math.max(1,d.installments)))} × ${d.installments}`:d.installments>1?` · ${d.installments} תשלומים`:''))}
+   ${kv('הקדשה',esc(d.dedication))}${kv('שגריר',esc(d.team||''))}${kv('טלפון',d.phone?`<span dir="ltr">${esc(d.phone)}</span>`:'')}${kv('מייל',d[ML]?`<span dir="ltr">${esc(d[ML])}</span>`:'')}${kv('תעודת זהות',esc(d.id_number||''))}${kv('אסמכתא',d.ref?`<span dir="ltr">${esc(PROVN[d.provider]||d.provider||'')} ${esc(d.ref)}</span>`:'')}${kv('הערה',esc(d.note||''))}
+   <div class="mxacts">${d.status!=='paid'?`<button class="p" data-x onclick="donSt(${d.id},'paid')">סימון כשולם</button>`:''}${wa?`<a ${d.status==='paid'?'class="p"':''} href="https://wa.me/${wa}" target="_blank" rel="noopener">וואטסאפ</a><a href="tel:${esc(d.phone)}">חיוג</a>`:''}${!wa&&d.status==='paid'?`<button class="p" data-x onclick="editDon(${d.id})">עריכה</button>`:''}</div>
+   <div class="mxacts q">${wa||d.status!=='paid'?`<button data-x onclick="editDon(${d.id})">עריכה</button>`:''}${((C.settings||{}).torah||{}).on&&d.status==='paid'&&d[ML]?`<button data-x onclick="sendCert(${d.id})">שליחת תעודה</button>`:''}<button class="r" data-x onclick="delDon(${d.id})">מחיקה</button></div>`)}
+function mxDonMenu(){const t=$('#dtst'),isT=t&&t.value==='1';mxSheet(`<div class="mxsh-h"><b>תרומות</b></div><a class="mxr" href="/api/campaigns/${C.id}/donations.xlsx">${MXI.xls}ייצוא לאקסל</a><button class="mxr" data-x onclick="impDon()">${MXI.imp}ייבוא מקובץ</button><button class="mxr" data-x onclick="mxTst()">${MXI.swap}${isT?'הצגת תרומות אמיתיות':'הצגת תרומות בדיקה'}</button>${isT?`<button class="mxr r" data-x onclick="clearTest()">${MXI.trash}מחיקת כל תרומות הבדיקה</button>`:''}`)}
+function mxTst(){const t=$('#dtst');t.value=t.value==='1'?'0':'1';t.dispatchEvent(new Event('change'))}
+{const _d=pages.c_donations;const w=async()=>{await _d();if(!MX())return;const tb=$('#content .toolbar');if(!tb||$('.mxchips'))return;
+  tb.insertAdjacentHTML('beforeend',`<button type="button" class="mxmore" onclick="mxDonMenu()" aria-label="עוד פעולות">${MXI.dots}</button>`);
+  tb.insertAdjacentHTML('afterend',`<div class="mxchips">${[['','הכול'],['paid','שולם'],['abandoned','לא סיימו'],['active','בתהליך'],['failed','נכשל']].map((x,i)=>`<button type="button" data-k="${x[0]}" class="${i?'':'on'}">${x[1]}</button>`).join('')}</div>`);
+  $$('.mxchips button').forEach(b=>b.onclick=()=>{$('#ds').value=b.dataset.k;$$('.mxchips button').forEach(x=>x.classList.toggle('on',x===b));$('#ds').dispatchEvent(new Event('change'))});
+  $('#content').insertAdjacentHTML('beforeend',`<button type="button" id="mxFab" onclick="addDon()">${MXI.plus}תרומה ידנית</button>`);
+  if(MXADD){MXADD=0;addDon()}};pages.c_donations=w}
+mxInit();
 </script>
 <script src="/a11y.js?v=5" defer></script>
 </body>
