@@ -170,10 +170,50 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   logEvent(nd.test ? 'donation.test' : 'donation.paid', { cid: c.id, msg: `${nd.name || 'ללא שם'}${nd.anonymous ? ' (אנונימי בדף)' : ''} ·₪${nd.amount}${nd.monthly ? ' (הו״ק)' : ''} · ${c.title}`, meta: { did: nd.id, provider: nd.provider } });
   if (nd.resumed_from) { db.prepare("UPDATE donations SET status='recovered' WHERE id=? AND status IN ('pending','failed')").run(nd.resumed_from); logEvent('donation.recovered', { cid: c.id, msg: `${nd.name} · ₪${nd.amount} · ${c.title}`, meta: { did: nd.id, from: nd.resumed_from } }); }
   thankMail(c, nd).catch(() => { });
+  ownerNotify(c, nd).catch(e => console.error('ownerNotify', e.message));
   certMail(c, nd).catch(e => logEvent('cert.error', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }));
   ambassadorFlow(c, nd).catch(e => logEvent('wa.error', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }));
   return nd;
 }
+// ---- the organisation's own updates: a mail when a donation comes in, when a new donor appears, and so on ----
+try { db.exec("CREATE TABLE IF NOT EXISTS camp_notify(campaign_id INTEGER PRIMARY KEY, cfg TEXT DEFAULT '{}')"); } catch { }
+const CN_DEF = { donation: false, donor: false, monthly: false, big: 0, goal: true, daily: false, to: '' };
+const CN_LABEL = { donation: 'תרומה חדשה', donor: 'תורם חדש', monthly: 'הוראת קבע חדשה', big: 'תרומה גדולה', goal: 'חצי מהיעד והיעד כולו', daily: 'סיכום יומי' };
+const ADDR_OK = x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
+const campNotify = cid => ({ ...CN_DEF, ...J((db.prepare('SELECT cfg FROM camp_notify WHERE campaign_id=?').get(cid) || {}).cfg) });
+const cnTo = (c, cfg) => { const list = String(cfg.to || '').split(/[,;\s]+/).filter(ADDR_OK).slice(0, 5); if (list.length) return list; const o = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id); return o && o.email ? [o.email] : []; };
+const cnSent = new Map();   // campaign → times of the last mails, so a busy hour cannot flood an inbox
+async function ownerNotify(c, d) {
+  if (d.test || !mail.enabled()) return; const cfg = campNotify(c.id); const why = [];
+  if (cfg.donation) why.push('donation');
+  if (cfg.monthly && d.monthly) why.push('monthly');
+  if (+cfg.big > 0 && +d.amount >= +cfg.big) why.push('big');
+  if (cfg.donor) { const k = db.prepare(`SELECT ${donKey} k FROM donations d WHERE d.id=?`).get(d.id).k; const n = db.prepare(`SELECT COUNT(*) n FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=? AND d.status='paid' AND d.test=0 AND ${donKey}=?`).get(c.user_id, k).n; if (n === 1) why.push('donor'); }
+  const st = stats(c, false), goal = +c.goal || 0, before = (+st.total || 0) - (+d.amount || 0); let mile = 0;
+  if (cfg.goal && goal > 0) for (const m of [1, 0.5]) if (before < goal * m && st.total >= goal * m) { mile = m; break; }
+  if (!why.length && !mile) return;
+  const to = cnTo(c, cfg); if (!to.length) return;
+  const now = Date.now(), log = (cnSent.get(c.id) || []).filter(t => now - t < 3600e3); const CAP = 30;
+  if (!mile && log.length >= CAP) return; log.push(now); cnSent.set(c.id, log);
+  const cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '', e = mail.esc;
+  const subject = mile ? (mile === 1 ? `הגעתם ליעד! ${c.title}` : `חצי מהיעד מאחוריכם: ${c.title}`) : `${why.includes('donor') ? 'תורם חדש' : why.includes('big') ? 'תרומה גדולה' : why.includes('monthly') ? 'הוראת קבע חדשה' : 'תרומה חדשה'}: ${money(d.amount)} מ${d.name || 'תורם'}`;
+  const rows = [['תורם', d.name || 'ללא שם'], ['סכום', money(d.amount) + (d.monthly ? ' בהוראת קבע' : '')], d.phone ? ['טלפון', d.phone] : null, d.email ? ['מייל', d.email] : null, d.dedication ? ['הקדשה', [d.ded_kind, d.dedication].filter(Boolean).join(' ')] : null, ['נאסף עד עכשיו', `${money(st.total)}${goal ? ` מתוך ${money(goal)} (${st.pct}%)` : ''}`]].filter(Boolean);
+  const html = mail.layout(mile ? (mile === 1 ? 'הגעתם ליעד' : 'חצי מהיעד מאחוריכם') : 'תרומה חדשה נכנסה', `<p style="margin:0 0 12px">${e(c.title)}</p><table style="border-collapse:collapse;width:100%">${rows.map(([a, b]) => `<tr><td style="padding:7px 0;color:#78716c;width:120px">${e(a)}</td><td style="padding:7px 0;font-weight:bold">${e(b)}</td></tr>`).join('')}</table>${log.length === CAP ? '<p style="margin:14px 0 0;color:#78716c">נכנסות הרבה תרומות עכשיו, אז עצרנו את המיילים לשעה הקרובה. הכול מופיע בסקירת הקמפיין.</p>' : ''}<p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/donations">לכל התרומות</a></p>`, `קיבלתם את העדכון כי הפעלתם עדכונים במייל בהגדרות הקמפיין. <a href="${B}/app#/c/${c.id}/settings">לשינוי</a>`);
+  for (const t of to) await mail.send({ to: t, subject, html }).catch(() => { });
+}
+// the daily summary: once an evening, only for campaigns that asked for it and had a day worth telling
+async function ownerDaily() {
+  if (!mail.enabled()) return; const il = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })); if (il.getHours() !== 20 || il.getDay() === 5 || il.getDay() === 6) return;
+  const day = `${il.getFullYear()}-${String(il.getMonth() + 1).padStart(2, '0')}-${String(il.getDate()).padStart(2, '0')}`; const seen = getKV('cnDaily'); if (seen.day === day) return; setKV('cnDaily', { day });
+  for (const r of db.prepare('SELECT campaign_id FROM camp_notify').all()) { try {
+    const c = db.prepare("SELECT * FROM campaigns WHERE id=? AND status='live'").get(r.campaign_id); if (!c) continue; const cfg = campNotify(c.id); if (!cfg.daily) continue;
+    const t = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid' AND paid_at >= datetime('now','-24 hours')").get(c.id); if (!t.n) continue;
+    const st = stats(c, false), cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '';
+    const html = mail.layout('סיכום היום', `<p style="margin:0 0 12px">${mail.esc(c.title)}</p><p style="font-size:26px;font-weight:bold;margin:0">${money(t.s)}</p><p style="margin:2px 0 14px;color:#78716c">ב-${t.n} תרומות ב-24 השעות האחרונות</p><p style="margin:0">נאסף עד עכשיו: <b>${money(st.total)}</b>${+c.goal ? ` מתוך ${money(c.goal)} (${st.pct}%)` : ''}</p><p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/overview">לסקירת הקמפיין</a></p>`, `קיבלתם את הסיכום כי הפעלתם אותו בהגדרות הקמפיין. <a href="${B}/app#/c/${c.id}/settings">לשינוי</a>`);
+    for (const to of cnTo(c, cfg)) await mail.send({ to, subject: `סיכום היום: ${money(t.s)} ב-${t.n} תרומות`, html }).catch(() => { });
+  } catch (e) { console.error('ownerDaily', e.message); } }
+}
+setInterval(() => ownerDaily().catch(() => { }), 20 * 60e3).unref();
 // Torah-scroll settings of a campaign, with every default filled in
 const TORAH = c => { const t = J(c.settings).torah || {}; return { on: !!t.on, scroll: t.scroll || '', org: t.org || '', signer: t.signer || '', signerRole: t.signerRole || '', blessing: t.blessing || '', color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '', logo: t.logo || '', parasha: !!t.parasha, cert: t.cert !== false,
   // the second button under "תרמו עכשיו": the nonprofit writes it and picks what it buys
@@ -353,8 +393,46 @@ app.get('/api/billing', auth, (req, res) => {
   const c = cid ? db.prepare('SELECT id,title,paid,user_id,settings FROM campaigns WHERE id=?').get(cid) : null; if (c && c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'not found', 404);
   const ct = db.prepare('SELECT id,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id);
   const fill = (url, amount) => String(url || '').replace(/\{(amount|campaign|org|email)\}/g, (_, k) => encodeURIComponent(k === 'amount' ? amount : k === 'campaign' ? (c?.title || '') : k === 'org' ? (req.user.org || '') : req.user.email));
-  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, yearly: p.yearly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly), yearly: fill(p.payYearlyUrl, p.yearly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', donorsUntil: od.plan_until || '', donorsActive: donorsActive(od), campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
+  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, yearly: p.yearly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly), yearly: fill(p.payYearlyUrl, p.yearly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', donorsUntil: od.plan_until || '', donorsActive: donorsActive(od), sub: subInfo(req.user.oid), history: db.prepare("SELECT kind,amount,approved_at,note FROM payments WHERE user_id=? AND status='approved' AND kind IN ('monthly','yearly') ORDER BY id DESC LIMIT 24").all(req.user.oid), campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
 });
+// how the plan is being paid: month by month on a saved card, or one payment for the year
+function subInfo(uid) { const k = getKV('sub:' + uid); const months = +(getKV('billing').months ?? 12) || 12;
+  if (!k.item && !k.manual) { const y = db.prepare("SELECT approved_at FROM payments WHERE user_id=? AND status='approved' AND kind='yearly' ORDER BY id DESC LIMIT 1").get(uid); return y ? { mode: 'yearly', since: y.approved_at, cancelAsked: k.cancelAsked || '' } : (k.cancelAsked ? { mode: 'other', cancelAsked: k.cancelAsked } : null); }
+  const paid = db.prepare("SELECT COUNT(*) n FROM payments WHERE user_id=? AND status='approved' AND kind='monthly' AND approved_at >= ?").get(uid, String(k.since || '').slice(0, 10)).n;
+  return { mode: 'monthly', since: k.since || '', amount: k.amount || 0, paid, months, auto: !!k.item, cancelled: k.cancelled || '', cancelAsked: k.cancelAsked || '' }; }
+app.post('/api/billing/cancel', auth, limit(6, 3600e3), async (req, res) => {
+  if (req.user.sub) return bad(res, 'רק מנהל החשבון יכול לבטל את המנוי', 403);
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); if (!planActive(u)) return bad(res, 'אין מנוי פעיל');
+  const k = getKV('sub:' + u.id), until = u.plan_until, why = String(req.body?.reason || '').slice(0, 300); let auto = false;
+  if (k.cancelled || k.cancelAsked) return res.json({ ok: true, until, already: true });
+  if (k.item && k.customer && billOn()) {   // the card is charged by SUMIT: stop it there, and only then say it is cancelled
+    try { await sumit.cancelRecurring(billCfg(), k.customer, k.item); auto = true; }
+    catch (e) { logEvent('billing.error', { level: 'error', uid: u.id, msg: 'ביטול הו״ק מנוי נכשל: ' + e.message }); }
+  }
+  setKV('sub:' + u.id, { ...k, ...(auto ? { cancelled: new Date().toISOString() } : { cancelAsked: new Date().toISOString() }) });
+  ev(req, 'billing.cancel', { level: 'warn', msg: `${u.org_name || u.email} · ${auto ? 'החיוב החודשי נעצר' : 'בקשת ביטול, לטיפול ידני'}${why ? ' · ' + why : ''}` });
+  const when = `${until.slice(8, 10)}.${until.slice(5, 7)}.${until.slice(0, 4)}`;
+  if (mail.enabled()) {
+    mail.send({ to: u.email, subject: 'ביטול המנוי ב-GiveIL', html: mail.layout(auto ? 'המנוי בוטל' : 'קיבלנו את בקשת הביטול', `<p>${auto ? 'החיוב החודשי נעצר, ולא יירדו חיובים נוספים.' : 'נעצור את החיובים הבאים ונאשר לכם במייל.'}</p><p>המנוי נשאר פעיל עד ${when}, וכל המידע שלכם נשמר. אפשר לחדש בכל רגע מהאזור האישי.</p>`) }).catch(() => { });
+    if (!auto) mail.send({ to: process.env.ADMIN_EMAIL || contract.OPERATOR.email, subject: `בקשת ביטול מנוי – ${u.org_name || u.email}`, html: mail.layout('בקשת ביטול מנוי', `<p>${mail.esc(u.org_name || '')} (${mail.esc(u.email)}) ביקש/ה לבטל את המנוי. החיוב לא נעצר אוטומטית, ולכן צריך לעצור אותו ידנית.${why ? '</p><p>סיבה: ' + mail.esc(why) : ''}</p>`) }).catch(() => { });
+  }
+  res.json({ ok: true, until, auto });
+});
+// a mail two weeks and three days before the plan runs out, but only when nothing is going to renew it by itself
+async function planReminders() {
+  if (!mail.enabled()) return; const il = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })); if (il.getHours() < 9 || il.getHours() >= 18 || il.getDay() === 6 || (il.getDay() === 5 && il.getHours() >= 13)) return;
+  const today = new Date().toISOString().slice(0, 10), B = process.env.BASE_URL || '';
+  for (const u of db.prepare("SELECT id,email,name,org_name,plan_until FROM users WHERE plan_until<>'' AND plan_until>=? AND plan_until<=date(?,'+14 days') AND blocked=0").all(today, today)) { try {
+    const days = Math.round((Date.parse(u.plan_until) - Date.parse(today)) / 864e5), mark = days <= 3 ? 3 : 14, si = subInfo(u.id);
+    if (si && si.mode === 'monthly' && si.auto && !si.cancelled && si.paid < si.months) continue;   // the next charge renews it
+    const seen = getKV('planRem:' + u.id); if (seen.until === u.plan_until && (seen.sent || []).includes(mark)) continue;
+    setKV('planRem:' + u.id, { until: u.plan_until, sent: [...(seen.until === u.plan_until ? seen.sent || [] : []), mark] });
+    const when = `${u.plan_until.slice(8, 10)}.${u.plan_until.slice(5, 7)}.${u.plan_until.slice(0, 4)}`;
+    await mail.send({ to: u.email, subject: `המנוי השנתי ב-GiveIL מסתיים ב-${when}`, html: mail.layout(days <= 3 ? 'המנוי מסתיים בעוד כמה ימים' : 'המנוי מסתיים בעוד שבועיים', `<p>שלום ${mail.esc(u.name || '')},</p><p>המנוי השנתי של ${mail.esc(u.org_name || 'העמותה')} בתוקף עד ${when}.</p><p>אחרי התאריך הזה ספר התורמים, הדיוור וחיבורי הסליקה השמורים ייסגרו, והמידע שלכם יישמר ויחכה לכם. קמפיינים חדשים ישולמו לפי קמפיין.</p><p><a href="${B}/app#/account?t=plan">לחידוש המנוי</a></p>`) }).catch(() => { });
+    logEvent('billing.reminder', { uid: u.id, msg: `${u.org_name || u.email} · מסתיים ב-${when}` });
+  } catch (e) { console.error('planReminders', e.message); } }
+}
+setInterval(() => planReminders().catch(() => { }), 3600e3).unref(); setTimeout(() => planReminders().catch(() => { }), 120e3).unref();
 app.post('/api/billing/claim', auth, limit(10, 600000), async (req, res) => {
   const kind = PKIND(req.body?.kind); const cid = kind === 'campaign' ? +req.body?.campaignId || null : null; const p = pricingFor(req.user.id);
   if (kind === 'campaign') { const c = cid && db.prepare('SELECT user_id FROM campaigns WHERE id=?').get(cid); if (!c || c.user_id !== req.user.id) return bad(res, 'קמפיין לא נמצא'); }
@@ -963,6 +1041,12 @@ app.post('/api/campaigns/:id/status', auth, own, (req, res) => {
     const L = campLimit(req.c); if (L && (!req.c.end_at || String(req.c.end_at).slice(0, 16) > L.maxEnd)) { db.prepare('UPDATE campaigns SET end_at=? WHERE id=?').run(L.maxEnd, req.c.id); clamped = L.maxEnd; } }
   db.prepare('UPDATE campaigns SET status=? WHERE id=?').run(s, req.c.id); if (s !== req.c.status) ev(req, 'campaign.status', { cid: req.c.id, msg: `${req.c.title}: ${req.c.status} → ${s}${force ? ' (בלי סליקה)' : ''}` }); res.json({ ok: true, clamped });
 });
+app.get('/api/campaigns/:id/notify', auth, own, (req, res) => { const o = db.prepare('SELECT email FROM users WHERE id=?').get(req.c.user_id) || {}; res.json({ cfg: campNotify(req.c.id), labels: CN_LABEL, owner: o.email || '', mailOn: mail.enabled() }); });
+app.put('/api/campaigns/:id/notify', auth, own, (req, res) => { const b = req.body || {}, cfg = {};
+  for (const k of ['donation', 'donor', 'monthly', 'goal', 'daily']) cfg[k] = !!b[k];
+  cfg.big = Math.max(0, Math.min(10000000, Math.round(+b.big || 0)));
+  const to = String(b.to || '').split(/[,;\s]+/).filter(Boolean).slice(0, 5); if (to.some(x => !ADDR_OK(x))) return bad(res, 'אחת מכתובות המייל לא תקינה'); cfg.to = to.join(', ');
+  db.prepare('INSERT INTO camp_notify(campaign_id,cfg) VALUES(?,?) ON CONFLICT(campaign_id) DO UPDATE SET cfg=excluded.cfg').run(req.c.id, JSON.stringify(cfg)); res.json({ ok: true, cfg }); });
 app.delete('/api/campaigns/:id', auth, own, (req, res) => { if (J(req.c.settings).demo) return bad(res, 'זה קמפיין הדוגמה שמוצג בדף הבית של GiveIL, ולכן אי אפשר למחוק אותו. הוא לא מופיע ברשימת הקמפיינים שלכם, ואפשר לערוך אותו מניהול-על.'); const real = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid'").get(req.c.id); if (real.n && req.user.role !== 'admin') return bad(res, `בקמפיין יש ${real.n} תרומות אמיתיות, ולכן אי אפשר למחוק אותו. אפשר לסיים אותו, או לפנות אלינו.`); db.prepare('DELETE FROM campaigns WHERE id=?').run(req.c.id); ev(req, 'campaign.delete', { level: real.n ? 'warn' : 'info', cid: req.c.id, msg: `${req.c.title}${real.n ? ` (${real.n} תרומות, ₪${real.s})` : ''}` }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/duplicate', auth, own, (req, res) => {
   const c = req.c; let slug = c.slug + '-copy'; while (db.prepare('SELECT 1 FROM campaigns WHERE slug=?').get(slug)) slug += crypto.randomBytes(1).toString('hex');
