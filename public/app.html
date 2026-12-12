@@ -1103,7 +1103,7 @@ html body.mx:not(#_) .toast{bottom:calc(78px + env(safe-area-inset-bottom))!impo
 body.mx #mxTab{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset:auto 0 0 0;z-index:45;height:calc(62px + env(safe-area-inset-bottom));padding:6px 6px env(safe-area-inset-bottom);background:rgba(255,255,255,.97);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid #e7e5e4}
 #mxTab>*{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;border:0;background:none;font:inherit;font-size:11px;font-weight:600;color:#8a8580;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #mxTab>.on{color:var(--ink);font-weight:800}#mxTab>.on svg{stroke-width:2.2}
-#mxTab .pl{width:46px;height:46px;border-radius:16px;background:var(--p2);color:#fff;display:grid;place-items:center;transition:transform .12s}#mxTab .pl svg{width:24px;height:24px;stroke-width:2.2}#mxTab button:active .pl{transform:scale(.92)}
+#mxTab .mxpl{width:46px;height:46px;border-radius:16px;background:var(--p2);color:#fff;display:grid;place-items:center;transition:transform .12s}#mxTab .mxpl svg{width:24px;height:24px;stroke-width:2.2}#mxTab button:active .mxpl{transform:scale(.92)}
 /* sheet */
 #mxSh.on{display:block;position:fixed;inset:0;z-index:130}
 #mxSh .dim{position:absolute;inset:0;background:rgba(20,18,16,.45);animation:mxf .2s}
@@ -1165,6 +1165,79 @@ body.mx #mxFab{display:flex;position:fixed;inset-inline-end:16px;bottom:calc(76p
 .mxacts{display:flex;gap:8px;margin-top:14px}.mxacts>*{flex:1;height:48px;border-radius:14px;border:0;display:grid;place-items:center;background:#f1efec;color:var(--ink);font:inherit;font-size:15px;font-weight:700}
 .mxacts .p{background:var(--p2);color:#fff;flex:1.4}.mxacts.q>*{background:none;height:40px;font-size:14px;color:#78716c}.mxacts.q .r{color:#c0392b}
 @media(prefers-reduced-motion:reduce){#mxSh .sh,#mxSh .dim{animation:none}}
+.mxhint{margin:0 4px 12px;font-size:13.5px;line-height:1.5;color:#78716c}
+.mxd .t span.mxbar{height:4px;border-radius:9px;background:#f1efec;margin-top:6px}.mxbar i{display:block;height:100%;border-radius:9px;background:var(--p2);min-width:3px}
+.mxst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:2px 0 8px}.mxst div{padding:10px 6px;border-radius:14px;background:#f7f6f4;text-align:center;font-size:12px;color:#78716c}.mxst b{display:block;font-size:18px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}
+#mxTab .mxpl svg{fill:#fff;stroke:none}
+/* donation buttons on a phone: one tidy block per button */
+body.mx .lvl{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:center;padding:12px;margin:0 0 10px;border:0;border-radius:16px;background:#f7f6f4}
+body.mx .lvl>input,body.mx .lvl .stk input{height:46px;border-radius:12px;border:1px solid #e7e5e4;background:#fff;min-width:0;width:100%}
+body.mx .lvl>input[data-l=name]{grid-column:span 4;font-weight:700}
+body.mx .lvl>input[data-l=amount]{grid-column:span 2;text-align:center;font-weight:800;font-size:17px}
+body.mx .lvl>input[data-l=descr]{grid-column:1/-1}
+body.mx .lvl .stk{grid-column:span 2;display:flex;align-items:center;gap:6px;margin:0;font-size:12.5px;color:#78716c}
+body.mx .lvl .ck{grid-column:span 2;height:46px;justify-content:center;border:1px solid #e7e5e4;border-radius:12px;background:#fff;margin:0;font-size:13.5px}
+body.mx .lvl .mo{grid-column:span 1;display:none;padding:0;text-align:center}body.mx .lvl.hk .mo{display:block}
+body.mx .lvl>button{grid-column:-2/-1;height:46px;min-height:46px;padding:0;border-radius:12px;justify-content:center}
+body.mx .lvl .tot{grid-column:1/-1;grid-row:5}body.mx .lvl .tot:empty{display:none}
+/* ===== the yearly plan: an offer, not a price list ===== */
+.pz{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:20px;align-items:start;max-width:1000px}
+.pzo{position:relative;border-radius:24px;padding:26px 24px 22px;background:#4f35e0;color:#fff;display:grid;gap:14px;overflow:hidden}
+.pzo::after{content:"";position:absolute;inset-inline-end:-70px;top:-70px;width:200px;height:200px;border-radius:50%;border:34px solid rgba(255,255,255,.07);pointer-events:none}
+.pzt{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:99px;background:rgba(255,255,255,.16);font-size:12.5px;font-weight:700}
+.pzt i{width:7px;height:7px;border-radius:50%;background:#a3ff6f}
+.pzo h2{margin:0;font:900 26px/1.15 var(--fh);letter-spacing:-.02em;max-width:15em}
+.pzo p{margin:0;font-size:14.5px;line-height:1.55;color:rgba(255,255,255,.86);min-height:3.1em}
+.pzo>small{font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.7)}
+.pzs{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:15px;background:rgba(0,0,0,.2)}
+.pzs>i{position:absolute;top:4px;bottom:4px;inset-inline-start:4px;width:calc(50% - 4px);border-radius:11px;background:#fff;transition:transform .3s cubic-bezier(.3,1.25,.5,1)}
+.pzo[data-k=yearly] .pzs>i{transform:translateX(-100%)}[dir=ltr] .pzo[data-k=yearly] .pzs>i{transform:translateX(100%)}
+.pzs button{position:relative;z-index:1;height:44px;border:0;background:none;font:inherit;font-size:15px;font-weight:700;color:rgba(255,255,255,.85);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:color .2s}
+.pzo[data-k=monthly] .pzs button[data-k=monthly],.pzo[data-k=yearly] .pzs button[data-k=yearly]{color:#1c1917}
+.pzs em{font-style:normal;font-size:11.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:#a3ff6f;color:#14320a}
+.pzp{display:flex;align-items:baseline;gap:8px;margin-top:4px}.pzp strong{font:900 54px/1 var(--fh);letter-spacing:-.035em;font-variant-numeric:tabular-nums}.pzp span{font-size:14.5px;color:rgba(255,255,255,.8)}
+.pza{display:flex;gap:8px;flex-wrap:wrap}.pzo[data-k=monthly] .pza[data-k=yearly],.pzo[data-k=yearly] .pza[data-k=monthly]{display:none}
+.pzo .pza .b{flex:1;min-height:52px;justify-content:center;border-radius:15px;font-size:16px;font-weight:800;background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.45);transition:transform .12s,box-shadow .2s}
+.pzo .pza .b.p{background:#fff;color:#1c1917;border-color:#fff;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+.pzo .pza .b.p:hover{transform:translateY(-1px);box-shadow:0 14px 28px -10px rgba(0,0,0,.55)}.pzo .pza .b:active{transform:scale(.98)}
+.pzo .pza .tag{background:rgba(255,255,255,.16);color:#fff;padding:10px 14px;border-radius:12px;font-size:14px}
+.pzl{background:#fff;border-radius:24px;padding:22px 22px 14px;box-shadow:0 0 0 1px #e7e5e4}
+.pzl h3{margin:0 0 6px;font-size:17px;font-weight:800}
+.pzr{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #f1efec}.pzr:last-of-type{border-bottom:0}
+.pzr b{display:block;font-size:15px;font-weight:700}.pzr small{display:block;font-size:13px;line-height:1.45;color:#78716c}
+.pzk{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#f1efec;color:#a8a29e}
+.pzk svg{grid-area:1/1;width:18px;height:18px}.pzk .ck{opacity:0}
+.pzl.open .pzk{background:#e6f9ea;color:#0f7f4b}.pzl.open .pzk .lki{opacity:0}.pzl.open .pzk .ck{opacity:1;animation:pzck .45s cubic-bezier(.3,1.5,.5,1) both;animation-delay:calc(var(--i)*70ms + 120ms)}
+@keyframes pzck{from{opacity:0;transform:scale(.3) rotate(-20deg)}}
+.pzh{margin:10px 0 8px;padding:12px 14px;border-radius:14px;background:#f7f6f4;font-size:13.5px;line-height:1.5;color:#57534e}
+.pzo.on{background:#1c1917}.pzo.on p{min-height:0}
+@media(max-width:900px){.pz{grid-template-columns:minmax(0,1fr);gap:14px}.pzo{padding:22px 18px 18px;border-radius:22px}.pzo h2{font-size:23px}.pzp strong{font-size:46px}.pzl{padding:18px 16px 8px;border-radius:20px}}
+@media(prefers-reduced-motion:reduce){.pzs>i{transition:none}.pzl.open .pzk .ck{animation:none}}
+/* home hero: deep colour with a slow light moving through it */
+.mxhero{position:relative;overflow:hidden;isolation:isolate;background:#2b1c9c!important;box-shadow:0 18px 34px -18px rgba(59,36,200,.75)}
+.mxhero::before{content:"";position:absolute;z-index:-1;inset:-40% -20%;background:radial-gradient(38% 46% at 22% 30%,#7c5cff 0,transparent 70%),radial-gradient(34% 40% at 82% 22%,#22b8e6 0,transparent 70%),radial-gradient(40% 44% at 68% 88%,#5b3df5 0,transparent 72%);filter:blur(18px);animation:mxdrift 16s ease-in-out infinite alternate}
+.mxhero::after{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.13) 50%,transparent 62%);background-size:260% 100%;animation:mxsheen 7s ease-in-out infinite}
+@keyframes mxdrift{to{transform:translate3d(-7%,5%,0) rotate(8deg) scale(1.08)}}@keyframes mxsheen{0%,55%{background-position:120% 0}100%{background-position:-60% 0}}
+.mxhero .pb i{animation:mxgrow 1s cubic-bezier(.2,.8,.2,1) both;transform-origin:right}[dir=ltr] .mxhero .pb i{transform-origin:left}@keyframes mxgrow{from{transform:scaleX(0)}}
+.mxhero.off{background:#1f1d2b!important;box-shadow:0 18px 34px -20px rgba(20,18,40,.8)}.mxhero.off::before{opacity:.45}.mxhero.off strong{font-size:clamp(28px,9vw,38px)}.mxhero.off small{margin-top:4px;line-height:1.45;max-width:22em}.mxhero.off .hm{margin-top:14px;align-items:center}
+.mxhero .go,.mxhero .hb{display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;border-radius:99px;border:0;background:#fff;color:#1c1917;font:inherit;font-weight:800;font-size:13.5px;opacity:1}
+.mxhero.sum{background:#1f1d2b!important}.mxhero.sum::before{opacity:.4}.mxhero.sum .chip i{background:#a8a29e}.mxhero.sum .hb{margin-top:16px;height:46px;width:100%;font-size:15px}
+/* other campaigns: tiles, two in a row */
+.mxcts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mxct{display:flex;flex-direction:column;gap:2px;min-width:0;padding:8px 8px 12px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #e7e5e4;color:var(--ink);text-align:start}
+.mxct .cv{position:relative;display:grid;place-items:center;aspect-ratio:16/10;border-radius:12px;margin-bottom:8px;background:#ece8ff center/cover;overflow:hidden}
+.mxct .cv b{font-size:30px;font-weight:900;color:#5b3df5;opacity:.55}
+.mxct .cv i{position:absolute;top:6px;inset-inline-start:6px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.94);font-style:normal;font-size:11px;font-weight:800;color:#57534e}.mxct .cv i.live{color:#0f7f4b}.mxct .cv i.ended{color:#78716c}
+.mxct .tt{padding:0 4px;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxct .am{padding:0 4px;font-size:19px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.mxct .mxbar{display:block;height:4px;border-radius:9px;background:#f1efec;margin:6px 4px 4px;overflow:hidden}
+.mxct .pc{padding:0 4px;font-size:11.5px;color:#8a8580;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mxct.new{align-items:center;justify-content:center;gap:8px;border:0;background:none;box-shadow:inset 0 0 0 1.5px #dcd8d3;font:inherit;font-size:14px;font-weight:700;color:#57534e;cursor:pointer;min-height:150px}
+.mxct.new span{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 1px #e7e5e4}.mxct.new svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+@media(prefers-reduced-motion:reduce){.mxhero::before,.mxhero::after,.mxhero .pb i{animation:none}}
+body.mx .lvl.head{display:none!important}
+#shell .pzo .pza .b{min-height:52px!important;height:auto;border-radius:15px!important;background:transparent!important;color:#fff!important;border:1.5px solid rgba(255,255,255,.45)!important;font-size:16px!important}
+#shell .pzo .pza .b.p{background:#fff!important;color:#1c1917!important;border-color:#fff!important}
 body.mx .dcards{display:block}
 body.mx #topbar{flex-wrap:wrap}body.mx #topbar>div:first-child{flex:1;min-width:0}
 body.mx.inc #topbar>div:first-child{display:none!important}
@@ -1919,16 +1992,19 @@ function planBtns(bl,k,price,title){if(bl.pending.some(x=>x.kind===k))return '<s
 async function planPay(kind,btn){btn.disabled=true;btn.textContent='מעבירים לתשלום…';try{const r=await api('/billing/pay',{method:'POST',body:{kind}});location.href=r.url}catch{btn.disabled=false;btn.textContent='תשלום בכרטיס'}}
 async function planClaim(kind,wa){const ref=wa?'וואטסאפ – ממתין לקישור תשלום':(prompt('אסמכתא או 4 ספרות אחרונות של הכרטיס (לא חובה):')??null);if(ref===null)return;try{await api('/billing/claim',{method:'POST',body:{kind,ref}});_BL=null;toast(wa?'נשלח לכם קישור לתשלום בוואטסאפ':'קיבלנו ✓ נאשר ונעדכן במייל');if(!wa)route()}catch{}}
 function planHTML(bl,what){const P=bl.pricing,vat=P.vat==='plus'?' + מע״מ':'',save=P.monthly*12-P.yearly;
-  if(bl.donorsActive)return `<div class="pgi"><b>המנוי השנתי פעיל</b><p>בתוקף עד ${dmy(String(bl.donorsUntil||'').slice(0,10))}. כל הכלים לניהול העמותה פתוחים לכם.</p></div>
-    <div class="card"><div class="plf">${PLANF.map(([t,d])=>`<div class="plr"><span class="plk ok">✓</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}</div></div>`;
-  return `<div class="pgi"><b>${what?esc(what)+' נפתח במנוי השנתי':'הכול נפתח במנוי השנתי'}</b><p>אתם במסלול קמפיין: דף הקמפיין וכל כלי הגיוס פתוחים לכם. הכלים לניהול העמותה לאורך כל השנה נעולים, ואפשר לפתוח אותם בכל רגע.</p></div>
-   <div class="plg"><div class="card"><div class="plhd"><span></span><em>מסלול קמפיין</em><em class="on">מנוי שנתי</em></div>
-     <div class="plr3"><div><b>דף קמפיין וכל כלי הגיוס</b><small>שגרירים, מסכי אירוע, מודעות, תעודות</small></div><span class="plk ok">✓</span><span class="plk ok">✓</span></div>
-     ${PLANF.map(([t,d])=>`<div class="plr3"><div><b>${t}</b><small>${d}</small></div><span class="plk no">${LOCKI}</span><span class="plk ok">✓</span></div>`).join('')}</div>
-    <div class="plpay"><h3>שתי דרכים לשלם</h3>
-     <div class="plo"><div class="ploh"><b>חודשי</b><div class="plp">₪${fmt(P.monthly)}<small> לחודש${vat}</small></div></div><p>12 חיובים. החיוב יורד מהכרטיס אוטומטית כל חודש, וקבלה נשלחת אליכם אחרי כל תשלום.</p><div class="acts">${planBtns(bl,'monthly',P.monthly,'חודשי')}</div></div>
-     <div class="plo"><div class="ploh"><b>פעם אחת לשנה</b><div class="plp">₪${fmt(P.yearly)}<small> לשנה${vat}</small></div></div><p>תשלום אחד, והמנוי פתוח לשנה שלמה בלי חיובים נוספים.${save>0?` חוסכים ₪${fmt(save)} לעומת תשלום חודשי.`:''}</p><div class="acts">${planBtns(bl,'yearly',P.yearly,'פעם אחת לשנה')}</div></div>
-     <p class="small muted" style="margin:4px 2px 0;line-height:1.65">כל מה שבניתם נשאר כמו שהוא, וקמפיינים שכבר באוויר ממשיכים כרגיל. אין עמלה מהתרומות באף מסלול.</p></div></div>`}
+  const list=open=>`<div class="pzl ${open?'open':''}"><h3>${open?'מה פתוח לכם':'מה נפתח במנוי'}</h3>${PLANF.map(([t,d],i)=>`<div class="pzr" style="--i:${i}"><span class="pzk">${LOCKI}<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>${t}</b><small>${d}</small></div></div>`).join('')}${open?'':'<p class="pzh">דף הקמפיין וכל כלי הגיוס כבר פתוחים לכם במסלול קמפיין, ונשארים כמו שהם.</p>'}</div>`;
+  if(bl.donorsActive)return `<div class="pz"><div class="pzo on"><span class="pzt"><i></i>פעיל</span><h2>המנוי השנתי פעיל</h2><p>בתוקף עד ${dmy(String(bl.donorsUntil||'').slice(0,10))}. כל הכלים לניהול העמותה פתוחים לכם.</p>${U.sub?'':'<div class="pza"><a class="b p" href="#/account?t=plan">ניהול המנוי</a></div>'}</div>${list(1)}</div>`;
+  const def=save>0?'yearly':'monthly';
+  PLANP={monthly:[P.monthly,'לחודש'+vat,'12 חיובים חודשיים מהכרטיס, וקבלה על שם העמותה אחרי כל תשלום. אפשר לבטל בכל רגע.'],yearly:[P.yearly,'לשנה'+vat,'תשלום אחד, והמנוי פתוח לשנה שלמה בלי חיובים נוספים.'+(save>0?'':' יוצא ₪'+fmt(Math.round(P.yearly/12))+' לחודש.')]};
+  return `<div class="pz"><div class="pzo" data-k="${def}"><span class="pzt">המנוי השנתי</span><h2>${what?esc(what)+' נפתח במנוי השנתי':'כל הכלים לניהול העמותה, לאורך כל השנה'}</h2>
+   <div class="pzs" role="tablist" aria-label="אופן התשלום"><i></i><button type="button" role="tab" data-k="monthly" onclick="planSw('monthly')">חודשי</button><button type="button" role="tab" data-k="yearly" onclick="planSw('yearly')">פעם בשנה${save>0?`<em>חוסכים ₪${fmt(save)}</em>`:''}</button></div>
+   <div class="pzp"><strong id="pzN">₪${fmt(PLANP[def][0])}</strong><span id="pzU">${PLANP[def][1]}</span></div><p id="pzD">${PLANP[def][2]}</p>
+   <div class="pza" data-k="monthly">${planBtns(bl,'monthly',P.monthly,'חודשי')}</div><div class="pza" data-k="yearly">${planBtns(bl,'yearly',P.yearly,'פעם אחת לשנה')}</div>
+   <small>אין עמלה מהתרומות באף מסלול. קמפיינים שכבר באוויר ממשיכים כרגיל.</small></div>${list(0)}</div>`}
+let PLANP={};
+function planSw(k){const o=$('.pzo');if(!o||o.dataset.k===k||!PLANP[k])return;const from=PLANP[o.dataset.k][0],to=PLANP[k][0];o.dataset.k=k;$('#pzU').textContent=PLANP[k][1];$('#pzD').textContent=PLANP[k][2];
+  const n=$('#pzN'),t0=performance.now();if(matchMedia('(prefers-reduced-motion:reduce)').matches){n.textContent='₪'+fmt(to);return}
+  (function f(t){const p=Math.min(1,Math.max(0,(t-t0)/380)),e=1-Math.pow(1-p,3);n.textContent='₪'+fmt(Math.round(from+(to-from)*e));if(p<1)requestAnimationFrame(f)})(t0)}
 async function planInto(F,what){let bl;try{bl=await billState(true)}catch(e){F.innerHTML=`<div class="card"><div class="err">${esc(e.message)}</div></div>`;return}
   if(U.sub){F.innerHTML=`<div class="card empty"><b>${esc(what||'המסך הזה')} כלול במנוי השנתי</b>מנהל החשבון בעמותה יכול להפעיל את המנוי.</div>`;return}F.innerHTML=planHTML(bl,what)}
 pages.plan=async()=>{setTop('המנוי השנתי','כל הכלים לניהול העמותה לאורך כל השנה');await planInto($('#content'),'')};
@@ -3005,7 +3081,7 @@ function mxSheet(html){const s=$('#mxSh');s.querySelector('.sh').innerHTML=html;
 function mxClose(){$('#mxSh').classList.remove('on')}
 function mxInit(){if($('#mxTab'))return;const sh=$('#shell'),main=sh.querySelector('main');
   main.insertAdjacentHTML('afterbegin','<div id="mxTop"></div>');$('#ctabs').insertAdjacentHTML('afterend','<div id="mxNote"></div>');
-  sh.insertAdjacentHTML('beforeend',`<nav id="mxTab" aria-label="ניווט ראשי"><a href="#/" data-t="home">${MXI.home}בית</a><a href="#/camps" data-t="camps">${MXI.camps}קמפיינים</a><button type="button" onclick="mxPlus()" aria-label="חדש"><span class="pl">${MXI.plus}</span></button><a href="#/donors" data-t="donors">${MXI.donors}תורמים</a><button type="button" data-t="more" onclick="mxMore()">${MXI.more}עוד</button></nav>`);
+  sh.insertAdjacentHTML('beforeend',`<nav id="mxTab" aria-label="ניווט ראשי"><a href="#/" data-t="home">${MXI.home}בית</a><a href="#/camps" data-t="camps">${MXI.camps}קמפיינים</a><button type="button" onclick="toggleGuide(true)" aria-label="העוזר"><span class="mxpl"><svg viewBox="0 0 24 24"><path d="M12 2.5l2.1 6.2a2 2 0 0 0 1.2 1.2l6.2 2.1-6.2 2.1a2 2 0 0 0-1.2 1.2L12 21.5l-2.1-6.2a2 2 0 0 0-1.2-1.2L2.5 12l6.2-2.1a2 2 0 0 0 1.2-1.2z"/></svg></span></button><a href="#/donors" data-t="donors">${MXI.donors}תורמים</a><button type="button" data-t="more" onclick="mxMore()">${MXI.more}עוד</button></nav>`);
   document.body.insertAdjacentHTML('beforeend','<div id="mxSh"><div class="dim"></div><div class="sh" role="dialog" aria-modal="true"></div></div>');
   $('#mxSh .dim').onclick=mxClose;$('#mxSh .sh').addEventListener('click',e=>{if(e.target.closest('a[href],[data-x]'))mxClose()});
   const f=()=>{document.body.classList.toggle('mx',MX());mxChrome()};MXQ.addEventListener('change',f);document.body.classList.toggle('mx',MX())}
@@ -3029,8 +3105,7 @@ function mxCopy(){const u=location.origin+'/c/'+C.slug;(navigator.clipboard?navi
 function mxMore(){const rows=$$('#side>a[data-p]').filter(a=>!a.hidden&&!['home','camps','donors'].includes(a.dataset.p)).map(a=>`<a class="mxr ${a.dataset.p===CURP?'on':''}" href="${a.getAttribute('href')}">${a.querySelector('svg').outerHTML}${esc(a.textContent.trim())}${a.classList.contains('lk')&&document.body.classList.contains('noplan')?'<em>במנוי שנתי</em>':''}</a>`).join('');
   const hb=$('#hbtn'),ac=document.querySelector('.a11y-btn');
   mxSheet(`<div class="mxsh-h"><b>${esc(U.name||'')}</b><span>${esc(U.org_name||U.org||'')}</span></div>${rows}
-  <div class="mxgl">עזרה</div><button class="mxr" data-x onclick="toggleGuide(true)">${MXI.help}המדריך</button>
-  ${hb&&!hb.hidden&&hb.getAttribute('href')!=='#'?`<a class="mxr" href="${esc(hb.href)}" target="_blank" rel="noopener">${MXI.chat}עזרה בוואטסאפ</a>`:''}
+  <div class="mxgl">עזרה</div>  ${hb&&!hb.hidden&&hb.getAttribute('href')!=='#'?`<a class="mxr" href="${esc(hb.href)}" target="_blank" rel="noopener">${MXI.chat}עזרה בוואטסאפ</a>`:''}
   ${ac?`<button class="mxr" data-x onclick="document.querySelector('.a11y-btn').click()">${MXI.acc}נגישות</button>`:''}
   <button class="mxr r" data-x onclick="$('#logout').click()">${MXI.out}יציאה</button>`)}
 function mxAddDon(id){if(C&&C.id==id&&CURP==='donations'){addDon();return}MXADD=1;location.hash=`#/c/${id}/donations`}
@@ -3047,18 +3122,23 @@ function mxPlus(){const o=[];const hc=(HOME&&HOME.campaigns)||[];const c=(C&&loc
 /* home on a phone: the live campaign, what needs you, what just came in */
 {const _h=pages.home;pages.home=async()=>{await _h();if(MX())mxHome()}}
 function mxHome(){const H=HOME,hk=$('#content .hk');if(!H||!hk||!H.campaigns.length||$('#mxHome'))return;
-  const live=H.campaigns.filter(c=>c.status==='live'),c=live[0]||H.campaigns[0],cs=SYM[c.currency]||'₪',on=c.status==='live';
-  let left='';if(on&&c.end_at){const ms=new Date(String(c.end_at).replace(' ','T'))-Date.now();if(ms>0){const h=Math.round(ms/36e5);left=h<48?` · נשארו ${Math.max(1,h)} שעות`:` · נשארו ${Math.round(h/24)} ימים`}}
-  const q=[tabOk('donations')?`<button type="button" class="mxq" onclick="mxAddDon(${c.id})"><span>${MXI.plus}</span>תרומה</button>`:'',tabOk('share')?`<a class="mxq" href="#/c/${c.id}/share"><span>${MXI.share}</span>שיתוף</a>`:'',`<a class="mxq" href="/c/${esc(c.slug)}" target="_blank"><span>${MXI.eye}</span>לדף</a>`,tabOk('messages')?`<a class="mxq" href="#/c/${c.id}/messages"><span>${MXI.msg}</span>הודעות</a>`:''].filter(Boolean);
+  const live=H.campaigns.filter(c=>c.status==='live'),build=H.campaigns.find(c=>c.status!=='live'&&c.status!=='ended'),c=live[0]||build||null;
+  const stl={live:'באוויר',ended:'הסתיים',test:'בבנייה',draft:'בבנייה'};let hero,q=[];
+  if(c){const cs=SYM[c.currency]||'₪',on=c.status==='live';
+    let left='';if(on&&c.end_at){const ms=new Date(String(c.end_at).replace(' ','T'))-Date.now();if(ms>0){const h=Math.round(ms/36e5);left=h<48?` · נשארו ${Math.max(1,h)} שעות`:` · נשארו ${Math.round(h/24)} ימים`}}
+    hero=on?`<a class="mxhero" href="#/c/${c.id}/overview"><span class="chip"><i></i>באוויר${left}</span><em>${esc(c.title)}</em><strong>${cs}${fmt(c.stats.total)}</strong><small>מתוך ${cs}${fmt(c.goal)}</small><div class="pb"><i style="width:${Math.min(100,c.stats.pct)}%"></i></div><div class="hm"><span><b>${c.stats.pct}%</b> מהיעד</span><span><b>${fmt(c.stats.count)}</b> תורמים</span><span>היום <b>${cs}${fmt(c.today.s)}</b></span></div></a>`
+      :`<a class="mxhero off" href="#/c/${c.id}/overview"><span class="chip"><i></i>עוד לא באוויר</span><em>${esc(c.title)}</em><strong>יעד ${cs}${fmt(c.goal)}</strong><small>הקמפיין בבנייה. כשהוא יעלה לאוויר, הסכום שגויס יופיע כאן.</small><div class="hm"><span>${c.stats.count?`<b>${fmt(c.stats.count)}</b> תרומות בדיקה`:'עוד אין תרומות בדיקה'}</span><span class="go">המשך בנייה</span></div></a>`;
+    q=[on&&tabOk('donations')?`<button type="button" class="mxq" onclick="mxAddDon(${c.id})"><span>${MXI.plus}</span>תרומה</button>`:'',!on&&tabOk('basic')?`<a class="mxq" href="#/c/${c.id}/basic"><span>${MXI.flag}</span>עריכה</a>`:'',tabOk('share')?`<a class="mxq" href="#/c/${c.id}/share"><span>${MXI.share}</span>שיתוף</a>`:'',`<a class="mxq" href="/c/${esc(c.slug)}" target="_blank"><span>${MXI.eye}</span>${on?'לדף':'תצוגה'}</a>`,tabOk('messages')?`<a class="mxq" href="#/c/${c.id}/messages"><span>${MXI.msg}</span>הודעות</a>`:''].filter(Boolean)}
+  else{hero=`<div class="mxhero sum"><span class="chip"><i></i>אין קמפיין באוויר</span><em>גויס עד היום בכל הקמפיינים</em><strong>₪${fmt(Math.round(H.total))}</strong><small>${fmt(H.donors)} תורמים ב-${H.campaigns.length} קמפיינים</small>${U.sub?'':`<button type="button" class="hb" onclick="newCamp()">פתיחת קמפיין חדש</button>`}</div>`}
   const todo=[H.pending&&live[0]&&tabOk('donations')?`<a class="mxtodo" href="#/c/${live[0].id}/donations"><i>${H.pending}</i><div><b>התחילו לתרום ולא סיימו</b><span>אפשר לשלוח להם תזכורת</span></div><u>לרשימה</u></a>`:'',...H.ending.map(e=>`<a class="mxtodo" href="#/c/${e.id}/overview"><i>${e.hours}ש׳</i><div><b>${esc(e.title)} מסתיים בקרוב</b><span>בעוד ${e.hours} שעות</span></div><u>לסקירה</u></a>`)].join('');
-  const rest=H.campaigns.filter(x=>x.id!==c.id);const stl={live:'באוויר',ended:'הסתיים',test:'בבדיקה',draft:'טיוטה'};
-  const feed=[...(H.feed||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,6);const multi=H.campaigns.length>1;
-  hk.insertAdjacentHTML('beforebegin',`<div id="mxHome">
-   <a class="mxhero ${on?'':'off'}" href="#/c/${c.id}/overview"><span class="chip"><i></i>${on?'באוויר':c.status==='ended'?'הסתיים':'מצב בדיקה'}${left}</span><em>${esc(c.title)}</em><strong>${cs}${fmt(c.stats.total)}</strong><small>מתוך ${cs}${fmt(c.goal)}</small><div class="pb"><i style="width:${Math.min(100,c.stats.pct)}%"></i></div><div class="hm"><span><b>${c.stats.pct}%</b> מהיעד</span><span><b>${fmt(c.stats.count)}</b> תורמים</span><span>היום <b>${cs}${fmt(c.today.s)}</b></span></div></a>
-   <div class="mxqa" style="grid-template-columns:repeat(${q.length},1fr)">${q.join('')}</div>${todo}
-   ${rest.length?`<div class="mxh"><b>עוד קמפיינים</b><a href="#/camps">הכול</a></div><div class="mxl">${rest.slice(0,4).map(x=>{const s=SYM[x.currency]||'₪';return `<a class="mxd" href="#/c/${x.id}/overview"><span class="d sq" style="${x.cover?`background-image:url('${esc(x.cover)}')`:''}">${x.cover?'':esc(mxIni(x.title))}</span><span class="t"><b>${esc(x.title)}</b><span>${stl[x.status]||''} · ${x.stats.pct}% מהיעד</span></span><span class="a">${s}${fmt(x.stats.total)}</span></a>`}).join('')}</div>`:''}
-   <div class="mxh"><b>תרומות אחרונות</b>${tabOk('donations')?`<a href="#/c/${c.id}/donations">הכול</a>`:''}</div>
-   <div class="mxl">${feed.map(d=>{const nm=d.anonymous||!d.name?'תורם אנונימי':d.name;return `<a class="mxd" href="#/c/${d.cid}/${tabOk('donations')?'donations':'overview'}"><span class="d">${esc(mxIni(d.anonymous?'':d.name))}</span><span class="t"><b>${esc(nm)}</b><span>${ago(d.at)}${d.team?' · דרך '+esc(d.team):''}${multi?' · '+esc(d.ctitle):''}</span></span><span class="a">₪${fmt(d.amount)}${d.monthly?'<small>הוראת קבע</small>':''}</span></a>`}).join('')||'<div class="mxempty"><b>עוד לא נכנסו תרומות</b>כשתיכנס תרומה היא תופיע כאן.</div>'}</div></div>`)}
+  const rest=H.campaigns.filter(x=>!c||x.id!==c.id);
+  const tile=x=>{const s=SYM[x.currency]||'₪';return `<a class="mxct" href="#/c/${x.id}/overview"><span class="cv" style="${x.cover?`background-image:url('${esc(x.cover)}')`:''}">${x.cover?'':`<b>${esc(mxIni(x.title).slice(0,1))}</b>`}<i class="${x.status}">${stl[x.status]||''}</i></span><span class="tt">${esc(x.title)}</span><span class="am">${s}${fmt(x.stats.total)}</span><span class="mxbar"><i style="width:${Math.min(100,x.stats.pct)}%"></i></span><span class="pc">${x.stats.pct}% מתוך ${s}${fmt(x.goal)}</span></a>`};
+  const feed=[...(H.feed||[])].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,6);const multi=H.campaigns.length>1;const fc=c||H.campaigns[0];
+  hk.insertAdjacentHTML('beforebegin',`<div id="mxHome">${hero}
+   ${q.length?`<div class="mxqa" style="grid-template-columns:repeat(${q.length},1fr)">${q.join('')}</div>`:'<div style="height:16px"></div>'}${todo}
+   ${rest.length?`<div class="mxh"><b>${c?'עוד קמפיינים':'הקמפיינים שלכם'}</b><a href="#/camps">הכול</a></div><div class="mxcts">${rest.slice(0,4).map(tile).join('')}${rest.length%2&&rest.length<4&&!U.sub?`<button type="button" class="mxct new" onclick="newCamp()"><span>${MXI.plus}</span>קמפיין חדש</button>`:''}</div>`:''}
+   <div class="mxh"><b>תרומות אחרונות</b>${tabOk('donations')?`<a href="#/c/${fc.id}/donations">הכול</a>`:''}</div>
+   <div class="mxl">${feed.map(d=>{const nm=d.anonymous||!d.name?'תורם אנונימי':d.name;return `<a class="mxd" href="#/c/${d.cid}/${tabOk('donations')?'donations':'overview'}"><span class="d">${esc(mxIni(d.anonymous?'':d.name))}</span><span class="t"><b>${esc(nm)}</b><span>${ago(d.at)}${d.team?' · דרך '+esc(d.team):''}${multi?' · '+esc(d.ctitle):''}${d.test?' · בדיקה':''}</span></span><span class="a">₪${fmt(d.amount)}${d.monthly?'<small>הוראת קבע</small>':''}</span></a>`}).join('')||'<div class="mxempty"><b>עוד לא נכנסו תרומות</b>כשתיכנס תרומה היא תופיע כאן.</div>'}</div></div>`)}
 /* donations on a phone: rows by day, details in a sheet */
 const mxHow=d=>String(HOW[d.how]||HOW.card).replace(/^[^֐-׿A-Za-z]+/,'');
 const mxDate=s=>new Date(String(s).includes('T')?s:String(s).replace(' ','T')+'Z');
@@ -3084,6 +3164,22 @@ function mxTst(){const t=$('#dtst');t.value=t.value==='1'?'0':'1';t.dispatchEven
   $$('.mxchips button').forEach(b=>b.onclick=()=>{$('#ds').value=b.dataset.k;$$('.mxchips button').forEach(x=>x.classList.toggle('on',x===b));$('#ds').dispatchEvent(new Event('change'))});
   $('#content').insertAdjacentHTML('beforeend',`<button type="button" id="mxFab" onclick="addDon()">${MXI.plus}תרומה ידנית</button>`);
   if(MXADD){MXADD=0;addDon()}};pages.c_donations=w}
+/* ambassadors on a phone: rows, details in a sheet */
+let MXTM=null;
+{const _t=pages.c_teams;pages.c_teams=async()=>{await _t();if(!MX()||!C||!(C.teamStats||[]).length)return;const w=$('#content .tblwrap');if(!w)return;const cur=SYM[C.currency];
+  const how=$('#content>.card');if(how)how.outerHTML='<p class="mxhint">לכל שגריר יש קישור אישי ודף משלו בקמפיין. כל תרומה דרך הקישור נזקפת לזכותו.</p>';
+  w.outerHTML=`<div class="mxl">${C.teamStats.map(t=>{const tm=C.teams.find(x=>x.id===t.id)||{},pc=t.goal?Math.min(100,Math.round(t.total/t.goal*100)):0;return `<button type="button" class="mxd" onclick="mxTeam(${t.id})"><span class="d" style="${tm.photo?`background-image:url('${esc(tm.photo)}')`:''}">${tm.photo?'':esc(mxIni(t.name))}</span><span class="t"><b>${esc(t.name)}</b><span>${t.n} תרומות${t.goal?' · '+pc+'% מהיעד':''}</span>${t.goal?`<span class="mxbar"><i style="width:${pc}%"></i></span>`:''}</span><span class="a">${cur}${fmt(t.total)}</span></button>`}).join('')}</div>`}}
+function mxTeam(id){const t=C.teamStats.find(x=>x.id===id);if(!t)return;const tm=C.teams.find(x=>x.id===id)||{},cur=SYM[C.currency],url=`${location.origin}/c/${C.slug}/${t.slug}`;MXTM=tm;
+  const ph=String(tm.phone||'').replace(/\D/g,''),wa=ph?(ph.startsWith('0')?'972'+ph.slice(1):ph):'';
+  const txt=encodeURIComponent('היי '+t.name.split(' ')[0]+'\nזה הקישור האישי שלך לקמפיין "'+C.title+'". כל תרומה דרכו נזקפת לזכותך:\n'+url);
+  mxSheet(`<div class="mxdh"><div class="d">${esc(mxIni(t.name))}</div><div class="t"><b>${esc(t.name)}</b><span dir="ltr">${esc(tm.phone||'')}</span></div><div class="a">${cur}${fmt(t.total)}</div></div>
+   <div class="mxst"><div><b>${fmt(tm.visits||0)}</b>כניסות</div><div><b>${fmt(t.n)}</b>תרומות</div><div><b>${t.goal?cur+fmt(t.goal):'אין'}</b>יעד אישי</div></div>
+   <button class="mxr" data-x onclick="mxCopyT('${esc(url)}')">${MXI.link}העתקת הקישור האישי</button>
+   ${wa?`<a class="mxr" href="https://wa.me/${wa}?text=${txt}" target="_blank" rel="noopener">${MXI.chat}שליחת הקישור בוואטסאפ</a>`:''}
+   <a class="mxr" href="/c/${esc(C.slug)}/${esc(t.slug)}" target="_blank">${MXI.eye}דף השגריר</a>
+   <button class="mxr" data-x onclick="teamForm(MXTM)">${MXI.flag}עריכה</button>
+   <button class="mxr r" data-x onclick="delTeam(${t.id})">${MXI.trash}מחיקה</button>`)}
+function mxCopyT(u){(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast('הקישור הועתק'),()=>prompt('הקישור האישי',u))}
 mxInit();
 </script>
 <script src="/a11y.js?v=5" defer></script>
