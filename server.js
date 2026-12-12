@@ -1402,7 +1402,7 @@ app.get('/api/c/:slug', (req, res, next) => {
 const orgOf = c => {
   const u = db.prepare('SELECT org,org_name,org_number FROM users WHERE id=?').get(c.user_id) || {};
   const name = String(u.org_name || u.org || '').trim(), number = String(u.org_number || '').trim().slice(0, 20);
-  return name || number ? { name, number } : null;
+  return name || number ? { name, number, profile: opSlugOf(c.user_id) } : null;
 };
 // the owner and we can still open a campaign that was taken off the air; nobody else can
 const offAir = (req, c) => { if (!J(c.settings).offAir) return false; const u = user(req); return !(u && (u.role === 'admin' || u.oid === c.user_id)); };
@@ -2307,6 +2307,73 @@ app.get('/og/c/:slug.jpg', async (req, res) => {
 });
 { const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub }); evHook = ev.forward; }
 require('./lib/builder')(app, { bad, limit, BOT, logEvent });
+// ---- public organisation profile: for organisations on the yearly plan ----
+// What the organisation says about itself is shown as its own report. What we know ourselves
+// (the registrar check, money raised here) is shown separately and marked as ours.
+try { db.exec("CREATE TABLE IF NOT EXISTS org_profiles(org INTEGER PRIMARY KEY, slug TEXT UNIQUE, data TEXT DEFAULT '{}', published INTEGER DEFAULT 0, updated TEXT)"); } catch { }
+const OP_TXT = { mission: 160, about: 1500, city: 60, areas: 160, site: 200, phone: 30, cmail: 120, cover: 200, facebook: 200, instagram: 200, youtube: 200 };
+const OP_NUM = ['founded', 'people', 'volunteers', 'staff', 'branches', 'budget', 'budgetYear', 'toActivity'];
+const OP_SCOPES = ['local', 'region', 'national', 'intl'];
+const OP_RESERVED = ['admin', 'api', 'app', 'new', 'list', 'giveil', 'org', 'orgs', 'test'];
+function opClean(b) {
+  b = b || {}; const o = {}; for (const k in OP_TXT) o[k] = String(b[k] ?? '').trim().slice(0, OP_TXT[k]);
+  for (const k of ['site', 'facebook', 'instagram', 'youtube']) if (o[k] && !/^https?:\/\//i.test(o[k])) o[k] = /^[\w.-]+\.[a-z]{2,}/i.test(o[k]) ? 'https://' + o[k] : '';
+  if (o.cover && !/^\/u\/[\w.-]+$/.test(o.cover)) o.cover = '';
+  if (o.cmail && !ADDR_OK(o.cmail)) o.cmail = '';
+  for (const k of OP_NUM) { const n = Math.round(+b[k]); o[k] = Number.isFinite(n) && n > 0 ? Math.min(n, 1e11) : 0; }
+  const y = new Date().getFullYear(); if (o.founded < 1800 || o.founded > y) o.founded = 0; if (o.budgetYear < 2000 || o.budgetYear > y) o.budgetYear = 0; if (o.toActivity > 100) o.toActivity = 0;
+  o.scope = OP_SCOPES.includes(b.scope) ? b.scope : '';
+  o.fields = [...new Set((Array.isArray(b.fields) ? b.fields : []).map(x => String(x).trim().slice(0, 30)).filter(Boolean))].slice(0, 8);
+  o.s46 = !!b.s46; o.proper = !!b.proper;
+  o.facts = (Array.isArray(b.facts) ? b.facts : []).map(f => ({ v: String((f || {}).v || '').trim().slice(0, 14), l: String((f || {}).l || '').trim().slice(0, 40) })).filter(f => f.v && f.l).slice(0, 4);
+  return o;
+}
+const opSlug = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+function opGet(oid) { const r = db.prepare('SELECT * FROM org_profiles WHERE org=?').get(oid); return r ? { slug: r.slug || '', published: !!r.published, data: J(r.data), updated: r.updated || '' } : { slug: '', published: false, data: {}, updated: '' }; }
+// the address of the public profile, or '' when there is nothing to show
+function opSlugOf(oid) { try { const r = db.prepare('SELECT p.slug FROM org_profiles p JOIN users u ON u.id=p.org WHERE p.org=? AND p.published=1 AND COALESCE(u.blocked,0)=0 AND u.plan_until>=?').get(oid, new Date().toISOString().slice(0, 10)); return r && r.slug || ''; } catch { return ''; } }
+function opStats(oid) {
+  const camps = []; let raised = 0, donors = 0;
+  for (const c of db.prepare('SELECT * FROM campaigns WHERE user_id=? ORDER BY id DESC').all(oid)) {
+    const s = J(c.settings); if (s.demo || s.offAir || s.adminPaused || (c.status !== 'live' && c.status !== 'ended')) continue;
+    const st = stats(c, 0); const ils = !c.currency || c.currency === 'ILS'; if (ils) { raised += st.total; } donors += st.count;
+    camps.push({ slug: c.slug, title: c.title, subtitle: c.subtitle || '', cover: c.cover || '', live: !isEnded(c), total: st.total, goal: c.goal, pct: st.pct, count: st.count, currency: c.currency || 'ILS' });
+  }
+  camps.sort((a, b) => (b.live - a.live)); return { raised: Math.round(raised), donors, count: camps.length, camps: camps.slice(0, 12) };
+}
+function opView(u, p) { return { slug: p.slug, name: String(u.org_name || u.org || '').trim(), number: String(u.org_number || '').trim().slice(0, 20), verified: u.org_verified === 1, logo: u.logo || '', profile: p.data, updated: p.updated }; }
+app.get('/api/me/profile', auth, (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.oid), p = opGet(req.user.oid);
+  res.json({ slug: p.slug, published: p.published, profile: p.data, active: planActive(u) || req.user.role === 'admin', verified: u.org_verified === 1, name: u.org_name || u.org || '', logo: u.logo || '', live: !!opSlugOf(req.user.oid) });
+});
+app.put('/api/me/profile', auth, (req, res) => {
+  if (req.user.sub) return bad(res, 'רק מנהל החשבון יכול לערוך את פרופיל העמותה', 403);
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.oid); if (!planActive(u) && req.user.role !== 'admin') return bad(res, 'פרופיל העמותה כלול במנוי השנתי', 402);
+  const b = req.body || {}, data = opClean(b.profile), slug = opSlug(b.slug), publish = !!b.published;
+  if (slug && (slug.length < 3 || OP_RESERVED.includes(slug))) return bad(res, 'כתובת הפרופיל צריכה להיות לפחות 3 תווים באנגלית, ספרות או מקף');
+  if (slug && db.prepare('SELECT org FROM org_profiles WHERE slug=? AND org<>?').get(slug, req.user.oid)) return bad(res, 'הכתובת הזו כבר תפוסה. נסו כתובת אחרת.');
+  if (publish) {
+    if (u.org_verified !== 1) return bad(res, 'כדי לפרסם את הפרופיל צריך קודם לאמת את העמותה (החשבון שלי ← העמותה)');
+    if (!slug) return bad(res, 'כדי לפרסם צריך לבחור כתובת לפרופיל');
+    if (data.about.length < 40) return bad(res, 'כדי לפרסם צריך לכתוב כמה משפטים על העמותה');
+  }
+  db.prepare("INSERT INTO org_profiles(org,slug,data,published,updated) VALUES(?,?,?,?,datetime('now')) ON CONFLICT(org) DO UPDATE SET slug=excluded.slug,data=excluded.data,published=excluded.published,updated=excluded.updated").run(req.user.oid, slug || null, JSON.stringify(data), publish ? 1 : 0);
+  pubCache.clear();
+  ev(req, 'org.profile', { msg: publish ? 'פרופיל העמותה פורסם: /org/' + slug : 'פרופיל העמותה נשמר (לא מפורסם)' });
+  res.json({ ok: true, slug, published: publish, profile: data });
+});
+app.get('/api/org/:slug', limit(120, 60000), (req, res) => {
+  const slug = opSlug(req.params.slug); const r = slug && db.prepare('SELECT org FROM org_profiles WHERE slug=?').get(slug); if (!r) return bad(res, 'not found', 404);
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(r.org); const me = user(req); const mine = !!(me && (me.role === 'admin' || me.oid === r.org));
+  if (!u || (!opSlugOf(r.org) && !mine)) return bad(res, 'not found', 404);
+  res.setHeader('Cache-Control', 'no-store'); res.json({ ...opView(u, opGet(r.org)), stats: opStats(r.org), draft: !opSlugOf(r.org) });
+});
+app.get('/api/orgs', limit(60, 60000), (req, res) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = db.prepare('SELECT p.org,p.slug,p.data,u.org_name,u.org,u.logo,u.org_verified FROM org_profiles p JOIN users u ON u.id=p.org WHERE p.published=1 AND p.slug IS NOT NULL AND COALESCE(u.blocked,0)=0 AND u.plan_until>=? ORDER BY p.updated DESC LIMIT 200').all(today);
+  res.json(rows.map(r => { const d = J(r.data), s = opStats(r.org); return { slug: r.slug, name: String(r.org_name || r.org || '').trim(), logo: r.logo || '', cover: d.cover || '', mission: d.mission || '', city: d.city || '', fields: (d.fields || []).slice(0, 3), verified: r.org_verified === 1, raised: s.raised, live: s.camps.filter(c => c.live).length }; }));
+});
+app.get(['/orgs', '/org/:slug'], (_, res) => res.sendFile(pub('org.html')));
 app.get('/build', (req, res) => res.sendFile(pub('build.html')));
 // the homepage carries real links to every live campaign, so a crawler reaches them by following links
 // and not only through the sitemap. The page's own script replaces these with the full cards on load.

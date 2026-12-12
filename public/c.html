@@ -768,7 +768,7 @@ function torBar(){const t=TOR(),el=$('#torBar');if(!el)return;if(!t){el.hidden=t
 function renderOrg(){const el=$('#orgLine');if(!el)return;const o=(D.campaign||{}).org;
  const name=String(o&&o.name||'').trim(),num=String(o&&o.number||'').trim();
  el.hidden=!(name||num);if(el.hidden)return;
- el.innerHTML=[T('byOrg'),' ',name?`<b>${esc(name)}</b>`:'',name&&num?' · ':'',num?`<span>${T('regNo')} ${esc(num)}</span>`:''].join('')}
+ el.innerHTML=[T('byOrg'),' ',name?`<b>${esc(name)}</b>`:'',name&&num?' · ':'',num?`<span>${T('regNo')} ${esc(num)}</span>`:'',o&&o.profile?` · <a href="/org/${esc(o.profile)}" style="font-weight:700;text-decoration:underline;text-underline-offset:3px">${(document.documentElement.lang||'he').slice(0,2)==='he'?'לפרופיל העמותה':'About the organization'}</a>`:''].join('')}
 function applyText(){if(!D)return;const t=txt();renderContact();renderOrg();torBar();torCta();
  document.title=t.title;$('#hTitle').textContent=t.title;$('#title').textContent=t.title;$('#subtitle').textContent=t.subtitle||'';
  $('#story').innerHTML=storyHtml(t.story);storyReveal();

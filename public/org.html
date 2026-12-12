@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>פרופיל עמותה | GiveIL</title>
+<meta name="description" content="פרופיל עמותה ב-GiveIL: תחומי פעילות, היקף, מתנדבים, נתונים כספיים וקמפיינים פעילים.">
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c1917;--mut:#6b6762;--line:#e7e5e4;--bg:#f4f3f0;--p:#4f35e0;--pl:#ece8ff;--ok:#0f7f4b;--lime:#a3ff6f}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Rubik,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+a{color:inherit;text-decoration:none}img{max-width:100%}
+:focus-visible{outline:3px solid var(--p);outline-offset:2px;border-radius:6px}
+.w{max-width:1040px;margin:0 auto;padding:0 20px}
+.nav{display:flex;align-items:center;gap:14px;height:64px}
+.nav .lg{display:flex;align-items:center;gap:8px;font-weight:900;font-size:20px;letter-spacing:-.02em}.nav .lg img{width:28px;height:28px}.nav .lg b{color:var(--p)}
+.nav .sp{flex:1}.nav a.t{font-size:14.5px;font-weight:600;color:#44403c}
+.nav a.c{height:40px;padding:0 16px;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;font-size:14px;display:inline-flex;align-items:center}
+/* head */
+.hd{position:relative;border-radius:28px;overflow:hidden;background:#2b1c9c;color:#fff;isolation:isolate}
+.hd .cv{position:absolute;inset:0;z-index:-2;background:center/cover}
+.hd::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(20,14,70,.35),rgba(20,14,70,.88))}
+.hd.nocv::before{background:radial-gradient(50% 70% at 15% 10%,#7c5cff 0,transparent 70%),radial-gradient(40% 60% at 90% 20%,#22b8e6 0,transparent 70%)}
+.hd.nocv .in{padding-top:44px}
+.hd .in{padding:120px 32px 30px;display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:end}
+.lgo{width:96px;height:96px;border-radius:24px;background:#fff center/contain no-repeat;display:grid;place-items:center;font-size:40px;font-weight:900;color:var(--p);box-shadow:0 10px 30px -10px rgba(0,0,0,.5)}
+.hd h1{margin:0;font-size:clamp(28px,5vw,44px);font-weight:900;letter-spacing:-.025em;line-height:1.1}
+.hd p{margin:8px 0 0;font-size:17px;max-width:38em;color:rgba(255,255,255,.9)}
+.bdg{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.bdg span{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;background:rgba(255,255,255,.16);font-size:13px;font-weight:600}
+.bdg .v{background:var(--lime);color:#14320a;font-weight:800}.bdg svg{width:14px;height:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.chips span{padding:5px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.35);font-size:13.5px;font-weight:600}
+.draft{margin:0 0 14px;padding:12px 16px;border-radius:14px;background:#fff7e6;color:#7c5a12;font-size:14.5px}
+/* sections */
+section{margin-top:44px}
+h2{margin:0 0 4px;font-size:24px;font-weight:900;letter-spacing:-.02em}
+.sub{margin:0 0 18px;font-size:14px;color:var(--mut)}
+.src{display:inline-flex;align-items:center;gap:6px;margin-inline-start:8px;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;vertical-align:middle;letter-spacing:0}
+.src.o{background:#efedea;color:#57534e}.src.g{background:#e6f9ea;color:var(--ok)}
+/* metric tiles */
+.mt{display:flex;flex-wrap:wrap;gap:12px}
+.m{flex:1 1 190px;background:#fff;border-radius:22px;padding:20px 20px 18px;box-shadow:0 0 0 1px var(--line);min-width:0}
+.m b{display:block;font-size:clamp(30px,4.4vw,44px);font-weight:900;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums}
+.m span{display:block;margin-top:6px;font-size:14px;color:var(--mut)}
+.m.big{flex:2 1 380px;background:var(--ink);color:#fff;box-shadow:none}.m.big span{color:rgba(255,255,255,.75)}
+.m.acc{background:var(--pl);box-shadow:none}.m.acc b{color:var(--p)}
+/* scope scale */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.card{background:#fff;border-radius:22px;padding:22px;box-shadow:0 0 0 1px var(--line);min-width:0}
+.card h3{margin:0 0 14px;font-size:15px;font-weight:700;color:var(--mut)}
+.sc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sc div{text-align:center;font-size:12.5px;font-weight:600;color:#a8a29e}
+.sc div i{display:block;height:8px;border-radius:9px;background:#efedea;margin-bottom:8px}
+.sc div.on{color:var(--ink)}.sc div.on i{background:var(--p)}.sc div.cur{font-weight:800}
+.areas{margin:14px 0 0;font-size:15px}
+/* people bar */
+.pp{display:flex;height:14px;border-radius:9px;overflow:hidden;background:#efedea;gap:2px}
+.pp i{display:block;height:100%;background:var(--p);transition:flex-grow 1s cubic-bezier(.2,.8,.2,1)}.pp i+i{background:#22b8e6}
+.lg2{display:flex;gap:18px;margin-top:12px;font-size:14px;flex-wrap:wrap}.lg2 span{display:inline-flex;align-items:center;gap:7px}.lg2 i{width:10px;height:10px;border-radius:3px;background:var(--p)}.lg2 span+span i{background:#22b8e6}.lg2 b{font-weight:800}
+.ppn{margin:12px 0 0;font-size:14px;color:var(--mut)}
+/* money */
+.fin{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
+.ring{position:relative;width:150px;height:150px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:14}.ring .t{stroke:#efedea}.ring .f{stroke:var(--p);stroke-linecap:round;transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:32px;font-weight:900;letter-spacing:-.03em}
+.fin dl{margin:0;display:grid;gap:12px}.fin dt{font-size:13px;color:var(--mut)}.fin dd{margin:0;font-size:22px;font-weight:900;letter-spacing:-.02em}
+.tk{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.tk span{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:#efedea;font-size:13.5px;font-weight:600}.tk svg{width:14px;height:14px;color:var(--ok)}
+/* about */
+.about{font-size:17px;line-height:1.75;max-width:44em;white-space:pre-line}
+/* campaigns */
+.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cp{display:flex;flex-direction:column;background:#fff;border-radius:22px;padding:10px 10px 16px;box-shadow:0 0 0 1px var(--line);transition:transform .15s,box-shadow .15s}
+.cp:hover{transform:translateY(-2px);box-shadow:0 0 0 1px var(--line),0 16px 30px -18px rgba(28,25,23,.35)}
+.cp .im{position:relative;aspect-ratio:16/10;border-radius:14px;background:var(--pl) center/cover;display:grid;place-items:center;font-size:36px;font-weight:900;color:var(--p)}
+.cp .im i{position:absolute;top:8px;inset-inline-start:8px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.95);font-style:normal;font-size:12px;font-weight:800;color:#57534e}.cp .im i.l{color:var(--ok)}
+.cp b{margin:12px 6px 2px;font-size:17px;font-weight:800;line-height:1.3}
+.cp .am{margin:0 6px;font-size:22px;font-weight:900;letter-spacing:-.02em}.cp .am small{font-size:13px;font-weight:500;color:var(--mut);letter-spacing:0}
+.cp .br{height:6px;border-radius:9px;background:#efedea;margin:8px 6px 0;overflow:hidden}.cp .br u{display:block;height:100%;border-radius:9px;background:var(--p)}
+/* contact */
+.ct{display:flex;flex-wrap:wrap;gap:10px}
+.ct a{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 18px;border-radius:99px;background:#fff;box-shadow:0 0 0 1px var(--line);font-weight:700;font-size:15px}
+.ct a.p{background:var(--p);color:#fff;box-shadow:none}
+.note{margin:44px 0 0;padding:16px 18px;border-radius:16px;background:#efedea;font-size:13.5px;color:#57534e;line-height:1.6}
+footer{margin-top:40px;padding:26px 0 40px;font-size:13.5px;color:var(--mut);display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+/* list */
+.lh{padding:34px 0 8px}.lh h1{margin:0;font-size:clamp(30px,5vw,46px);font-weight:900;letter-spacing:-.03em;line-height:1.1}.lh p{margin:10px 0 0;font-size:17px;color:var(--mut);max-width:36em}
+.og{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:24px}
+.oc{background:#fff;border-radius:22px;overflow:hidden;box-shadow:0 0 0 1px var(--line);display:flex;flex-direction:column;transition:transform .15s}
+.oc:hover{transform:translateY(-2px)}
+.oc .im{height:96px;background:#2b1c9c center/cover}
+.oc .bd{padding:0 18px 18px;display:flex;flex-direction:column;gap:4px}
+.oc .lgo{width:60px;height:60px;border-radius:16px;font-size:24px;margin-top:-30px;box-shadow:0 0 0 3px #fff}
+.oc b{font-size:18px;font-weight:800;margin-top:8px}.oc p{margin:0;font-size:14px;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.oc .f{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.oc .f span{padding:3px 10px;border-radius:99px;background:#efedea;font-size:12.5px;font-weight:600}.oc .f .l{background:#e6f9ea;color:var(--ok)}
+.empty{margin-top:24px;padding:48px 20px;text-align:center;background:#fff;border-radius:22px;box-shadow:0 0 0 1px var(--line);color:var(--mut)}.empty b{display:block;color:var(--ink);font-size:19px;margin-bottom:6px}
+@media(max-width:820px){.w{padding:0 16px}.hd{border-radius:22px}.hd .in{grid-template-columns:1fr;padding:90px 18px 22px;gap:14px}.lgo{width:76px;height:76px;border-radius:20px;font-size:30px}
+ .mt{gap:10px}.m{flex:1 1 140px;padding:16px;border-radius:18px}.m.big{flex:1 1 100%}.two{grid-template-columns:1fr}.cg,.og{grid-template-columns:1fr}.fin{grid-template-columns:1fr;justify-items:center;text-align:center}
+ section{margin-top:34px}h2{font-size:21px}.nav a.t{display:none}.about{font-size:16px}.card{padding:18px;border-radius:18px}}
+@media(prefers-reduced-motion:reduce){.pp i,.ring .f,.cp,.oc{transition:none}}
+</style>
+</head>
+<body>
+<div class="w">
+ <nav class="nav"><a class="lg" href="/"><img src="/logo.svg" alt=""><span dir="ltr">Give<b>IL</b></span></a><span class="sp"></span><a class="t" href="/orgs">עמותות</a><a class="c" href="/app#reg">פתיחת קמפיין</a></nav>
+ <main id="root"></main>
+ <footer><span>GiveIL מופעלת על ידי DA פרויקטים</span><span><a href="/terms">תנאי שימוש</a> · <a href="/privacy">פרטיות</a> · <a href="/accessibility">נגישות</a></span></footer>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Math.round(+n||0).toLocaleString('en-US'),SYM={ILS:'₪',USD:'$',EUR:'€',GBP:'£'};
+const short=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(n%1e6?1:0).replace(/\.0$/,'')+' מיליון':fmt(n)};
+const CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>'.replace(/\.500/g,'.5');
+const safe=u=>/^https?:\/\//i.test(u||'')?u:'';
+const ini=n=>esc(String(n||'').trim().slice(0,1)||'·');
+const SCOPE=[['local','מקומי'],['region','אזורי'],['national','ארצי'],['intl','בינלאומי']];
+function countUp(){const els=[...document.querySelectorAll('[data-n]')];if(matchMedia('(prefers-reduced-motion:reduce)').matches||!('IntersectionObserver' in window))return;
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;io.unobserve(e.target);const el=e.target,to=+el.dataset.n,pre=el.dataset.p||'',suf=el.dataset.s||'',t0=performance.now();
+  (function f(t){const p=Math.min(1,Math.max(0,(t-t0)/900)),v=1-Math.pow(1-p,3);el.textContent=pre+fmt(to*v)+suf;if(p<1)requestAnimationFrame(f)})(t0)}),{threshold:.05,rootMargin:'0px 0px 200px 0px'});
+ els.forEach(e=>io.observe(e))}
+const num=(n,l,cls='',p='',s='')=>n?`<div class="m ${cls}"><b data-n="${n}" data-p="${p}" data-s="${s}">${p}${fmt(n)}${s}</b><span>${l}</span></div>`:'';
+function profile(o){const d=o.profile||{},st=o.stats||{camps:[]},y=new Date().getFullYear(),years=d.founded?Math.max(1,y-d.founded):0;
+ document.title=o.name+' | פרופיל עמותה ב-GiveIL';
+ const self=[num(d.people,'אנשים שהעמותה מגיעה אליהם בשנה','big'),num(years,d.founded?`שנות פעילות, מאז ${d.founded}`:'שנות פעילות'),num(d.volunteers,'מתנדבים','acc'),num(d.staff,'עובדים'),num(d.branches,'סניפים ומוקדי פעילות'),...(d.facts||[]).map(f=>`<div class="m"><b>${esc(f.v)}</b><span>${esc(f.l)}</span></div>`)].filter(Boolean);
+ const si=SCOPE.findIndex(x=>x[0]===d.scope),tot=(d.volunteers||0)+(d.staff||0);
+ const scope=si>=0||d.areas?`<div class="card"><h3>טווח הפעילות</h3>${si>=0?`<div class="sc">${SCOPE.map((x,i)=>`<div class="${i<=si?'on':''} ${i===si?'cur':''}"><i></i>${x[1]}</div>`).join('')}</div>`:''}${d.areas?`<p class="areas">${esc(d.areas)}</p>`:''}</div>`:'';
+ const people=d.volunteers&&d.staff?`<div class="card"><h3>מי עושה את העבודה</h3><div class="pp"><i style="flex-grow:${d.volunteers}"></i><i style="flex-grow:${d.staff}"></i></div><div class="lg2"><span><i></i><b>${fmt(d.volunteers)}</b> מתנדבים</span><span><i></i><b>${fmt(d.staff)}</b> עובדים</span></div><p class="ppn">${Math.round(d.volunteers/tot*100)}% מהאנשים בעמותה פועלים בהתנדבות.</p></div>`:'';
+ const C=2*Math.PI*58,money=d.budget||d.toActivity||d.s46||d.proper?`<section><h2>כספים <span class="src o">לפי דיווח העמותה</span></h2><p class="sub">${d.budgetYear?'נתוני שנת '+d.budgetYear:'נתונים שנתיים'}</p><div class="card"><div class="fin" style="${d.toActivity?'':'grid-template-columns:1fr'}">${d.toActivity?`<div class="ring"><svg viewBox="0 0 150 150"><circle class="t" cx="75" cy="75" r="58"/><circle class="f" cx="75" cy="75" r="58" stroke-dasharray="${C}" stroke-dashoffset="${C}" data-o="${C*(1-d.toActivity/100)}"/></svg><b>${d.toActivity}%</b></div>`:''}<dl>${d.toActivity?`<div><dt>מתוך כל שקל</dt><dd>${d.toActivity} אגורות הולכות לפעילות עצמה</dd></div>`:''}${d.budget?`<div><dt>מחזור פעילות שנתי</dt><dd>₪${short(d.budget)}</dd></div>`:''}</dl></div>${d.s46||d.proper?`<div class="tk">${d.proper?`<span>${CK}אישור ניהול תקין</span>`:''}${d.s46?`<span>${CK}תרומות מוכרות לזיכוי מס (סעיף 46)</span>`:''}</div>`:''}</div></section>`:'';
+ const camps=st.camps.length?`<section><h2>קמפיינים</h2><p class="sub">${st.camps.filter(c=>c.live).length?'אפשר לתרום עכשיו בקמפיינים שבאוויר':'קמפיינים שהתקיימו ב-GiveIL'}</p><div class="cg">${st.camps.map(c=>{const s=SYM[c.currency]||'₪';return `<a class="cp" href="/c/${esc(c.slug)}"><span class="im" style="${c.cover?`background-image:url('${esc(c.cover)}')`:''}">${c.cover?'':ini(c.title)}<i class="${c.live?'l':''}">${c.live?'באוויר':'הסתיים'}</i></span><b>${esc(c.title)}</b><span class="am">${s}${fmt(c.total)} <small>מתוך ${s}${fmt(c.goal)}</small></span><span class="br"><u style="width:${Math.min(100,c.pct)}%"></u></span></a>`}).join('')}</div></section>`:'';
+ const tel=String(d.phone||'').replace(/[^\d+]/g,''),site=safe(d.site),links=[site?`<a class="p" href="${esc(site)}" target="_blank" rel="noopener">לאתר העמותה</a>`:'',tel?`<a href="tel:${esc(tel)}"><span dir="ltr">${esc(d.phone)}</span></a>`:'',d.cmail?`<a href="mailto:${esc(d.cmail)}">שליחת מייל</a>`:'',...[['facebook','פייסבוק'],['instagram','אינסטגרם'],['youtube','יוטיוב']].map(([k,l])=>safe(d[k])?`<a href="${esc(safe(d[k]))}" target="_blank" rel="noopener">${l}</a>`:'')].filter(Boolean);
+ $('#root').innerHTML=`${o.draft?'<p class="draft"><b>טיוטה.</b> הפרופיל עוד לא מפורסם, ורק אתם רואים אותו.</p>':''}
+ <header class="hd ${d.cover?'':'nocv'}">${d.cover?`<div class="cv" style="background-image:url('${esc(d.cover)}')"></div>`:''}<div class="in"><div class="lgo" style="${o.logo?`background-image:url('${esc(o.logo)}')`:''}">${o.logo?'':ini(o.name)}</div><div>
+  <div class="bdg">${o.verified?`<span class="v">${CK}עמותה מאומתת</span>`:''}${o.number?`<span>ע״ר ${esc(o.number)}</span>`:''}${d.city?`<span>${esc(d.city)}</span>`:''}</div>
+  <h1>${esc(o.name)}</h1>${d.mission?`<p>${esc(d.mission)}</p>`:''}${(d.fields||[]).length?`<div class="chips">${d.fields.map(f=>`<span>${esc(f)}</span>`).join('')}</div>`:''}</div></div></header>
+ ${self.length||scope||people?`<section><h2>העמותה במספרים <span class="src o">לפי דיווח העמותה</span></h2><p class="sub">היקף הפעילות, האנשים והפריסה</p>${self.length?`<div class="mt">${self.join('')}</div>`:''}${scope||people?`<div class="two" style="${scope&&people?'':'grid-template-columns:1fr'}">${scope}${people}</div>`:''}</section>`:''}
+ ${money}
+ ${st.count?`<section><h2>הגיוס ב-GiveIL <span class="src g">נתוני מערכת</span></h2><p class="sub">תרומות אמיתיות שנכנסו דרך קמפיינים של העמותה כאן</p><div class="mt">${num(st.raised,'גויסו בקמפיינים בשקלים','big','₪')}${num(st.donors,'תרומות','acc')}${num(st.count,'קמפיינים')}</div></section>`:''}
+ ${d.about?`<section><h2>על העמותה</h2><p class="about">${esc(d.about)}</p></section>`:''}
+ ${camps}
+ ${links.length?`<section><h2>יצירת קשר</h2><div class="ct" style="margin-top:14px">${links.join('')}</div></section>`:''}
+ <p class="note">הנתונים שמסומנים "לפי דיווח העמותה" נמסרו על ידי העמותה ולא נבדקו על ידי GiveIL. ${o.verified?'קיום העמותה אומת מול רשם העמותות לפי מספר העמותה. ':''}נתוני הגיוס מגיעים ממערכת GiveIL וכוללים תרומות שהתקבלו בפועל בלבד.</p>`;
+ countUp();requestAnimationFrame(()=>setTimeout(()=>{const f=document.querySelector('.ring .f');if(f)f.style.strokeDashoffset=f.dataset.o},150))}
+function list(L){document.title='עמותות ב-GiveIL';
+ $('#root').innerHTML=`<div class="lh"><h1>עמותות ב-GiveIL</h1><p>פרופיל לכל עמותה: מה היא עושה, באיזה היקף, מי האנשים שמאחוריה, והקמפיינים שאפשר לתרום בהם עכשיו.</p></div>
+ ${L.length?`<div class="og">${L.map(o=>`<a class="oc" href="/org/${esc(o.slug)}"><span class="im" style="${o.cover?`background-image:url('${esc(o.cover)}')`:''}"></span><span class="bd"><span class="lgo" style="${o.logo?`background-image:url('${esc(o.logo)}')`:''}">${o.logo?'':ini(o.name)}</span><b>${esc(o.name)}</b>${o.mission?`<p>${esc(o.mission)}</p>`:''}<span class="f">${o.live?`<span class="l">${o.live===1?'קמפיין באוויר':o.live+' קמפיינים באוויר'}</span>`:''}${o.city?`<span>${esc(o.city)}</span>`:''}${(o.fields||[]).map(f=>`<span>${esc(f)}</span>`).join('')}</span></span></a>`).join('')}</div>`
+ :'<div class="empty"><b>עוד אין פרופילים מפורסמים</b>עמותות במנוי השנתי יכולות לפרסם פרופיל מתוך מערכת הניהול.</div>'}`}
+(async()=>{const m=location.pathname.match(/^\/org\/([a-z0-9-]+)/i);
+ try{const r=await fetch(m?'/api/org/'+m[1]:'/api/orgs',{credentials:'same-origin'});if(!r.ok)throw 0;const j=await r.json();m?profile(j):list(j)}
+ catch{$('#root').innerHTML=`<div class="empty"><b>${m?'הפרופיל לא נמצא':'לא הצלחנו לטעון את הרשימה'}</b>${m?'ייתכן שהעמותה עוד לא פרסמה אותו. ':''}<a href="/orgs" style="color:var(--p);font-weight:700">לכל העמותות</a></div>`}})();
+</script>
+</body>
+</html>
