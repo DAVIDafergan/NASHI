@@ -62,6 +62,17 @@ svg.li *{animation:none!important;stroke-dasharray:none!important;stroke-dashoff
 .pills span,.bals,.h2+p,.row span span,.opt span span{color:#d9cfbb}.nav button{font-size:13px;color:#a9a18f}.nav button.on{color:var(--gold2)}.nav button.on svg *{fill-opacity:.45}
 .act .lk{font-size:11px;font-weight:700;color:var(--gold2);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-top:-2px}
 .prog{height:8px;border-radius:9px;background:rgba(246,239,224,.1);overflow:hidden}.prog i{display:block;height:100%;background:var(--g);border-radius:9px}
+/* ===== plain-words home ===== */
+.lbl{color:#e9dfc9;font-size:15px;font-weight:600;margin-top:4px}.hint{color:#d9cfbb;font-size:13.5px;line-height:1.5;margin-top:10px;text-align:center}
+.hi small{font-size:15px;color:#e2d8c2;font-weight:600;margin-top:2px}.bals{font-size:14.5px}
+.pills b{font-size:24px}.pills span{display:block;font-size:13px;line-height:1.3;margin-top:2px}
+.h3{font-family:var(--fs);font-weight:700;font-size:19px;margin:22px 4px 0}
+.acts2{margin-top:10px}.acts2 .row{padding:15px 14px;gap:12px}.row b{font-size:16px;line-height:1.35}.row span span{display:block;font-size:14px;line-height:1.45;margin-top:2px}.row .ch{color:var(--gold2);font-size:24px;opacity:.9}
+.acts2 .row:nth-child(-n+2) .ic{background:var(--g);color:#1a1405}.acts2 .row:nth-child(-n+2) .ic svg *{fill:#1a1405;fill-opacity:.18}
+.mini h4{font-size:15px;color:#efe6d2}.mini h4 span:last-child{color:var(--gold2)}.minis{color:#d9cfbb;font-size:14px;line-height:1.5;margin:-4px 0 12px}.trkL{font-size:12.5px;color:#cfc5b0}
+.leg{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:13px;color:#d9cfbb}.leg span{display:flex;align-items:center;gap:6px}.leg i{width:16px;height:16px;border-radius:5px;background:rgba(255,255,255,.06);font-style:normal;font-size:9px;display:grid;place-items:center;color:var(--gold)}.leg i.on{background:var(--g)}.leg i.o{background:none;border:1px dashed rgba(217,174,91,.3)}.leg i.t{outline:1.5px solid var(--gold);outline-offset:1px}
+.flbl{font-size:15px;font-weight:700;color:#efe6d2;margin-bottom:-6px}
+.nav button{font-size:12.5px;line-height:1.2}.h2+p{font-size:15.5px;line-height:1.55}.opt span span{font-size:14px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -85,37 +96,38 @@ svg.li *{animation:none!important;stroke-dasharray:none!important;stroke-dashoff
     <div class="hi" id="hi"></div>
     <div class="hero">
       <div class="stage"><div class="kb kbm" id="kbm"><div class="cn3" id="cn3"><i></i><i></i><i></i><i></i><i></i><b class="cf"></b><b class="cb"></b></div><div class="f fr"><img class="lg" src="/logo-420.png" alt=""><div class="nn">נ נח נחמ נחמן מאומן</div></div><div class="f bk"></div><div class="f lt"></div><div class="f rt"><div class="qr"><img class="bq" alt=""></div></div><div class="f tp"><div class="slot"></div></div><div class="f bt"></div></div></div>
-      <div style="color:var(--mut);font-size:14px;font-weight:500">בקופה שלך עכשיו</div>
+      <div class="lbl">כמה כסף אמור להיות עכשיו בקופה שלך</div>
       <div class="bal gt" id="bal">₪0</div><div class="bals" id="balS"></div>
-      <div id="aBtn"></div>
-      <div class="pills"><div><b class="gt" id="pStreak">0</b><span>בקרים ברצף</span></div><div><b class="gt" id="pProj">₪0</b><span>עד ראש השנה</span></div><div><b class="gt" id="pRefs">0</b><span>הצטרפו בזכותך</span></div></div>
+      <div id="aBtn"></div><div class="hint" id="aHint"></div>
+      <div class="pills"><div><b class="gt" id="pStreak">0</b><span>ימים ברצף ששמת</span></div><div><b class="gt" id="pProj">₪0</b><span>יצטבר עד ראש השנה</span></div><div><b class="gt" id="pRefs">0</b><span>חברים שצירפת</span></div></div>
     </div>
-    <div class="grid">
-      <button class="act pri" data-open="donate"><span class="ic" data-ic="spark"></span>ריקון<br>בתרומה</button>
-      <button class="act pri" data-open="pickup"><span class="ic" data-ic="truck"></span>הזמנת<br>איסוף</button>
-      <button class="act" data-open="invite"><span class="ic" data-ic="users"></span>להזמין<br>חבר</button>
-      <button class="act" data-open="story"><span class="ic" data-ic="camera"></span>כרטיס<br>לסטורי</button>
-      <button class="act" data-go="rem"><span class="ic" data-ic="bell"></span>תזכורת<br>בוקר</button>
-      <button class="act" data-open="details"><span class="ic" data-ic="home"></span>כתובת<br>ופרטים</button>
+    <div class="h3">מה אפשר לעשות מכאן</div>
+    <div class="list acts2">
+      <button class="row" data-open="donate"><span class="ic" data-ic="spark"></span><span><b>לרוקן את הקופה בתרומה באשראי</b><span id="hDon">מעבירים אונליין את הסכום שהצטבר, בלי לחכות לשליח</span></span><span class="ch">‹</span></button>
+      <button class="row" data-open="pickup"><span class="ic" data-ic="truck"></span><span><b>להזמין שליח שיאסוף את הכסף</b><span id="hPick">שליח מגיע אליך הביתה ולוקח את מה שבקופה</span></span><span class="ch">‹</span></button>
+      <button class="row" data-go="rem"><span class="ic" data-ic="bell"></span><span><b>לשנות את התזכורת היומית</b><span id="hRem"></span></span><span class="ch">‹</span></button>
+      <button class="row" data-open="invite"><span class="ic" data-ic="users"></span><span><b>להזמין חבר לקחת קופה</b><span>שולחים לו קישור אישי בוואטסאפ</span></span><span class="ch">‹</span></button>
+      <button class="row" data-open="details"><span class="ic" data-ic="home"></span><span><b>לעדכן כתובת ופרטים</b><span id="hAddr"></span></span><span class="ch">‹</span></button>
+      <button class="row" data-open="story"><span class="ic" data-ic="camera"></span><span><b>תמונה לשיתוף בסטטוס</b><span>תמונה מעוצבת עם מספר הקופה שלך</span></span><span class="ch">‹</span></button>
     </div>
-    <div class="mini"><h4><span>הקופה הפיזית שלך</span><span id="trkT"></span></h4><div class="trk" id="trk"><i></i><i></i><i></i><i></i></div><div class="trkL"><span>נרשמת</span><span>שובצה</span><span>בדרך</span><span>אצלך</span></div></div>
-    <div class="mini"><h4><span>14 הימים האחרונים</span><span></span></h4><div class="cal" id="cal"></div></div>
+    <div class="mini"><h4><span>איפה הקופה שלי</span><span id="trkT"></span></h4><div class="minis" id="trkS"></div><div class="trk" id="trk"><i></i><i></i><i></i><i></i></div><div class="trkL"><span>נרשמת</span><span>שליח שובץ</span><span>בדרך אליך</span><span>אצלך</span></div></div>
+    <div class="mini"><h4><span>הסימונים שלך ב-14 הימים האחרונים</span><span></span></h4><div class="cal" id="cal"></div><div class="leg"><span><i class="on"></i>סימנת ששמת</span><span><i></i>לא סימנת</span><span><i class="o">ש</i>שבת או חג</span><span><i class="t"></i>היום</span></div></div>
   </section>
 
   <section class="scr" data-s="empty">
-    <div class="h2">ריקון הקופה</div><p>הקופה מלאה, או שיש לך כוונה מיוחדת? בחר איך.</p>
+    <div class="h2">ריקון הקופה</div><p>כשהקופה מתמלאת מעבירים את הכסף אלינו. יש שתי דרכים, בוחרים אחת:</p>
     <div class="big2">
-      <button class="opt" data-open="donate"><span class="ic" data-ic="spark"></span><span><b>תרומה מכוונת</b><span>מרוקנים אונליין, עם כוונה – לרפואה, לזיווג, לפרנסה…</span></span></button>
-      <button class="opt" data-open="pickup"><span class="ic" data-ic="truck"></span><span><b>הזמנת איסוף</b><span>שליח מגיע אליך ולוקח את הכסף מהקופה</span></span></button>
+      <button class="opt" data-open="donate"><span class="ic" data-ic="spark"></span><span><b>לתרום את הסכום באשראי</b><span>משלמים אונליין את מה שהצטבר, ואת המטבעות משאירים אצלך. אפשר להוסיף כוונה: לרפואה, לזיווג, לפרנסה</span></span></button>
+      <button class="opt" data-open="pickup"><span class="ic" data-ic="truck"></span><span><b>להזמין שליח</b><span>שליח מגיע אליך הביתה ולוקח את הכסף מהקופה</span></span></button>
     </div>
-    <div class="h2" style="font-size:20px">היסטוריה</div><div class="list hist" id="hist"></div>
+    <div class="h2" style="font-size:20px">ריקונים קודמים</div><div class="list hist" id="hist"></div>
   </section>
 
   <section class="scr" data-s="rem">
-    <div class="h2">תזכורת בוקר</div><p>מתי ואיך להזכיר לך לשים את השקל.</p>
+    <div class="h2">התזכורת היומית</div><p>בוחרים איך להזכיר לך לשים את השקל, באיזו שעה ובאילו ימים. בסוף לוחצים "שמירת התזכורת".</p>
     <div class="list" style="padding:18px;display:grid;gap:16px">
-      <div class="chips" id="rCh"><button class="chip" data-v="sms">SMS</button><button class="chip" data-v="whatsapp">וואטסאפ</button><button class="chip" data-v="email">מייל</button><button class="chip" data-v="call">שיחה</button><button class="chip" data-v="none">בלי</button></div>
-      <div id="rMore" style="display:grid;gap:16px"><label>שעה<input type="time" id="rTime" dir="ltr"></label>
+      <div class="flbl">איך להזכיר לך?</div><div class="chips" id="rCh"><button class="chip" data-v="sms">SMS</button><button class="chip" data-v="whatsapp">וואטסאפ</button><button class="chip" data-v="email">מייל</button><button class="chip" data-v="call">שיחת טלפון</button><button class="chip" data-v="none">בלי תזכורת</button></div>
+      <div id="rMore" style="display:grid;gap:16px"><label>באיזו שעה<input type="time" id="rTime" dir="ltr"></label>
       <div><div style="font-size:14px;font-weight:600;color:var(--mut);margin-bottom:8px">באילו ימים</div><div class="days chips" id="rDays"><button class="chip" data-d="0">א׳</button><button class="chip" data-d="1">ב׳</button><button class="chip" data-d="2">ג׳</button><button class="chip" data-d="3">ד׳</button><button class="chip" data-d="4">ה׳</button><button class="chip" data-d="5">ו׳</button></div></div></div>
       <label id="rEmailL" hidden>מייל<input type="email" id="rEmail" dir="ltr"></label>
       <button class="btn" id="rSave">שמירת התזכורת</button>
@@ -126,21 +138,21 @@ svg.li *{animation:none!important;stroke-dasharray:none!important;stroke-dashoff
     <div class="h2" id="meName"></div><p id="meSub"></p>
     <div class="list">
       <button class="row" data-open="details"><span class="ic" data-ic="home"></span><span><b>כתובת ופרטים</b><span id="meAddr"></span></span><span class="ch">‹</span></button>
-      <button class="row" data-open="amount"><span class="ic" data-ic="coin"></span><span><b>הקבלה שלי</b><span id="meAmt"></span></span><span class="ch">‹</span></button>
+      <button class="row" data-open="amount"><span class="ic" data-ic="coin"></span><span><b>כמה אני שם כל יום</b><span id="meAmt"></span></span><span class="ch">‹</span></button>
       <button class="row" data-open="invite"><span class="ic" data-ic="users"></span><span><b>להזמין חברים</b><span id="meRefs"></span></span><span class="ch">‹</span></button>
-      <button class="row" data-open="story"><span class="ic" data-ic="camera"></span><span><b>כרטיס לסטורי</b><span>תמונה מעוצבת עם מספר הקופה שלך</span></span><span class="ch">‹</span></button>
+      <button class="row" data-open="story"><span class="ic" data-ic="camera"></span><span><b>תמונה לשיתוף בסטטוס</b><span>תמונה מעוצבת עם מספר הקופה שלך</span></span><span class="ch">‹</span></button>
       <a class="row" id="waHelp" href="#" target="_blank" rel="noopener" hidden><span class="ic" data-ic="chat"></span><span><b>עזרה בוואטסאפ</b><span>אנחנו כאן</span></span><span class="ch">‹</span></a>
-      <button class="row" id="out"><span class="ic" data-ic="exit"></span><span><b>יציאה</b></span></button>
+      <button class="row" id="out"><span class="ic" data-ic="exit"></span><span><b>יציאה מהחשבון</b></span></button>
     </div>
     <p style="text-align:center;color:var(--mut2);font-size:13px;margin:26px 0">נ נח נחמ נחמן מאומן</p>
   </section>
 </div>
 
 <nav class="nav" id="nav" hidden><div class="in">
-  <button data-go="home" class="on"><span data-ic="box"></span>הקופה</button>
-  <button data-go="empty"><span data-ic="spark"></span>ריקון</button>
+  <button data-go="home" class="on"><span data-ic="box"></span>ראשי</button>
+  <button data-go="empty"><span data-ic="spark"></span>ריקון הקופה</button>
   <button data-go="rem"><span data-ic="bell"></span>תזכורת</button>
-  <button data-go="me"><span data-ic="user"></span>אני</button>
+  <button data-go="me"><span data-ic="user"></span>הפרטים שלי</button>
 </div></nav>
 
 <div class="sh" id="sh" role="dialog" aria-modal="true"><div class="pn" id="pn"></div></div>
@@ -176,17 +188,20 @@ let D=null;const countUp=(el,to,pre='')=>{const f0=+(el.dataset.v||0),t0=perform
 async function load(){try{D=await api('/me')}catch{return}$('#login').hidden=true;$('#app').hidden=false;$('#nav').hidden=false;render();const h=location.hash.slice(1);if(['empty','rem','me'].includes(h))go(h)}
 async function reload(){D=await api('/me');render()}
 function render(){const m=D.member,b=D.box,no=String(m.box_no).padStart(4,'0');const hr=new Date().getHours();
-  $('#boxNo').textContent='קופה #'+no;$('#hi').innerHTML=`${hr<12?'בוקר טוב':hr<18?'צהריים טובים':'ערב טוב'}, ${esc(m.first)}<small>${b.totalDays<=1?'הבוקר הראשון':fmt(b.totalDays)+' בקרים'} עם רבינו · ₪${m.amount} ליום</small>`;
-  countUp($('#bal'),b.balance,'₪');$('#balS').textContent=`${b.days===1?'בוקר אחד':fmt(b.days)+' בקרים'} × ₪${m.amount}`;
+  $('#boxNo').textContent='קופה #'+no;$('#hi').innerHTML=`${hr<12?'בוקר טוב':hr<18?'צהריים טובים':'ערב טוב'}, ${esc(m.first)}<small>קופה מספר ${Number(m.box_no)} · ${m.amount==1?'שמים שקל אחד':'שמים ₪'+m.amount} כל בוקר</small>`;
+  countUp($('#bal'),b.balance,'₪');$('#balS').textContent=`${b.days===1?'יום אחד':fmt(b.days)+' ימים'} × ₪${m.amount} ליום, מאז ${b.days===b.totalDays?'שהצטרפת':'הריקון האחרון'}`;
   $('#pStreak').textContent=b.streak;$('#pProj').textContent='₪'+fmt(b.projected);$('#pRefs').textContent=m.refs||0;
-  if(b.todayOff)$('#aBtn').innerHTML=`<div class="off">🕯 ${b.todayOff==='שבת'?'שבת שלום – היום לא סופרים':esc(b.todayOff)+' – חג שמח'}</div>`;
-  else if(b.checkedToday)$('#aBtn').innerHTML=`<div class="done"><span style="width:22px;height:22px;display:block">${svg('check')}</span>השקל של היום בקופה</div>`;
-  else{$('#aBtn').innerHTML='<button class="btn chk" id="chk">שמתי את השקל של היום ✓</button>';$('#chk').onclick=checkin}
-  $$('[data-open=donate],[data-open=pickup]').forEach(x=>{const k=x.querySelector('.lk');if(b.balance<60){if(!k&&x.classList.contains('act'))x.insertAdjacentHTML('beforeend','<span class="lk">מ-₪60</span>')}else if(k)k.remove()});
-  const ST=['new','assigned','out','delivered'],si=Math.max(0,ST.indexOf(m.box_status));$$('#trk i').forEach((x,i)=>x.classList.toggle('on',i<=si));$('#trkT').textContent=['בהכנה','שובצה לשליח','בדרך אליך','אצלך ✓'][si];
+  if(b.todayOff){$('#aBtn').innerHTML=`<div class="off">🕯 ${b.todayOff==='שבת'?'שבת שלום – היום לא שמים':esc(b.todayOff)+' – חג שמח, היום לא שמים'}</div>`;$('#aHint').textContent='היום לא שמים כסף בקופה ולא צריך לסמן.'}
+  else if(b.checkedToday){$('#aBtn').innerHTML=`<div class="done"><span style="width:22px;height:22px;display:block">${svg('check')}</span>סימנת ששמת היום</div>`;$('#aHint').textContent='נתראה מחר בבוקר.'}
+  else{$('#aBtn').innerHTML=`<button class="btn chk" id="chk">${m.amount==1?'שמתי היום שקל בקופה':'שמתי היום ₪'+m.amount+' בקופה'} ✓</button>`;$('#chk').onclick=checkin;$('#aHint').textContent='לוחצים פעם ביום, אחרי ששמים את הכסף בקופה. כך הסכום והרצף מתעדכנים.'}
+  $$('[data-open=donate],[data-open=pickup]').forEach(x=>{});
+  {const low=b.balance<60;if($('#hDon'))$('#hDon').textContent=low?`אפשרי כשיש בקופה ₪60 ומעלה. כרגע ₪${fmt(b.balance)}`:'מעבירים אונליין את הסכום שהצטבר, בלי לחכות לשליח';if($('#hPick'))$('#hPick').textContent=low?`אפשרי כשיש בקופה ₪60 ומעלה. כרגע ₪${fmt(b.balance)}`:'שליח מגיע אליך הביתה ולוקח את מה שבקופה';
+   const CHN={sms:'הודעת SMS',whatsapp:'וואטסאפ',email:'מייל',call:'שיחת טלפון'};if($('#hRem'))$('#hRem').textContent=m.remind_channel&&m.remind_channel!=='none'?`כרגע: ${CHN[m.remind_channel]||''} בשעה ${m.remind_time||''}`:'כרגע אין תזכורת. אפשר להפעיל';
+   if($('#hAddr'))$('#hAddr').textContent=(m.street||m.city)?`${m.street||''} ${m.house||''}, ${m.city||''}`.replace(/^ +, /,''):'עוד לא מילאת כתובת. לשם נביא את הקופה';}
+  const ST=['new','assigned','out','delivered'],si=Math.max(0,ST.indexOf(m.box_status));$$('#trk i').forEach((x,i)=>x.classList.toggle('on',i<=si));$('#trkT').textContent=['בהכנה','שליח שובץ','בדרך אליך','אצלך ✓'][si];$('#trkS').textContent=['נרשמת, ואנחנו מכינים לך קופה. נעדכן כשהיא תצא לדרך.','שליח קיבל את הקופה שלך ויתאם איתך מסירה.','הקופה בדרך אליך.','הקופה אצלך. שמים בה כל בוקר ומסמנים כאן.'][si];
   const set=new Set(b.recent||[]),offM=new Map((b.off||[]).map(o=>[o.day,o.name])),t=new Date();$('#cal').innerHTML=Array.from({length:14},(_,i)=>{const d=new Date(t);d.setDate(d.getDate()-(13-i));const k=d.toLocaleDateString('sv-SE');const o=offM.get(k);return o?`<i class="o${i===13?' t':''}" title="${esc(o)}">${o==='שבת'?'ש':'ח'}</i>`:`<i class="${set.has(k)?'on':''}${i===13?' t':''}" title="${k}"></i>`}).join('');
   $$('#rCh .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===m.remind_channel));$('#rTime').value=m.remind_time||'07:30';$$('#rDays .chip').forEach(c=>c.classList.toggle('on',String(m.remind_days||'').includes(c.dataset.d)));$('#rEmail').value=m.email||'';rMore();
-  $('#meName').textContent=m.first+' '+m.last;$('#meSub').textContent=`קופה #${no} · ${m.phone}`;$('#meAddr').textContent=`${m.street||''} ${m.house||''}${m.apt?'/'+m.apt:''}, ${m.city||''}`;$('#meAmt').textContent=`₪${m.amount} ליום · ${m.prayer||''}`;$('#meRefs').textContent=m.refs?`כבר ${m.refs} הצטרפו בזכותך`:'כל הזמנה מדליקה נקודה במפה';
+  $('#meName').textContent=m.first+' '+m.last;$('#meSub').textContent=`קופה #${no} · ${m.phone}`;$('#meAddr').textContent=`${m.street||''} ${m.house||''}${m.apt?'/'+m.apt:''}, ${m.city||''}`;$('#meAmt').textContent=`₪${m.amount} ליום · ${m.prayer||''}`;$('#meRefs').textContent=m.refs?`כבר ${m.refs} הצטרפו בזכותך`:'שולחים קישור אישי, והחבר מקבל קופה משלו';
   const KS={requested:'התקבלה',scheduled:'נקבע מועד',collected:'נאסף ✓',cancelled:'בוטל',pending:'ממתין לתשלום',reported:'בבדיקה',paid:'התקבל ✓'};
   $('#hist').innerHTML=(D.collections||[]).length?D.collections.map(c=>`<div><span>${c.kind==='pickup'?'🚚 איסוף':'✨ תרומה'}${c.kavana?' · '+esc(c.kavana):''}<br><small>${new Date(String(c.created).replace(' ','T')+'Z').toLocaleDateString('he-IL')}</small></span><b>₪${fmt(c.amount_actual||c.amount_est)}<span class="tag">${KS[c.status]||esc(c.status)}</span></b></div>`).join(''):'<div style="justify-content:center">עוד לא רוקנת – הקופה מתמלאת 🙂</div>'}
 async function checkin(){const c=$('#cn3');c.classList.remove('go');void c.offsetWidth;c.classList.add('go');$('#chk').disabled=true;try{const r=await api('/me/checkin',{method:'POST'});if(r.box)D.box=r.box;setTimeout(()=>{c.classList.remove('go');if(r.box)render();else reload();toast('אשריך! עוד בוקר ברצף')},1400)}catch(e){toast(e.message);$('#chk').disabled=false}}
