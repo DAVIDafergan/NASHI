@@ -296,7 +296,7 @@ app.put('/api/admin/settings', aAuth, (req, res) => {
 app.get('/api/admin/reminders', aAuth, (_, res) => res.json(db.prepare("SELECT r.*, m.box_no, m.first, m.last, m.phone FROM reminders r JOIN members m ON m.id=r.member_id ORDER BY r.id DESC LIMIT 300").all()));
 
 // ---------- reminders (runs every minute, Israel time) ----------
-function post(url, body, headers = {}) { return new Promise((resolve, reject) => { const u = new URL(url); const data = typeof body === 'string' ? body : JSON.stringify(body); const r = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'POST', headers: { 'Content-Type': typeof body === 'string' ? 'application/x-www-form-urlencoded' : 'application/json', 'Content-Length': Buffer.byteLength(data), ...headers } }, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => resolve({ status: x.statusCode, body: d })); }); r.on('error', reject); r.setTimeout(10000, () => r.destroy(new Error('timeout'))); r.write(data); r.end(); }); }
+function post(url, body, headers = {}) { return new Promise((resolve, reject) => { const u = new URL(url); const data = typeof body === 'string' ? body : JSON.stringify(body); const r = https.request({ hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: 'POST', headers: { 'Content-Type': typeof body === 'string' ? 'application/x-www-form-urlencoded' : 'application/json', 'Content-Length': Buffer.byteLength(data), ...headers } }, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => resolve({ status: x.statusCode, body: d })); }); r.on('error', reject); r.setTimeout(10000, () => r.destroy(new Error('timeout'))); r.write(data); r.end(); }); }
 async function sendMail(to, subject, html) { if (!process.env.RESEND_API_KEY || !to) return false; const r = await post('https://api.resend.com/emails', { from: process.env.MAIL_FROM || 'רבינו שלי <onboarding@resend.dev>', to: [to], subject, html }, { Authorization: 'Bearer ' + process.env.RESEND_API_KEY }); return r.status < 300; }
 function notifyAdmin(subject, text) { if (process.env.ADMIN_EMAIL) sendMail(process.env.ADMIN_EMAIL, subject, `<div dir="rtl" style="font-family:Arial">${text}</div>`).catch(() => { }); }
 // ---- Yemot HaMashiach: phone-call reminders through their REST API ----
@@ -342,9 +342,36 @@ app.post('/api/admin/yemot/check', aAuth, limit(20, 600000), async (req, res) =>
     res.json({ ok: true, systems, switchId: sid, templates, templatesError: tErr });
   } catch (e) { res.json({ ok: false, step: 'network', error: String(e.message).slice(0, 140) }); }
 });
+// ---- Meser Go (message.co.il): SMS reminders through their API ----
+// user name + token (kept encrypted) + an approved sender name. Their answers carry StatusId: 1 is accepted, negatives are refusals.
+const MG_BASE = /^https:\/\//.test(process.env.MESERGO_BASE || '') ? process.env.MESERGO_BASE.replace(/\/+$/, '') : 'https://capi.mesergo.co.il';
+const mgCfg = () => { const k = getKV('mesergo'); return { user: k.user || '', token: unseal(k.token), sender: k.sender || '' }; };
+const mgPost = async (p, c, body) => { const r = await post(MG_BASE + p, body, { Authorization: 'Basic ' + Buffer.from(c.user + ':' + c.token).toString('base64'), 'Content-Type': 'application/json; charset=utf-8' }); let j = null; try { j = JSON.parse(r.body); } catch { } return { status: r.status, json: j, text: String(r.body || '') }; };
+const mgErr = r => { const j = r.json; if (!j) return 'HTTP ' + r.status + ' ' + r.text.replace(/\s+/g, ' ').slice(0, 80); if (j.StatusId !== 1) return `${j.StatusDescription || 'סירוב'} (${j.StatusId})`; const er = j.Data && j.Data.Errors; if (Array.isArray(er) && er.length && !(j.Data.Recipients > 0)) return JSON.stringify(er).slice(0, 100); return ''; };
+async function mgSms(phone, text) {
+  const c = mgCfg(); if (!c.user || !c.token || !c.sender) return { status: 'queued', info: 'חיבור מסר גו לא הושלם: חסרים שם משתמש, טוקן או שם שולח' };
+  const r = await mgPost('/api/v2/SMS/SendSms', c, { Data: { Message: String(text).slice(0, 1000), Recipients: [{ Phone: phone }], Settings: { Sender: c.sender } } }), e = mgErr(r);
+  return e ? { status: 'failed', info: ('מסר גו: ' + e).slice(0, 140) } : { status: 'sent', info: 'מסר גו קיבל את ההודעה' };
+}
+app.get('/api/admin/mesergo', aAuth, (_, res) => { const k = getKV('mesergo'); res.json({ user: k.user || '', hasToken: !!unseal(k.token), sender: k.sender || '' }); });
+app.put('/api/admin/mesergo', aAuth, (req, res) => {
+  const b = req.body || {}, k = getKV('mesergo'); const token = String(b.token || '').trim();
+  if (token) { if (token.length < 6 || token.length > 400 || /\s/.test(token)) return bad(res, 'הטוקן לא נראה תקין'); k.token = seal(token); }
+  if (b.clear) { delete k.token; }
+  if (b.user !== undefined) k.user = String(b.user).trim().slice(0, 120);
+  if (b.sender !== undefined) { const s = String(b.sender).trim(); if (s && !/^\*?[A-Za-z0-9]{1,11}$/.test(s) && !/^\+?\d{3,14}$/.test(s)) return bad(res, 'שם שולח: עד 11 אותיות באנגלית או ספרות בלי רווחים, או מספר טלפון'); k.sender = s; }
+  setKV('mesergo', k); res.json({ ok: true });
+});
+// asks them for the remaining quota: proves the user name and token without sending anything
+app.post('/api/admin/mesergo/check', aAuth, limit(20, 600000), async (req, res) => {
+  const c = mgCfg(); if (!c.user || !c.token) return bad(res, 'קודם שומרים שם משתמש וטוקן');
+  try { const r = await mgPost('/api/v2/Admin/GetQuota', c, {}), e = mgErr(r); if (e) return res.json({ ok: false, error: e }); const d = r.json.Data; res.json({ ok: true, quota: d === null || d === undefined ? '' : (typeof d === 'object' ? JSON.stringify(d) : String(d)).slice(0, 120) }); }
+  catch (e) { res.json({ ok: false, error: String(e.message).slice(0, 140) }); }
+});
 // SMS and phone-call providers are connected the same way: an address with {phone} and {text} that we POST to.
 async function viaProvider(kind, phone, text) {
   if (kind === 'call' && unseal(getKV('yemot').key)) return ymCall(phone, text);
+  if (kind === 'sms' && unseal(getKV('mesergo').token)) return mgSms(phone, text);
   const tpl = getKV(kind).url; if (!tpl) return { status: 'queued', info: 'ממתין לחיבור ספק ' + (kind === 'sms' ? 'SMS' : 'שיחות') };
   if (!/^https:\/\//i.test(tpl)) return { status: 'failed', info: 'כתובת הספק חייבת להתחיל ב-https' };
   const r = await post(tpl.replace(/\{phone\}/g, encodeURIComponent(phone)).replace(/\{text\}/g, encodeURIComponent(text)), '');
@@ -353,7 +380,7 @@ async function viaProvider(kind, phone, text) {
 }
 app.post('/api/admin/reminders/test', aAuth, limit(10, 600000), async (req, res) => {
   const kind = req.body?.kind === 'call' ? 'call' : 'sms', phone = phoneNorm(req.body?.phone); if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד לבדיקה');
-  if (!getKV(kind).url && !(kind === 'call' && unseal(getKV('yemot').key))) return bad(res, 'קודם שומרים את כתובת הספק');
+  if (!getKV(kind).url && !(kind === 'call' && unseal(getKV('yemot').key)) && !(kind === 'sms' && unseal(getKV('mesergo').token))) return bad(res, 'קודם מחברים ספק');
   try { res.json(await viaProvider(kind, phone, 'בדיקה מרבינו שלי: בוקר טוב, הגיע הזמן לשקל של היום.')); } catch (e) { res.json({ status: 'failed', info: String(e.message).slice(0, 140) }); }
 });
 const reminderText = m => `${m.first}, בוקר טוב ☀️ הגיע הזמן לשקל של היום בקופה של רבינו (${m.prayer}). בזכותך עוד יהודי יזכה להגיע לאומן 🔥`;
