@@ -194,11 +194,12 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
   });
 });
 const mFilter = (qs) => { const w = [], a = []; if (qs.q) { w.push("(first||' '||last LIKE ? OR phone LIKE ? OR street LIKE ? OR CAST(box_no AS TEXT)=?)"); const l = '%' + qs.q + '%'; a.push(l, l, l, qs.q); } if (qs.city) { w.push('city=?'); a.push(qs.city); } if (qs.region) { w.push('region=?'); a.push(qs.region); } if (qs.status) { w.push('box_status=?'); a.push(qs.status); } if (qs.courier) { w.push('courier=?'); a.push(qs.courier); } return { where: w.length ? 'WHERE ' + w.join(' AND ') : '', args: a }; };
-app.get('/api/admin/members', aAuth, (req, res) => { const { where, args } = mFilter(req.query); const t = today(); res.json(db.prepare(`SELECT id,box_no,first,last,phone,email,street,house,apt,city,region,amount,prayer,start_date,last_empty,box_status,courier,delivered_at,remind_channel,remind_time,notes,source,created,(SELECT COUNT(*) FROM members r WHERE r.referred_by=members.id) refs FROM members ${where} ORDER BY id DESC LIMIT 2000`).all(...args).map(m => ({ ...m, balance: m.box_status === 'cancelled' ? 0 : balOf(m, t) }))); });
+app.get('/api/admin/members', aAuth, (req, res) => { const { where, args } = mFilter(req.query); const t = today(); res.json(db.prepare(`SELECT id,box_no,first,last,phone,email,street,house,apt,city,region,amount,prayer,start_date,last_empty,box_status,courier,delivered_at,remind_channel,remind_time,remind_days,notes,source,created,(SELECT COUNT(*) FROM members r WHERE r.referred_by=members.id) refs FROM members ${where} ORDER BY id DESC LIMIT 2000`).all(...args).map(m => ({ ...m, balance: m.box_status === 'cancelled' ? 0 : balOf(m, t) }))); });
 const STATUSES = ['new', 'assigned', 'out', 'delivered', 'cancelled'];
 const CHANNELS = ['sms', 'whatsapp', 'email', 'call', 'none'];
 const MAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(Date.parse(s));
+const rdays = (v, d) => typeof v === 'string' && /^[0-6]{1,7}$/.test(v) ? [...new Set(v)].sort().join('') : d;
 const newPin = () => String(crypto.randomInt(0, 10000)).padStart(4, '0');
 // what should be in the box now, without reading the check-ins
 const balOf = (m, t = today()) => (m.last_empty && m.last_empty >= m.start_date ? mornings(addDay(m.last_empty, 1), t) : mornings(m.start_date, t)) * m.amount;
@@ -213,11 +214,12 @@ function adminAdd(b) {
   const dup = db.prepare('SELECT box_no FROM members WHERE phone=?').get(phone); if (dup) return { error: `המספר כבר רשום, קופה #${dup.box_no}`, name, dup: dup.box_no };
   const city = str(b.city, 60), c = city ? CITY.find(city) : null, amount = Math.min(100, Math.max(1, Math.round(+b.amount || 1)));
   const st = STATUSES.includes(b.box_status) ? b.box_status : 'new', ch = CHANNELS.includes(b.remind_channel) ? b.remind_channel : 'none';
+  if (ch === 'email' && !email) return { error: 'לתזכורת במייל חסרה כתובת מייל', name };
   const start = isDay(b.start_date) && b.start_date <= today() ? b.start_date : today(), pin = newPin();
   const boxNo = (db.prepare('SELECT MAX(box_no) m FROM members').get().m || 0) + 1;
   let code; do code = crypto.randomBytes(4).toString('base64url').replace(/[-_]/g, 'x').slice(0, 6); while (db.prepare('SELECT 1 FROM members WHERE ref_code=?').get(code));
-  const r = db.prepare('INSERT INTO members(box_no,first,last,phone,email,street,house,apt,city,region,lat,lng,notes,pin,amount,prayer,start_date,box_status,delivered_at,remind_channel,remind_time,ref_code,public,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-    .run(boxNo, first, last, phone, email, str(b.street, 80), str(b.house, 10), str(b.apt, 10), c ? c.name : city, c ? c.region : 'אחר', c?.lat ?? null, c?.lng ?? null, str(b.notes, 500), hashPw(pin), amount, str(b.prayer, 40) || 'ויברך דוד', start, st, st === 'delivered' ? new Date().toISOString() : '', ch, /^\d{2}:\d{2}$/.test(b.remind_time || '') ? b.remind_time : '07:30', code, b.public ? 1 : 0, 'ניהול');
+  const r = db.prepare('INSERT INTO members(box_no,first,last,phone,email,street,house,apt,city,region,lat,lng,notes,pin,amount,prayer,start_date,box_status,delivered_at,remind_channel,remind_time,remind_days,ref_code,public,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(boxNo, first, last, phone, email, str(b.street, 80), str(b.house, 10), str(b.apt, 10), c ? c.name : city, c ? c.region : 'אחר', c?.lat ?? null, c?.lng ?? null, str(b.notes, 500), hashPw(pin), amount, str(b.prayer, 40) || 'ויברך דוד', start, st, st === 'delivered' ? new Date().toISOString() : '', ch, /^\d{2}:\d{2}$/.test(b.remind_time || '') ? b.remind_time : '07:30', rdays(b.remind_days, '012345'), code, b.public ? 1 : 0, 'ניהול');
   statsCache.t = 0; return { ok: true, id: r.lastInsertRowid, box_no: boxNo, pin, name, phone };
 }
 app.post('/api/admin/members', aAuth, (req, res) => { const r = adminAdd(req.body); if (r.error) return bad(res, r.error, r.dup ? 409 : 400); res.json(r); });
@@ -239,9 +241,9 @@ app.patch('/api/admin/members/:id', aAuth, (req, res) => {
   if (first.length < 2) return bad(res, 'חסר שם פרטי'); if (!/^05\d{8}$/.test(phone)) return bad(res, 'מספר הנייד לא תקין'); if (email && !MAIL_OK.test(email)) return bad(res, 'כתובת המייל לא תקינה');
   if (phone !== m.phone && db.prepare('SELECT 1 FROM members WHERE phone=? AND id<>?').get(phone, m.id)) return bad(res, 'המספר הזה כבר רשום אצל חבר אחר', 409);
   const city = str('city', 60), c = b.city !== undefined ? CITY.find(city) : null;
-  db.prepare('UPDATE members SET first=?, last=?, phone=?, email=?, street=?, house=?, apt=?, city=?, region=?, lat=?, lng=?, amount=?, prayer=?, start_date=?, remind_channel=?, remind_time=?, box_status=?, courier=?, notes=?, delivered_at=? WHERE id=?')
+  db.prepare('UPDATE members SET first=?, last=?, phone=?, email=?, street=?, house=?, apt=?, city=?, region=?, lat=?, lng=?, amount=?, prayer=?, start_date=?, remind_channel=?, remind_time=?, remind_days=?, box_status=?, courier=?, notes=?, delivered_at=? WHERE id=?')
     .run(first, str('last', 40), phone, email, str('street', 80), str('house', 10), str('apt', 10), b.city !== undefined ? (c ? c.name : city) : m.city, b.city !== undefined ? (c ? c.region : 'אחר') : m.region, b.city !== undefined ? (c?.lat ?? null) : m.lat, b.city !== undefined ? (c?.lng ?? null) : m.lng,
-      b.amount !== undefined ? Math.min(100, Math.max(1, Math.round(+b.amount || 1))) : m.amount, str('prayer', 40) || m.prayer, isDay(b.start_date) && b.start_date <= today() ? b.start_date : m.start_date, CHANNELS.includes(b.remind_channel) ? b.remind_channel : m.remind_channel, /^\d{2}:\d{2}$/.test(b.remind_time || '') ? b.remind_time : m.remind_time,
+      b.amount !== undefined ? Math.min(100, Math.max(1, Math.round(+b.amount || 1))) : m.amount, str('prayer', 40) || m.prayer, isDay(b.start_date) && b.start_date <= today() ? b.start_date : m.start_date, CHANNELS.includes(b.remind_channel) ? b.remind_channel : m.remind_channel, /^\d{2}:\d{2}$/.test(b.remind_time || '') ? b.remind_time : m.remind_time, rdays(b.remind_days, m.remind_days),
       st, str('courier', 60), str('notes', 500), st === 'delivered' && m.box_status !== 'delivered' ? new Date().toISOString() : m.delivered_at, m.id);
   statsCache.t = 0; res.json({ ok: true });
 });
