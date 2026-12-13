@@ -268,14 +268,20 @@ const countMsg = (cid, ch, n = 1, units = n) => { try { if (cid) db.prepare("INS
 const smsUnits = t => { const s = String(t || ''), plain = /^[\x20-\x7E\n\r]*$/.test(s), one = plain ? 160 : 70, part = plain ? 153 : 67; return s.length <= one ? 1 : Math.ceil(s.length / part); };
 const usedOf = (cid, ch) => db.prepare('SELECT COALESCE(SUM(n),0) n, COALESCE(SUM(units),0) u FROM msg_usage WHERE campaign_id=? AND ch=?').get(cid, ch);
 // SMS allowance: the packs the campaign bought (or was given). A campaign we opened by hand before packs existed gets one pack's worth.
-const smsState = c => { const packs = db.prepare('SELECT COALESCE(SUM(qty),0) q, COUNT(*) k FROM sms_packs WHERE campaign_id=?').get(c.id); const quota = packs.k ? packs.q : (chAllowed(c, 'sms') ? pricing().smsPackQty : 0); const used = usedOf(c.id, 'sms').u; return { quota, used, left: Math.max(0, quota - used), packs: packs.k }; };
+const smsState = c => { const packs = db.prepare('SELECT COALESCE(SUM(qty),0) q, COUNT(*) k FROM sms_packs WHERE campaign_id=?').get(c.id); const sub = subOn(c.user_id), byHand = !!(J(c.settings).msg || {}).sms;
+  const quota = packs.k ? packs.q : (byHand && !sub ? pricing().smsPackQty : 0); const used = usedOf(c.id, 'sms').u; const packLeft = Math.max(0, quota - used);
+  // the subscription's monthly allowance is shared by all the organisation's campaigns and starts again every calendar month
+  const mQuota = sub ? pricing().subSmsQty : 0; const mUsed = sub ? db.prepare("SELECT COALESCE(SUM(m.units),0) u FROM msg_usage m JOIN campaigns c ON c.id=m.campaign_id WHERE c.user_id=? AND m.ch='smsm' AND m.day>=date('now','start of month')").get(c.user_id).u : 0; const mLeft = Math.max(0, mQuota - mUsed);
+  return { quota, used, packLeft, packs: packs.k, sub, monthQuota: mQuota, monthUsed: mUsed, monthLeft: mLeft, left: packLeft + mLeft }; };
 const mailState = c => { const cap = pricing().mailCap, used = usedOf(c.id, 'email').n; return { cap, used, left: cap ? Math.max(0, cap - used) : Infinity }; };
 // the one way a campaign sends an SMS: allowance checked, message sent, parts counted
-async function smsFor(c, phone, text) { const u = smsUnits(text), st = smsState(c); if (st.left < u) throw new Error('חבילת ה-SMS של הקמפיין נגמרה'); await sendSms(getKV('msg').sms || {}, phone, text); countMsg(c.id, 'sms', 1, u); return true; }
+async function smsFor(c, phone, text) { const u = smsUnits(text), st = smsState(c); const from = st.monthLeft >= u ? 'smsm' : st.packLeft >= u ? 'sms' : ''; if (!from) throw new Error(st.sub ? 'החבילה החודשית של המנוי נגמרה' : 'חבילת ה-SMS של הקמפיין נגמרה'); await sendSms(getKV('msg').sms || {}, phone, text); countMsg(c.id, from, 1, u); return true; }
 const mailFor = async (c, opts) => { const o = await mail.send(opts); if (o && o.ok) countMsg(c.id, 'email', 1, 1); return o; };
 // ---- what a donor gets by itself after a donation: the campaign chooses mail and/or SMS ----
 const AUTO_SMS0 = '{name}, תודה רבה! תרומתך בסך {amount} ל{campaign} התקבלה.';
-const autoOf = c => { const a = J(c.settings).auto || {}; return { email: a.email !== false, sms: !!a.sms, smsText: (a.smsText && String(a.smsText).trim()) || AUTO_SMS0, smsMin: Math.max(0, Math.round(+a.smsMin || 0)), smsSkipMail: !!a.smsSkipMail }; };
+const AMB_SMS0 = { ambWelcomeSmsText: '{name}, ברוכים הבאים לשגרירי {campaign}! הקישור האישי שלך: {link}', ambDonSmsText: '{donor} תרם/ה {amount} דרך הקישור שלך! עד עכשיו גייסת {raised} מ-{count} תורמים.' };
+const smsClean = t => String(t).replace(/[\u2600-\u27BF\u{1F300}-\u{1FAFF}\uFE0F]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
+const autoOf = c => { const a = J(c.settings).auto || {}; return { email: a.email !== false, sms: !!a.sms, smsText: (a.smsText && String(a.smsText).trim()) || AUTO_SMS0, smsMin: Math.max(0, Math.round(+a.smsMin || 0)), smsSkipMail: !!a.smsSkipMail, ambWelcomeMail: a.ambWelcomeMail !== false, ambDonMail: a.ambDonMail !== false, ambWelcomeSms: !!a.ambWelcomeSms, ambDonSms: !!a.ambDonSms, ambWelcomeSmsText: (a.ambWelcomeSmsText && String(a.ambWelcomeSmsText).trim()) || AMB_SMS0.ambWelcomeSmsText, ambDonSmsText: (a.ambDonSmsText && String(a.ambDonSmsText).trim()) || AMB_SMS0.ambDonSmsText }; };
 async function thankSms(c, d) {
   const a = autoOf(c); if (!a.sms || d.test || !chOn(c, 'sms')) return;
   const ph = String(d.phone || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return;
@@ -368,7 +374,7 @@ app.post('/api/me/resend-verify', auth, limit(3, 600000), async (req, res) => { 
 // ---- service agreement (signed before the first campaign) ----
 const PRICING_DEF = { smsPack: 69, smsPackQty: 1500, smsCost: 0.027, smsMarkup: 50, mailCost: 0.002, mailCap: 10000, campaign: 790, monthly: 440, yearly: 0, vat: 'incl', payCampaignUrl: '', payMonthlyUrl: '', payYearlyUrl: '' };
 // yearly: one payment for the whole year. 0 = not set by the admin, so it is simply twelve months.
-const pricing = () => { const p = { ...PRICING_DEF, ...getKV('pricing') }; if (p.smsMarkup > 0 && p.smsCost > 0) { const net = p.vat === 'plus' ? p.smsPack : p.smsPack / 1.18; p.smsPackQty = Math.max(10, Math.floor(net / (p.smsCost * (1 + p.smsMarkup / 100)) / 10) * 10); p.smsAuto = true; } p.yearlySet = +p.yearly > 0; if (!p.yearlySet) p.yearly = p.monthly * 12; return p; };
+const pricing = () => { const p = { ...PRICING_DEF, ...getKV('pricing') }; if (p.smsMarkup > 0 && p.smsCost > 0) { const net = p.vat === 'plus' ? p.smsPack : p.smsPack / 1.18; p.smsPackQty = Math.max(10, Math.floor(net / (p.smsCost * (1 + p.smsMarkup / 100)) / 10) * 10); p.smsAuto = true; } if (p.subSmsQty === undefined || p.subSmsQty === null || p.subSmsQty === '') p.subSmsQty = p.smsPackQty; p.subSmsQty = Math.max(0, Math.round(+p.subSmsQty || 0)); p.yearlySet = +p.yearly > 0; if (!p.yearlySet) p.yearly = p.monthly * 12; return p; };
 // per-organization price set by the superadmin (null = regular price; 0 = free)
 const pricingFor = uid => { const p = pricing(); const u = uid ? db.prepare('SELECT price_campaign,price_monthly FROM users WHERE id=?').get(uid) : null; if (u?.price_campaign != null) p.campaign = u.price_campaign; if (u?.price_monthly != null) { p.monthly = u.price_monthly; p.yearly = u.price_monthly * 12; } p.custom = u?.price_campaign != null || u?.price_monthly != null; return p; };
 app.get('/api/pricing', (_, res) => { const p = pricing(); res.json({ campaign: p.campaign, monthly: p.monthly, yearly: p.yearly, vat: p.vat }); });
@@ -814,7 +820,7 @@ app.post('/api/admin/campaigns/:id/free', auth, admOnly, (req, res) => {
 app.post('/api/admin/campaigns/:id/paid', auth, admOnly, (req, res) => { db.prepare('UPDATE campaigns SET paid=? WHERE id=?').run(req.body?.paid ? 1 : 0, req.params.id); res.json({ ok: true }); });
 app.post('/api/admin/users/:id/plan', auth, admOnly, (req, res) => { const until = String(req.body?.until || '').slice(0, 10); if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return bad(res, 'תאריך לא תקין'); db.prepare('UPDATE users SET plan=?, plan_until=? WHERE id=?').run(until ? 'annual' : '', until, req.params.id); res.json({ ok: true }); });
 app.get('/api/admin/pricing', auth, admOnly, (_, res) => res.json(pricing()));
-app.put('/api/admin/pricing', auth, admOnly, (req, res) => { const b = req.body || {}; setKV('pricing', { campaign: Math.max(0, Math.round(+b.campaign || 0)), monthly: Math.max(0, Math.round(+b.monthly || 0)), vat: b.vat === 'plus' ? 'plus' : 'incl', payCampaignUrl: String(b.payCampaignUrl || '').slice(0, 500), payMonthlyUrl: String(b.payMonthlyUrl || '').slice(0, 500), yearly: Math.max(0, Math.round(+b.yearly || 0)), payYearlyUrl: String(b.payYearlyUrl || '').slice(0, 500), ...(() => { const cur = pricing(), num = (k, lo, hi, round) => { if (b[k] === undefined || b[k] === '') return cur[k]; const v = Math.min(hi, Math.max(lo, +b[k] || 0)); return round ? Math.round(v) : Math.round(v * 10000) / 10000; }; return { smsPack: num('smsPack', 0, 100000, 1), smsPackQty: num('smsPackQty', 1, 1000000, 1), smsMarkup: num('smsMarkup', 0, 1000, 1), smsCost: num('smsCost', 0, 10), mailCost: num('mailCost', 0, 10), mailCap: num('mailCap', 0, 10000000, 1) }; })() }); res.json({ ok: true }); });
+app.put('/api/admin/pricing', auth, admOnly, (req, res) => { const b = req.body || {}; setKV('pricing', { campaign: Math.max(0, Math.round(+b.campaign || 0)), monthly: Math.max(0, Math.round(+b.monthly || 0)), vat: b.vat === 'plus' ? 'plus' : 'incl', payCampaignUrl: String(b.payCampaignUrl || '').slice(0, 500), payMonthlyUrl: String(b.payMonthlyUrl || '').slice(0, 500), yearly: Math.max(0, Math.round(+b.yearly || 0)), payYearlyUrl: String(b.payYearlyUrl || '').slice(0, 500), ...(() => { const cur = pricing(), num = (k, lo, hi, round) => { if (b[k] === undefined || b[k] === '') return cur[k]; const v = Math.min(hi, Math.max(lo, +b[k] || 0)); return round ? Math.round(v) : Math.round(v * 10000) / 10000; }; return { smsPack: num('smsPack', 0, 100000, 1), smsPackQty: num('smsPackQty', 1, 1000000, 1), smsMarkup: num('smsMarkup', 0, 1000, 1), subSmsQty: b.subSmsQty === undefined ? getKV('pricing').subSmsQty : (b.subSmsQty === '' || b.subSmsQty === null ? null : Math.min(1000000, Math.max(0, Math.round(+b.subSmsQty || 0)))), smsCost: num('smsCost', 0, 10), mailCost: num('mailCost', 0, 10), mailCap: num('mailCap', 0, 10000000, 1) }; })() }); res.json({ ok: true }); });
 app.get('/contract/:id', auth, (req, res) => { const c = db.prepare('SELECT * FROM contracts WHERE id=?').get(req.params.id); if (!c || (c.user_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).send('not found'); res.type('html').send(c.html); });
 // public lookup used by the signup form (no save)
 app.get('/api/org-lookup', limit(20, 60000), async (req, res) => { try { const o = await lookupOrg(req.query.number); if (!o) return res.json({ found: false }); const active = /פעיל|רשומ/.test(o.status) && !/מחוק|פירוק|בוטל/.test(o.status); res.json({ found: true, active, name: o.name, status: o.status, city: o.city, field: o.field }); } catch (e) { bad(res, e.message); } });
@@ -990,7 +996,9 @@ app.post('/api/campaigns', auth, (req, res) => {
 app.get('/api/campaigns/:id', auth, own, (req, res) => res.json(subOut(req, { ...campaignOut(req.c), stats: stats(req.c, isTest(req.c)), teamStats: teamStats(req.c, isTest(req.c)) })));
 const ADMIN_KEYS = ['providerOk', 'providerReview', 'adminPaused', 'adminNote', 'msg', 'org'];
 // which messaging services the super-admin opened for this campaign (connections are platform-level)
-const chAllowed = (c, ch) => { const m = J(c.settings).msg || {}; return ch === 'email' ? m.email !== false : !!m[ch]; };
+// an organisation on the subscription has SMS open on all its campaigns: a monthly allowance comes with the plan
+const subOn = uid => { try { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(uid); return !!(u && u.plan_until && u.plan_until >= new Date().toISOString().slice(0, 10)) && pricing().subSmsQty > 0; } catch { return false; } };
+const chAllowed = (c, ch) => { const m = J(c.settings).msg || {}; return ch === 'email' ? m.email !== false : (!!m[ch] || (ch === 'sms' && m.sms !== false && subOn(c.user_id))); };
 const chReady = ch => ch === 'email' ? mail.enabled() : !!((getKV('msg')[ch] || {}).type);
 const chOn = (c, ch) => chAllowed(c, ch) && chReady(ch);
 const provFp = cfg => { const o = { ...(cfg || {}) }; delete o._hasSecret; return crypto.createHash('sha256').update(JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]))).digest('hex').slice(0, 24); };
@@ -1551,7 +1559,7 @@ app.post('/api/c/:slug/join', limit(40, 600000), (req, res) => {
   if (name.length < 2) return bad(res, 'נא להזין שם'); if (phone.replace(/\D/g, '').length < 9) return bad(res, 'נא להזין טלפון תקין');
   if (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND phone=?').get(c.id, phone)) { const t = db.prepare('SELECT * FROM teams WHERE campaign_id=? AND phone=?').get(c.id, phone); return res.json({ ok: true, slug: t.slug, existed: true, area: `/c/${c.slug}/${t.slug}` }); }
   const nt = newTeam(c, { name, phone, email: String(b.email || '').trim().slice(0, 120), goal: b.goal, descr: String(b.descr || '').slice(0, 300) }); const slug = nt.slug; welcomeAmbassador(c, nt).catch(() => { });
-  const em = String(b.email || '').trim().toLowerCase(); if (mail.enabled() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { try { const { subject, html } = renderMail(c, 'ambassador', { name, amount: 0, email: em, link: '/c/' + c.slug + '/' + slug }, base(req)); mail.send({ to: em, subject, html }).catch(() => { }); } catch { } }
+  const em = String(b.email || '').trim().toLowerCase(); if (autoOf(c).ambWelcomeMail && mail.enabled() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { try { const { subject, html } = renderMail(c, 'ambassador', { name, amount: 0, email: em, link: '/c/' + c.slug + '/' + slug }, base(req)); mail.send({ to: em, subject, html }).catch(() => { }); } catch { } }
   emit(c.id, 'refresh', { stats: stats(c, isTest(c)), teams: teamStats(c, isTest(c)) }); logEvent('team.join', { cid: c.id, ip: req.ip, msg: `${name} הצטרף/ה כשגריר/ה · ${c.title}` });
   res.json({ ok: true, slug, area: `/c/${c.slug}/${slug}` });
 });
@@ -1590,20 +1598,21 @@ async function waSend(c, phone, text, kind) {
 }
 function teamProgress(t, test) { return db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE team_id=? AND status='paid' AND test=?").get(t.id, test ? 1 : 0); }
 async function ambassadorFlow(c, d) { // called after a donation is paid
-  if (!waOn(c)) return;
-  const pre = d.test ? '[בדיקה] ' : '';
-  if (d.phone && J(c.settings).allowJoin !== false && !isEnded(c) && !db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND (phone=? OR from_donation=?)').get(c.id, d.phone, d.id))
+  const pre = d.test ? '[בדיקה] ' : '', A = autoOf(c), wa = waOn(c);
+  if (wa && d.phone && J(c.settings).allowJoin !== false && !isEnded(c) && !db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND (phone=? OR from_donation=?)').get(c.id, d.phone, d.id))
     await waSend(c, d.phone, pre + waFill(waTpl(c, 'thanks'), { name: first(d.name), amount: nis(d.amount, c), campaign: c.title, join: `${SITE()}/j/${d.token}`, link: `${SITE()}/c/${c.slug}` }), 'תודה לתורם');
   if (d.team_id) {
     const t = db.prepare('SELECT * FROM teams WHERE id=?').get(d.team_id); if (!t) return;
     const p = teamProgress(t, d.test); const v = { donor: d.anonymous ? 'תורם/ת אנונימי/ת' : first(d.name), amount: nis(d.amount, c), raised: nis(p.s, c), ofgoal: t.goal ? ` מתוך ${nis(t.goal, c)}` : '', count: p.n, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}`, name: first(t.name), campaign: c.title };
-    if (t.phone) await waSend(c, t.phone, pre + waFill(waTpl(c, 'donation'), v), 'עדכון לשגריר');
-    if (t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`) }).catch(() => { });
+    if (wa && t.phone) await waSend(c, t.phone, pre + waFill(waTpl(c, 'donation'), v), 'עדכון לשגריר');
+    if (A.ambDonSms && !d.test && t.phone && chOn(c, 'sms')) smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambDonSmsText, v))).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `עדכון לשגריר: ${e.message}`.slice(0, 200) }));
+    if (A.ambDonMail && t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`) }).catch(() => { });
   }
 }
 async function welcomeAmbassador(c, t) {
   const v = { name: first(t.name), campaign: c.title, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}` };
   if (t.phone && waOn(c)) await waSend(c, t.phone, waFill(waTpl(c, 'welcome'), v), 'ברוכים הבאים לשגריר');
+  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, v))).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
 }
 function newTeam(c, { name, phone, email = '', goal = 0, descr = '', fromDonation = null }) {
   let slug = slugify(name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(c.id, slug)) slug += crypto.randomBytes(1).toString('hex');
@@ -2180,17 +2189,17 @@ app.get('/api/campaigns/:id/usage', auth, own, (req, res) => { const p = pricing
 // platform view: what every campaign sent and what it cost
 app.get('/api/admin/usage', auth, adm, (req, res) => {
   const p = pricing(); const days = Math.min(3650, Math.max(1, +req.query.days || 3650));
-  const rows = db.prepare(`SELECT c.id, c.title, c.slug, c.status, c.settings, u.org_name, u.org, u.email AS owner,
-      COALESCE(SUM(CASE WHEN m.ch='email' THEN m.n END),0) email, COALESCE(SUM(CASE WHEN m.ch='sms' THEN m.n END),0) sms, COALESCE(SUM(CASE WHEN m.ch='sms' THEN m.units END),0) smsUnits, COALESCE(SUM(CASE WHEN m.ch='wa' THEN m.n END),0) wa
+  const rows = db.prepare(`SELECT c.id, c.user_id, c.title, c.slug, c.status, c.settings, u.org_name, u.org, u.email AS owner,
+      COALESCE(SUM(CASE WHEN m.ch='email' THEN m.n END),0) email, COALESCE(SUM(CASE WHEN m.ch IN ('sms','smsm') THEN m.n END),0) sms, COALESCE(SUM(CASE WHEN m.ch IN ('sms','smsm') THEN m.units END),0) smsUnits, COALESCE(SUM(CASE WHEN m.ch='smsm' THEN m.units END),0) smsSub, COALESCE(SUM(CASE WHEN m.ch='wa' THEN m.n END),0) wa
     FROM campaigns c JOIN users u ON u.id=c.user_id LEFT JOIN msg_usage m ON m.campaign_id=c.id AND m.day>=date('now', ?) GROUP BY c.id`).all(`-${days} day`);
   const paid = Object.fromEntries(db.prepare("SELECT campaign_id cid, COUNT(*) k, COALESCE(SUM(price),0) s FROM sms_packs WHERE source='paid' AND created>=datetime('now', ?) GROUP BY campaign_id").all(`-${days} day`).map(x => [x.cid, x]));
   const net = v => p.vat === 'plus' ? v : v / 1.18; // pack prices that include VAT are compared net
-  const list = rows.map(r => { const st = smsState(r); const cost = r.smsUnits * p.smsCost + r.email * p.mailCost; const pk = paid[r.id] || { k: 0, s: 0 }; return { id: r.id, title: r.title, slug: r.slug, status: r.status, org: r.org_name || r.org || r.owner, email: r.email, sms: r.sms, smsUnits: r.smsUnits, wa: r.wa, smsOn: chAllowed(r, 'sms'), quota: st.quota, left: st.left, cost: Math.round(cost * 100) / 100, packs: pk.k, income: Math.round(net(pk.s) * 100) / 100 }; }).filter(r => r.email || r.sms || r.wa || r.smsOn || r.packs).sort((a, b) => b.cost - a.cost);
+  const list = rows.map(r => { const st = smsState(r); const cost = r.smsUnits * p.smsCost + r.email * p.mailCost; const pk = paid[r.id] || { k: 0, s: 0 }; return { id: r.id, title: r.title, slug: r.slug, status: r.status, org: r.org_name || r.org || r.owner, email: r.email, sms: r.sms, smsUnits: r.smsUnits, wa: r.wa, smsSub: r.smsSub, sub: st.sub, monthLeft: st.monthLeft, monthQuota: st.monthQuota, smsOn: chAllowed(r, 'sms'), quota: st.quota, left: st.packLeft, cost: Math.round(cost * 100) / 100, packs: pk.k, income: Math.round(net(pk.s) * 100) / 100 }; }).filter(r => r.email || r.sms || r.wa || r.smsOn || r.packs).sort((a, b) => b.cost - a.cost);
   const sum = k => Math.round(list.reduce((a, r) => a + r[k], 0) * 100) / 100;
-  res.json({ pricing: { smsCost: p.smsCost, mailCost: p.mailCost, smsPack: p.smsPack, smsPackQty: p.smsPackQty, mailCap: p.mailCap, vat: p.vat, packNet: Math.round(net(p.smsPack) * 100) / 100, packCost: Math.round(p.smsPackQty * p.smsCost * 100) / 100 }, totals: { email: sum('email'), sms: sum('sms'), smsUnits: sum('smsUnits'), wa: sum('wa'), cost: sum('cost'), income: sum('income'), packs: sum('packs') }, list });
+  res.json({ pricing: { subSmsQty: p.subSmsQty, smsCost: p.smsCost, mailCost: p.mailCost, smsPack: p.smsPack, smsPackQty: p.smsPackQty, mailCap: p.mailCap, vat: p.vat, packNet: Math.round(net(p.smsPack) * 100) / 100, packCost: Math.round(p.smsPackQty * p.smsCost * 100) / 100 }, totals: { email: sum('email'), sms: sum('sms'), smsUnits: sum('smsUnits'), wa: sum('wa'), cost: sum('cost'), income: sum('income'), packs: sum('packs') }, list });
 });
 app.post('/api/admin/campaigns/:id/sms-pack', auth, admOnly, (req, res) => { const qty = Math.round(+req.body?.qty || 0); if (!(qty > 0 && qty <= 1000000)) return bad(res, 'כמה הודעות להוסיף?'); if (!smsPackAdd(+req.params.id, null, 0, qty, 'admin')) return bad(res, 'not found', 404); ev(req, 'admin.sms', { cid: +req.params.id, msg: `נוספו ${qty} הודעות SMS ידנית` }); res.json({ ok: true }); });
-app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
+app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, ambDefaults: AMB_SMS0, wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
 app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
   const b = req.body || {}, s = J(req.c.settings), a = { ...(s.auto || {}) };
   if (b.email !== undefined) a.email = !!b.email;
@@ -2198,6 +2207,9 @@ app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
   if (b.smsText !== undefined) { const t = String(b.smsText).replace(/\r/g, '').trim().slice(0, 400); if (!t || t === AUTO_SMS0) delete a.smsText; else a.smsText = t; }
   if (b.smsMin !== undefined) a.smsMin = Math.min(1000000, Math.max(0, Math.round(+b.smsMin || 0)));
   if (b.smsSkipMail !== undefined) a.smsSkipMail = !!b.smsSkipMail;
+  for (const k of ['ambWelcomeMail', 'ambDonMail']) if (b[k] !== undefined) a[k] = !!b[k];
+  for (const k of ['ambWelcomeSms', 'ambDonSms']) if (b[k] !== undefined) { if (b[k] && !chAllowed(req.c, 'sms')) return bad(res, 'SMS לא פתוח לקמפיין הזה – אפשר להפעיל חבילת SMS'); a[k] = !!b[k]; }
+  for (const k of ['ambWelcomeSmsText', 'ambDonSmsText']) if (b[k] !== undefined) { const t = String(b[k]).replace(/\r/g, '').trim().slice(0, 400); if (!t || t === AMB_SMS0[k]) delete a[k]; else a[k] = t; }
   s.auto = a; if (b.wa !== undefined) s.waFlow = !!b.wa;
   db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(s), req.c.id);
   logEvent('campaign.update', { uid: req.user.id, cid: req.c.id, msg: `הודעות אוטומטיות לתורם עודכנו · ${req.c.title}` });
