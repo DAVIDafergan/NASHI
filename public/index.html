@@ -15,7 +15,7 @@ h1,h2,h3,.f{font-family:var(--fs)}
 /* nav */
 nav{position:fixed;top:0;inset-inline:0;z-index:50;transition:background .4s,padding .4s;padding:16px 0}
 nav.s{background:rgba(9,13,32,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:8px 0;box-shadow:0 1px 0 rgba(217,174,91,.15)}
-nav .wrap{display:flex;align-items:center;gap:22px}#navAct{margin-inline-start:auto;display:flex}nav .lk{display:flex;gap:26px;margin-inline-start:auto;font-weight:500;color:var(--mut);font-size:16px}nav .lk a:hover{color:var(--gold2)}
+nav .wrap{display:flex;align-items:center;gap:22px}#navAct{margin-inline-start:auto;display:flex;gap:10px;align-items:center}.me-chip.me-in{padding:10px 16px;white-space:nowrap}@media(max-width:560px){.me-chip.me-in{padding:8px 12px;font-size:13.5px}#navAct{gap:6px}#navAct .btn{padding-inline:14px;font-size:14px}}nav .lk{display:flex;gap:26px;margin-inline-start:auto;font-weight:500;color:var(--mut);font-size:16px}nav .lk a:hover{color:var(--gold2)}
 nav .logo img.lgo{height:64px}nav.s .logo img.lgo{height:50px}nav .logo img{transition:height .4s}nav .btn{min-height:46px;padding:0 22px;font-size:16px}
 .me-chip{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:999px;padding:5px 6px 5px 16px;font-weight:600;font-size:15px}.me-chip b{background-image:url(/grain.jpg),var(--g);background-blend-mode:soft-light;color:#1a1205;border-radius:999px;padding:6px 12px;font-weight:700}
 @media(max-width:900px){nav .lk{display:none}}
@@ -196,7 +196,7 @@ footer{border-top:1px solid rgba(246,239,224,.1);padding:40px 0 calc(90px + env(
 </style>
 </head>
 <body>
-<nav id="nav"><div class="wrap"><a class="logo" href="#"><img class="lgo" src="/logo-420.png" alt="רבינו שלי"></a><div class="lk"><a href="#story">איך זה עובד</a><a href="#calc">המתמטיקה של האור</a><a href="#map-s">המפה</a><a href="#faq">שאלות</a></div><span id="navAct"><button class="btn" data-join>אני רוצה קופה</button></span><span data-lang class="lslot"></span></div></nav>
+<nav id="nav"><div class="wrap"><a class="logo" href="#"><img class="lgo" src="/logo-420.png" alt="רבינו שלי"></a><div class="lk"><a href="#story">איך זה עובד</a><a href="#calc">המתמטיקה של האור</a><a href="#map-s">המפה</a><a href="#faq">שאלות</a></div><span id="navAct"><a class="me-chip me-in" href="/me">הקופה שלי</a><button class="btn" data-join>אני רוצה קופה</button></span><span data-lang class="lslot"></span></div></nav>
 
 <header class="hero" id="main"><div class="wrap">
   <div class="txt">
