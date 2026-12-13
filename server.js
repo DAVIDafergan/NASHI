@@ -389,6 +389,9 @@ async function otpSend(phone, channel) {
   return code;
 }
 // one place decides if a code may go out now: at most one every 40 seconds and five an hour per number
+// a ceiling on codes per day for the whole site, so a flood of requests cannot run up the bill
+let otpDay = { d: '', n: 0 }; const OTP_DAY_MAX = Math.max(50, +process.env.OTP_DAY_MAX || 400);
+const otpBudget = () => { const d = today(); if (otpDay.d !== d) otpDay = { d, n: 0 }; if (otpDay.n >= OTP_DAY_MAX) { if (otpDay.n === OTP_DAY_MAX) { otpDay.n++; notifyAdmin('קודי אימות: הגענו לתקרה היומית', `נשלחו היום ${OTP_DAY_MAX} קודי אימות. עד מחר הכניסה היא עם הקוד האישי, וההרשמה ממשיכה בלי אימות.`); } return false; } otpDay.n++; return true; };
 function otpGate(phone) { const now = Date.now(), o = otps.get(phone) || { sent: [] }; o.sent = o.sent.filter(x => x > now - 3600000); if (o.sent.length && now - o.sent[o.sent.length - 1] < 40000) return { wait: Math.ceil((40000 - (now - o.sent[o.sent.length - 1])) / 1000) }; if (o.sent.length >= 5) return { blocked: true }; return { o }; }
 app.get('/api/otp', (_, res) => res.json({ on: otpOn() }));
 app.post('/api/otp/send', limit(10, 600000), async (req, res) => {
@@ -399,8 +402,8 @@ app.post('/api/otp/send', limit(10, 600000), async (req, res) => {
   if (purpose === 'login' && (!mem || mem.box_status === 'cancelled')) return bad(res, 'המספר הזה לא רשום אצלנו – אפשר להצטרף ולקבל קופה', 404);
   if (purpose === 'join' && mem) return bad(res, 'המספר הזה כבר רשום – היכנסו לאזור האישי', 409);
   const g = otpGate(phone); if (g.wait) return bad(res, `אפשר לבקש קוד נוסף בעוד ${g.wait} שניות`, 429); if (g.blocked) return bad(res, 'נשלחו יותר מדי קודים למספר הזה. נסו שוב בעוד שעה', 429);
-  try { const code = await otpSend(phone, channel); otps.set(phone, { h: otpHash(phone, code), exp: Date.now() + 10 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: false }); res.json({ ok: true, channel }); }
-  catch (e) { console.error('otp', e.message); if (purpose === 'join') { otps.set(phone, { h: '', exp: Date.now() + 30 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: true }); notifyAdmin('קוד אימות לא נשלח', `הרשמה של ${phone} המשיכה בלי אימות, כי מסר גו לא שלח קוד: ${String(e.message).slice(0, 120)}`); return res.json({ ok: true, skipped: true }); } bad(res, channel === 'voice' ? 'לא הצלחנו להתקשר כרגע. נסו בהודעת SMS' : 'לא הצלחנו לשלוח הודעה כרגע. נסו בהודעה קולית', 502); }
+  try { if (!otpBudget()) throw new Error('daily ceiling'); const code = await otpSend(phone, channel); otps.set(phone, { h: otpHash(phone, code), exp: Date.now() + 10 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: false }); res.json({ ok: true, channel }); }
+  catch (e) { console.error('otp', e.message); if (purpose === 'join') { otps.set(phone, { h: '', exp: Date.now() + 30 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: true }); if (e.message !== 'daily ceiling') notifyAdmin('קוד אימות לא נשלח', `הרשמה של ${phone} המשיכה בלי אימות, כי מסר גו לא שלח קוד: ${String(e.message).slice(0, 120)}`); return res.json({ ok: true, skipped: true }); } bad(res, channel === 'voice' ? 'לא הצלחנו להתקשר כרגע. נסו בהודעת SMS' : 'לא הצלחנו לשלוח הודעה כרגע. נסו בהודעה קולית', 502); }
 });
 function otpCheck(phone, code, purpose) {
   const o = otps.get(phone); if (!o || !o.h || o.purpose !== purpose || o.exp < Date.now()) return 'הקוד פג תוקף. בקשו קוד חדש';
