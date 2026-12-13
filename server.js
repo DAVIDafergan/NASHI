@@ -190,7 +190,7 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
     daily: q("SELECT date(created,'+3 hours') d, COUNT(*) n FROM members WHERE created>=datetime('now','-30 day') GROUP BY d ORDER BY d"),
     topRefs: q("SELECT m.box_no, m.first, m.last, m.city, COUNT(r.id) n FROM members m JOIN members r ON r.referred_by=m.id GROUP BY m.id ORDER BY n DESC LIMIT 10"),
     openPickups: g("SELECT COUNT(*) n FROM collections WHERE kind='pickup' AND status IN ('requested','scheduled')").n,
-    reminders: { email: !!process.env.RESEND_API_KEY, sms: !!getKV('sms').url, queued: g("SELECT COUNT(*) n FROM reminders WHERE status='queued' AND day=?", t).n, sent: g("SELECT COUNT(*) n FROM reminders WHERE status='sent' AND day=?", t).n }
+    reminders: { email: !!process.env.RESEND_API_KEY, sms: !!getKV('sms').url, call: !!getKV('call').url, queued: g("SELECT COUNT(*) n FROM reminders WHERE status='queued' AND day=?", t).n, sent: g("SELECT COUNT(*) n FROM reminders WHERE status='sent' AND day=?", t).n }
   });
 });
 const mFilter = (qs) => { const w = [], a = []; if (qs.q) { w.push("(first||' '||last LIKE ? OR phone LIKE ? OR street LIKE ? OR CAST(box_no AS TEXT)=?)"); const l = '%' + qs.q + '%'; a.push(l, l, l, qs.q); } if (qs.city) { w.push('city=?'); a.push(qs.city); } if (qs.region) { w.push('region=?'); a.push(qs.region); } if (qs.status) { w.push('box_status=?'); a.push(qs.status); } if (qs.courier) { w.push('courier=?'); a.push(qs.courier); } return { where: w.length ? 'WHERE ' + w.join(' AND ') : '', args: a }; };
@@ -285,11 +285,12 @@ app.patch('/api/admin/collections/:id', aAuth, (req, res) => {
   if (c.kind === 'pickup' && st === 'collected') db.prepare('UPDATE members SET last_empty=? WHERE id=?').run(today(), c.member_id);
   res.json({ ok: true });
 });
-app.get('/api/admin/settings', aAuth, (_, res) => res.json({ ...S(), sms: { url: getKV('sms').url || '' } }));
+app.get('/api/admin/settings', aAuth, (_, res) => res.json({ ...S(), sms: { url: getKV('sms').url || '' }, call: { url: getKV('call').url || '' } }));
 app.put('/api/admin/settings', aAuth, (req, res) => {
   const b = req.body || {}; const cur = S();
   setKV('settings', { ticketPrice: Math.max(100, Math.round(+b.ticketPrice || cur.ticketPrice)), targetDate: /^\d{4}-\d{2}-\d{2}$/.test(b.targetDate || '') ? b.targetDate : cur.targetDate, goal: Math.max(1, Math.round(+b.goal || cur.goal)), donateUrl: String(b.donateUrl ?? cur.donateUrl).slice(0, 500), whatsapp: String(b.whatsapp ?? cur.whatsapp).replace(/[^\d+]/g, '').slice(0, 20), orgName: cur.orgName, showRecent: b.showRecent !== undefined ? !!b.showRecent : cur.showRecent });
   if (b.smsUrl !== undefined) setKV('sms', { url: String(b.smsUrl).slice(0, 500) });
+  if (b.callUrl !== undefined) setKV('call', { url: String(b.callUrl).slice(0, 500) });
   statsCache.t = 0; res.json({ ok: true });
 });
 app.get('/api/admin/reminders', aAuth, (_, res) => res.json(db.prepare("SELECT r.*, m.box_no, m.first, m.last, m.phone FROM reminders r JOIN members m ON m.id=r.member_id ORDER BY r.id DESC LIMIT 300").all()));
@@ -298,6 +299,19 @@ app.get('/api/admin/reminders', aAuth, (_, res) => res.json(db.prepare("SELECT r
 function post(url, body, headers = {}) { return new Promise((resolve, reject) => { const u = new URL(url); const data = typeof body === 'string' ? body : JSON.stringify(body); const r = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'POST', headers: { 'Content-Type': typeof body === 'string' ? 'application/x-www-form-urlencoded' : 'application/json', 'Content-Length': Buffer.byteLength(data), ...headers } }, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => resolve({ status: x.statusCode, body: d })); }); r.on('error', reject); r.setTimeout(10000, () => r.destroy(new Error('timeout'))); r.write(data); r.end(); }); }
 async function sendMail(to, subject, html) { if (!process.env.RESEND_API_KEY || !to) return false; const r = await post('https://api.resend.com/emails', { from: process.env.MAIL_FROM || 'רבינו שלי <onboarding@resend.dev>', to: [to], subject, html }, { Authorization: 'Bearer ' + process.env.RESEND_API_KEY }); return r.status < 300; }
 function notifyAdmin(subject, text) { if (process.env.ADMIN_EMAIL) sendMail(process.env.ADMIN_EMAIL, subject, `<div dir="rtl" style="font-family:Arial">${text}</div>`).catch(() => { }); }
+// SMS and phone-call providers are connected the same way: an address with {phone} and {text} that we POST to.
+async function viaProvider(kind, phone, text) {
+  const tpl = getKV(kind).url; if (!tpl) return { status: 'queued', info: 'ממתין לחיבור ספק ' + (kind === 'sms' ? 'SMS' : 'שיחות') };
+  if (!/^https:\/\//i.test(tpl)) return { status: 'failed', info: 'כתובת הספק חייבת להתחיל ב-https' };
+  const r = await post(tpl.replace(/\{phone\}/g, encodeURIComponent(phone)).replace(/\{text\}/g, encodeURIComponent(text)), '');
+  // some providers answer 200 even when they refuse, so keep the start of the answer for the log
+  return { status: r.status < 300 ? 'sent' : 'failed', info: (r.status + ' ' + String(r.body || '').replace(/\s+/g, ' ')).slice(0, 140) };
+}
+app.post('/api/admin/reminders/test', aAuth, limit(10, 600000), async (req, res) => {
+  const kind = req.body?.kind === 'call' ? 'call' : 'sms', phone = phoneNorm(req.body?.phone); if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד לבדיקה');
+  if (!getKV(kind).url) return bad(res, 'קודם שומרים את כתובת הספק');
+  try { res.json(await viaProvider(kind, phone, 'בדיקה מרבינו שלי: בוקר טוב, הגיע הזמן לשקל של היום.')); } catch (e) { res.json({ status: 'failed', info: String(e.message).slice(0, 140) }); }
+});
 const reminderText = m => `${m.first}, בוקר טוב ☀️ הגיע הזמן לשקל של היום בקופה של רבינו (${m.prayer}). בזכותך עוד יהודי יזכה להגיע לאומן 🔥`;
 async function tickReminders() {
   const now = new Date(); const hm = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }); const dow = String(new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })).getDay()); const t = today();
@@ -307,7 +321,7 @@ async function tickReminders() {
     let status = 'queued', info = '';
     try {
       if (m.remind_channel === 'email') { status = (await sendMail(m.email, 'השקל של היום לרבינו 🔥', `<div dir="rtl" style="font-family:Arial;font-size:16px;line-height:1.7">${reminderText(m)}<br><br><a href="${process.env.BASE_URL || ''}/me">סימון "שמתי היום" ←</a></div>`)) ? 'sent' : 'queued'; if (status === 'queued') info = 'מייל לא מחובר'; }
-      else if (m.remind_channel === 'sms' && getKV('sms').url) { const url = getKV('sms').url.replace('{phone}', encodeURIComponent(m.phone)).replace('{text}', encodeURIComponent(reminderText(m))); const r = await post(url, ''); status = r.status < 300 ? 'sent' : 'failed'; info = String(r.status); }
+      else if (m.remind_channel === 'sms' || m.remind_channel === 'call') ({ status, info } = await viaProvider(m.remind_channel, m.phone, reminderText(m).replace(/[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/gu, '').trim()));
       else info = 'ממתין לחיבור ספק ' + ({ sms: 'SMS', whatsapp: 'וואטסאפ', call: 'שיחות' }[m.remind_channel] || '');
     } catch (e) { status = 'failed'; info = e.message.slice(0, 100); }
     db.prepare('INSERT OR IGNORE INTO reminders(member_id,channel,day,status,info) VALUES(?,?,?,?,?)').run(m.id, m.remind_channel, t, status, info);
