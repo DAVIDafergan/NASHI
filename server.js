@@ -1621,10 +1621,13 @@ async function ambassadorFlow(c, d) { // called after a donation is paid
     if (A.ambDonMail && t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`) }).catch(() => { });
   }
 }
+// at most 60 welcome SMS a day per campaign: the join form is public, and each message costs the organisation
+const ambSmsDay = new Map();
+const ambSmsGate = cid => { const d = new Date().toISOString().slice(0, 10), k = cid + ':' + d, n = ambSmsDay.get(k) || 0; if (ambSmsDay.size > 5000) ambSmsDay.clear(); if (n >= 60) { if (n === 60) { ambSmsDay.set(k, 61); logEvent('sms.error', { level: 'warn', cid, msg: 'נעצרה שליחת SMS לשגרירים חדשים להיום: יותר מ-60 הצטרפויות ביום' }); } return false; } ambSmsDay.set(k, n + 1); return true; };
 async function welcomeAmbassador(c, t) {
   const v = { name: first(t.name), campaign: c.title, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}` };
   if (t.phone && waOn(c)) await waSend(c, t.phone, waFill(waTpl(c, 'welcome'), v), 'ברוכים הבאים לשגריר');
-  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, v))).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
+  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c) && ambSmsGate(c.id)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, v))).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
 }
 function newTeam(c, { name, phone, email = '', goal = 0, descr = '', fromDonation = null }) {
   let slug = slugify(name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(c.id, slug)) slug += crypto.randomBytes(1).toString('hex');
