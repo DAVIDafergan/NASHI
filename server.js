@@ -366,7 +366,7 @@ async function sendVerify(uid) {
 app.get('/verify-email', (req, res) => { const t = String(req.query.t || ''); const u = t && db.prepare('SELECT id FROM users WHERE verify_token=?').get(t); if (!u) return res.redirect('/app#/?verified=0'); db.prepare("UPDATE users SET email_verified=1, verify_token='' WHERE id=?").run(u.id); setSid(res, u.id); res.redirect('/app#/?verified=1'); });
 app.post('/api/me/resend-verify', auth, limit(3, 600000), async (req, res) => { res.json({ ok: await sendVerify(req.user.id), mail: mail.enabled() }); });
 // ---- service agreement (signed before the first campaign) ----
-const PRICING_DEF = { smsPack: 69, smsPackQty: 800, smsCost: 0.05, mailCost: 0.002, mailCap: 10000, campaign: 790, monthly: 440, yearly: 0, vat: 'incl', payCampaignUrl: '', payMonthlyUrl: '', payYearlyUrl: '' };
+const PRICING_DEF = { smsPack: 69, smsPackQty: 1500, smsCost: 0.027, mailCost: 0.002, mailCap: 10000, campaign: 790, monthly: 440, yearly: 0, vat: 'incl', payCampaignUrl: '', payMonthlyUrl: '', payYearlyUrl: '' };
 // yearly: one payment for the whole year. 0 = not set by the admin, so it is simply twelve months.
 const pricing = () => { const p = { ...PRICING_DEF, ...getKV('pricing') }; p.yearlySet = +p.yearly > 0; if (!p.yearlySet) p.yearly = p.monthly * 12; return p; };
 // per-organization price set by the superadmin (null = regular price; 0 = free)
