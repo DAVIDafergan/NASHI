@@ -190,7 +190,7 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
     daily: q("SELECT date(created,'+3 hours') d, COUNT(*) n FROM members WHERE created>=datetime('now','-30 day') GROUP BY d ORDER BY d"),
     topRefs: q("SELECT m.box_no, m.first, m.last, m.city, COUNT(r.id) n FROM members m JOIN members r ON r.referred_by=m.id GROUP BY m.id ORDER BY n DESC LIMIT 10"),
     openPickups: g("SELECT COUNT(*) n FROM collections WHERE kind='pickup' AND status IN ('requested','scheduled')").n,
-    reminders: { email: !!process.env.RESEND_API_KEY, sms: !!getKV('sms').url, call: !!getKV('call').url, queued: g("SELECT COUNT(*) n FROM reminders WHERE status='queued' AND day=?", t).n, sent: g("SELECT COUNT(*) n FROM reminders WHERE status='sent' AND day=?", t).n }
+    reminders: { email: !!process.env.RESEND_API_KEY, sms: !!getKV('sms').url, call: !!getKV('call').url || !!(unseal(getKV('yemot').key) && getKV('yemot').switchId && getKV('yemot').templateId), queued: g("SELECT COUNT(*) n FROM reminders WHERE status='queued' AND day=?", t).n, sent: g("SELECT COUNT(*) n FROM reminders WHERE status='sent' AND day=?", t).n }
   });
 });
 const mFilter = (qs) => { const w = [], a = []; if (qs.q) { w.push("(first||' '||last LIKE ? OR phone LIKE ? OR street LIKE ? OR CAST(box_no AS TEXT)=?)"); const l = '%' + qs.q + '%'; a.push(l, l, l, qs.q); } if (qs.city) { w.push('city=?'); a.push(qs.city); } if (qs.region) { w.push('region=?'); a.push(qs.region); } if (qs.status) { w.push('box_status=?'); a.push(qs.status); } if (qs.courier) { w.push('courier=?'); a.push(qs.courier); } return { where: w.length ? 'WHERE ' + w.join(' AND ') : '', args: a }; };
@@ -299,8 +299,52 @@ app.get('/api/admin/reminders', aAuth, (_, res) => res.json(db.prepare("SELECT r
 function post(url, body, headers = {}) { return new Promise((resolve, reject) => { const u = new URL(url); const data = typeof body === 'string' ? body : JSON.stringify(body); const r = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'POST', headers: { 'Content-Type': typeof body === 'string' ? 'application/x-www-form-urlencoded' : 'application/json', 'Content-Length': Buffer.byteLength(data), ...headers } }, x => { let d = ''; x.on('data', c => d += c); x.on('end', () => resolve({ status: x.statusCode, body: d })); }); r.on('error', reject); r.setTimeout(10000, () => r.destroy(new Error('timeout'))); r.write(data); r.end(); }); }
 async function sendMail(to, subject, html) { if (!process.env.RESEND_API_KEY || !to) return false; const r = await post('https://api.resend.com/emails', { from: process.env.MAIL_FROM || 'רבינו שלי <onboarding@resend.dev>', to: [to], subject, html }, { Authorization: 'Bearer ' + process.env.RESEND_API_KEY }); return r.status < 300; }
 function notifyAdmin(subject, text) { if (process.env.ADMIN_EMAIL) sendMail(process.env.ADMIN_EMAIL, subject, `<div dir="rtl" style="font-family:Arial">${text}</div>`).catch(() => { }); }
+// ---- Yemot HaMashiach: phone-call reminders through their REST API ----
+// The office pastes an API key in the settings. It is kept encrypted and never sent back to the browser.
+const kvKey = crypto.createHash('sha256').update('kv:' + SECRET).digest();
+const seal = v => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', kvKey, iv); const ct = Buffer.concat([c.update(String(v), 'utf8'), c.final()]); return Buffer.concat([iv, c.getAuthTag(), ct]).toString('base64'); };
+const unseal = v => { try { const b = Buffer.from(String(v || ''), 'base64'), d = crypto.createDecipheriv('aes-256-gcm', kvKey, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'); } catch { return ''; } };
+const YM_BASE = 'https://rest.yemot.co.il/api/v1';
+const ymCfg = () => { const k = getKV('yemot'); return { key: unseal(k.key), switchId: k.switchId || '', templateId: k.templateId || '', tts: k.tts !== false }; };
+function ymGet(pathq, cfg, withSwitch) {
+  return new Promise((resolve, reject) => { const u = new URL(YM_BASE + pathq); const h = { Authorization: 'Bearer ' + cfg.key, Accept: 'application/json' }; if (withSwitch) h['switch-id'] = cfg.switchId;
+    const r = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: 'GET', headers: h }, x => { let d = ''; x.on('data', c => { if (d.length < 200000) d += c; }); x.on('end', () => { let j = null; try { j = JSON.parse(d); } catch { } resolve({ status: x.statusCode, json: j, text: d }); }); });
+    r.on('error', reject); r.setTimeout(12000, () => r.destroy(new Error('timeout'))); r.end(); });
+}
+// their answers are HTTP 200 even on refusal, so read responseStatus and the error text
+const ymErr = r => { const j = r.json || {}; if (r.status >= 300) return (j.error && (j.error.message || j.error.code)) || j.message || ('HTTP ' + r.status); if (j.responseStatus && j.responseStatus !== 'OK') return j.message || j.responseStatus; return ''; };
+const ymFind = (j, key) => { const out = []; (function w(v) { if (!v || typeof v !== 'object') return; if (Array.isArray(v)) return v.forEach(w); if (v[key] !== undefined && typeof v[key] !== 'object') out.push(v); Object.values(v).forEach(w); })(j); return out; };
+async function ymCall(phone, text) {
+  const c = ymCfg(); if (!c.key || !c.switchId || !c.templateId) return { status: 'queued', info: 'חיבור ימות המשיח לא הושלם: חסרים מפתח, מערכת או תבנית' };
+  const q = new URLSearchParams({ templateId: c.templateId, phones: phone }); if (c.tts) { q.set('ttsMode', '1'); q.set('ttsMessage', text); }
+  const r = await ymGet('/switch/RunCampaign?' + q, c, true), e = ymErr(r), j = r.json || {};
+  return e ? { status: 'failed', info: ('ימות המשיח: ' + e).slice(0, 140) } : { status: 'sent', info: ('ימות המשיח: קמפיין ' + (j.campaignId || '') + (j.customerUnits !== undefined ? ' · נשארו ' + j.customerUnits + ' יחידות' : '')).slice(0, 140) };
+}
+app.get('/api/admin/yemot', aAuth, (_, res) => { const k = getKV('yemot'); res.json({ hasKey: !!unseal(k.key), switchId: k.switchId || '', templateId: k.templateId || '', tts: k.tts !== false }); });
+app.put('/api/admin/yemot', aAuth, (req, res) => {
+  const b = req.body || {}, k = getKV('yemot'); const key = String(b.key || '').trim();
+  if (key) { if (key.length < 16 || key.length > 400 || /\s/.test(key)) return bad(res, 'המפתח לא נראה תקין'); k.key = seal(key); }
+  if (b.clear) delete k.key;
+  if (b.switchId !== undefined) k.switchId = String(b.switchId).replace(/[^\w-]/g, '').slice(0, 80);
+  if (b.templateId !== undefined) k.templateId = String(b.templateId).replace(/\D/g, '').slice(0, 12);
+  if (b.tts !== undefined) k.tts = !!b.tts;
+  setKV('yemot', k); res.json({ ok: true });
+});
+// looks at the account with the saved key: which systems and which campaign templates it has
+app.post('/api/admin/yemot/check', aAuth, limit(20, 600000), async (req, res) => {
+  const c = ymCfg(); if (!c.key) return bad(res, 'קודם שומרים מפתח API');
+  try {
+    const sw = await ymGet('/switches/search', c, false), e1 = ymErr(sw); if (e1) return res.json({ ok: false, step: 'systems', error: e1 });
+    const systems = ymFind(sw.json, 'uuid').map(x => ({ id: String(x.uuid), name: String(x.name || x.number || x.did || x.title || x.uuid).slice(0, 60) })).slice(0, 30);
+    const sid = c.switchId && systems.some(x => x.id === c.switchId) ? c.switchId : (systems.length === 1 ? systems[0].id : '');
+    let templates = [], tErr = '';
+    if (sid) { const t = await ymGet('/switch/GetTemplates', { ...c, switchId: sid }, true); tErr = ymErr(t); if (!tErr) templates = ymFind(t.json, 'templateId').map(x => ({ id: String(x.templateId), name: String(x.description || '').slice(0, 60) })).slice(0, 60); }
+    res.json({ ok: true, systems, switchId: sid, templates, templatesError: tErr });
+  } catch (e) { res.json({ ok: false, step: 'network', error: String(e.message).slice(0, 140) }); }
+});
 // SMS and phone-call providers are connected the same way: an address with {phone} and {text} that we POST to.
 async function viaProvider(kind, phone, text) {
+  if (kind === 'call' && unseal(getKV('yemot').key)) return ymCall(phone, text);
   const tpl = getKV(kind).url; if (!tpl) return { status: 'queued', info: 'ממתין לחיבור ספק ' + (kind === 'sms' ? 'SMS' : 'שיחות') };
   if (!/^https:\/\//i.test(tpl)) return { status: 'failed', info: 'כתובת הספק חייבת להתחיל ב-https' };
   const r = await post(tpl.replace(/\{phone\}/g, encodeURIComponent(phone)).replace(/\{text\}/g, encodeURIComponent(text)), '');
@@ -309,7 +353,7 @@ async function viaProvider(kind, phone, text) {
 }
 app.post('/api/admin/reminders/test', aAuth, limit(10, 600000), async (req, res) => {
   const kind = req.body?.kind === 'call' ? 'call' : 'sms', phone = phoneNorm(req.body?.phone); if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד לבדיקה');
-  if (!getKV(kind).url) return bad(res, 'קודם שומרים את כתובת הספק');
+  if (!getKV(kind).url && !(kind === 'call' && unseal(getKV('yemot').key))) return bad(res, 'קודם שומרים את כתובת הספק');
   try { res.json(await viaProvider(kind, phone, 'בדיקה מרבינו שלי: בוקר טוב, הגיע הזמן לשקל של היום.')); } catch (e) { res.json({ status: 'failed', info: String(e.message).slice(0, 140) }); }
 });
 const reminderText = m => `${m.first}, בוקר טוב ☀️ הגיע הזמן לשקל של היום בקופה של רבינו (${m.prayer}). בזכותך עוד יהודי יזכה להגיע לאומן 🔥`;
