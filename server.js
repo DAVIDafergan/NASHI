@@ -170,8 +170,15 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
   const g = (sql, ...a) => db.prepare(sql).get(...a);
   const collected = g("SELECT COALESCE(SUM(amount_actual),0) s, COUNT(*) n FROM collections WHERE (kind='pickup' AND status='collected') OR (kind='donation' AND status='paid')");
   const reported = g("SELECT COALESCE(SUM(amount_est),0) s, COUNT(*) n FROM collections WHERE kind='donation' AND status='reported'");
-  const owed = q("SELECT * FROM members WHERE box_status!='cancelled'").reduce((a, m) => a + boxState(m).balance, 0);
+  const active = q("SELECT * FROM members WHERE box_status!='cancelled'"), open = new Set(q("SELECT member_id FROM collections WHERE kind='pickup' AND status IN ('requested','scheduled')").map(r => r.member_id));
+  let owed = 0; const ripe = []; for (const m of active) { const b = balOf(m, t); owed += b; if (b >= MIN_EMPTY && m.box_status === 'delivered' && !open.has(m.id)) ripe.push({ id: m.id, box_no: m.box_no, name: m.first + ' ' + m.last, city: m.city, phone: m.phone, balance: b }); }
+  ripe.sort((a, b) => b.balance - a.balance);
+  const feed = q("SELECT 'join' k, id mid, box_no, first||' '||last name, city, amount n, source info, created at FROM members ORDER BY id DESC LIMIT 12")
+    .concat(q("SELECT c.kind||':'||c.status k, m.id mid, m.box_no, m.first||' '||m.last name, m.city, COALESCE(NULLIF(c.amount_actual,0),c.amount_est) n, c.kavana info, COALESCE(NULLIF(c.done_at,''),c.created) at FROM collections c JOIN members m ON m.id=c.member_id ORDER BY c.id DESC LIMIT 12"))
+    .sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 9);
   res.json({
+    attention: { waiting: q("SELECT id, box_no, first||' '||last name, city, created FROM members WHERE box_status='new' AND created<datetime('now','-3 day') ORDER BY id LIMIT 6"), waitingN: g("SELECT COUNT(*) n FROM members WHERE box_status='new' AND created<datetime('now','-3 day')").n, ripe: ripe.slice(0, 6), ripeN: ripe.length, ripeSum: ripe.reduce((a, r) => a + r.balance, 0), noAddress: g("SELECT COUNT(*) n FROM members WHERE box_status IN ('new','assigned') AND (street='' OR city='')").n },
+    feed, prevWeekSignups: g("SELECT COUNT(*) n FROM members WHERE created>=datetime('now','-14 day') AND created<datetime('now','-7 day')").n,
     stats: st, settings: s, today: t,
     totals: { members: g('SELECT COUNT(*) n FROM members').n, cancelled: g("SELECT COUNT(*) n FROM members WHERE box_status='cancelled'").n, todaySignups: g("SELECT COUNT(*) n FROM members WHERE date(created,'+3 hours')=?", t).n, weekSignups: g("SELECT COUNT(*) n FROM members WHERE created>=datetime('now','-7 day')").n, avgAmount: g("SELECT COALESCE(AVG(amount),0) a FROM members WHERE box_status!='cancelled'").a, checkinsToday: g('SELECT COUNT(*) n FROM checkins WHERE day=?', t).n, inBoxes: owed, collected: collected.s, collectedN: collected.n, reported: reported.s, reportedN: reported.n, referred: g('SELECT COUNT(*) n FROM members WHERE referred_by IS NOT NULL').n },
     status: q("SELECT box_status k, COUNT(*) n FROM members GROUP BY box_status"),
@@ -187,13 +194,66 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
   });
 });
 const mFilter = (qs) => { const w = [], a = []; if (qs.q) { w.push("(first||' '||last LIKE ? OR phone LIKE ? OR street LIKE ? OR CAST(box_no AS TEXT)=?)"); const l = '%' + qs.q + '%'; a.push(l, l, l, qs.q); } if (qs.city) { w.push('city=?'); a.push(qs.city); } if (qs.region) { w.push('region=?'); a.push(qs.region); } if (qs.status) { w.push('box_status=?'); a.push(qs.status); } if (qs.courier) { w.push('courier=?'); a.push(qs.courier); } return { where: w.length ? 'WHERE ' + w.join(' AND ') : '', args: a }; };
-app.get('/api/admin/members', aAuth, (req, res) => { const { where, args } = mFilter(req.query); res.json(db.prepare(`SELECT id,box_no,first,last,phone,email,street,house,apt,city,region,amount,prayer,start_date,box_status,courier,delivered_at,remind_channel,remind_time,notes,created,(SELECT COUNT(*) FROM members r WHERE r.referred_by=members.id) refs FROM members ${where} ORDER BY id DESC LIMIT 2000`).all(...args)); });
+app.get('/api/admin/members', aAuth, (req, res) => { const { where, args } = mFilter(req.query); const t = today(); res.json(db.prepare(`SELECT id,box_no,first,last,phone,email,street,house,apt,city,region,amount,prayer,start_date,last_empty,box_status,courier,delivered_at,remind_channel,remind_time,notes,source,created,(SELECT COUNT(*) FROM members r WHERE r.referred_by=members.id) refs FROM members ${where} ORDER BY id DESC LIMIT 2000`).all(...args).map(m => ({ ...m, balance: m.box_status === 'cancelled' ? 0 : balOf(m, t) }))); });
 const STATUSES = ['new', 'assigned', 'out', 'delivered', 'cancelled'];
+const CHANNELS = ['sms', 'whatsapp', 'email', 'call', 'none'];
+const MAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !isNaN(Date.parse(s));
+const newPin = () => String(crypto.randomInt(0, 10000)).padStart(4, '0');
+// what should be in the box now, without reading the check-ins
+const balOf = (m, t = today()) => (m.last_empty && m.last_empty >= m.start_date ? mornings(addDay(m.last_empty, 1), t) : mornings(m.start_date, t)) * m.amount;
+// A member added by the office. Only a name and a mobile number are required; the personal code is made here and shown once.
+function adminAdd(b) {
+  b = b || {}; const str = (v, n) => String(v ?? '').trim().slice(0, n);
+  let first = str(b.first, 40), last = str(b.last, 40); if (!last && /\s/.test(first)) { const p = first.split(/\s+/); first = p.shift(); last = p.join(' ').slice(0, 40); }
+  const phone = phoneNorm(b.phone), email = str(b.email, 120).toLowerCase(), name = (first + ' ' + last).trim();
+  if (first.length < 2) return { error: 'חסר שם', name };
+  if (!/^05\d{8}$/.test(phone)) return { error: 'מספר הנייד לא תקין', name };
+  if (email && !MAIL_OK.test(email)) return { error: 'כתובת המייל לא תקינה', name };
+  const dup = db.prepare('SELECT box_no FROM members WHERE phone=?').get(phone); if (dup) return { error: `המספר כבר רשום, קופה #${dup.box_no}`, name, dup: dup.box_no };
+  const city = str(b.city, 60), c = city ? CITY.find(city) : null, amount = Math.min(100, Math.max(1, Math.round(+b.amount || 1)));
+  const st = STATUSES.includes(b.box_status) ? b.box_status : 'new', ch = CHANNELS.includes(b.remind_channel) ? b.remind_channel : 'none';
+  const start = isDay(b.start_date) && b.start_date <= today() ? b.start_date : today(), pin = newPin();
+  const boxNo = (db.prepare('SELECT MAX(box_no) m FROM members').get().m || 0) + 1;
+  let code; do code = crypto.randomBytes(4).toString('base64url').replace(/[-_]/g, 'x').slice(0, 6); while (db.prepare('SELECT 1 FROM members WHERE ref_code=?').get(code));
+  const r = db.prepare('INSERT INTO members(box_no,first,last,phone,email,street,house,apt,city,region,lat,lng,notes,pin,amount,prayer,start_date,box_status,delivered_at,remind_channel,remind_time,ref_code,public,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    .run(boxNo, first, last, phone, email, str(b.street, 80), str(b.house, 10), str(b.apt, 10), c ? c.name : city, c ? c.region : 'אחר', c?.lat ?? null, c?.lng ?? null, str(b.notes, 500), hashPw(pin), amount, str(b.prayer, 40) || 'ויברך דוד', start, st, st === 'delivered' ? new Date().toISOString() : '', ch, /^\d{2}:\d{2}$/.test(b.remind_time || '') ? b.remind_time : '07:30', code, b.public ? 1 : 0, 'ניהול');
+  statsCache.t = 0; return { ok: true, id: r.lastInsertRowid, box_no: boxNo, pin, name, phone };
+}
+app.post('/api/admin/members', aAuth, (req, res) => { const r = adminAdd(req.body); if (r.error) return bad(res, r.error, r.dup ? 409 : 400); res.json(r); });
+app.post('/api/admin/members/import', aAuth, (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows.slice(0, 300) : []; if (!rows.length) return bad(res, 'אין שורות להוספה');
+  const out = db.transaction(() => rows.map(adminAdd))(); res.json({ ok: true, added: out.filter(r => r.ok).length, results: out });
+});
+app.get('/api/admin/members/:id', aAuth, (req, res) => {
+  const m = db.prepare('SELECT * FROM members WHERE id=?').get(req.params.id); if (!m) return bad(res, 'not found', 404);
+  const { pin, ...pub } = m; const by = m.referred_by ? db.prepare('SELECT box_no, first, last FROM members WHERE id=?').get(m.referred_by) : null;
+  res.json({ member: pub, box: boxState(m), referredBy: by, refs: db.prepare('SELECT box_no, first, last, city FROM members WHERE referred_by=? ORDER BY id DESC LIMIT 30').all(m.id),
+    collections: db.prepare('SELECT * FROM collections WHERE member_id=? ORDER BY id DESC LIMIT 30').all(m.id), reminders: db.prepare('SELECT day, channel, status, info FROM reminders WHERE member_id=? ORDER BY id DESC LIMIT 10').all(m.id) });
+});
 app.patch('/api/admin/members/:id', aAuth, (req, res) => {
   const m = db.prepare('SELECT * FROM members WHERE id=?').get(req.params.id); if (!m) return bad(res, 'not found', 404); const b = req.body || {};
+  const str = (k, n) => b[k] !== undefined ? String(b[k] ?? '').trim().slice(0, n) : m[k];
   const st = STATUSES.includes(b.box_status) ? b.box_status : m.box_status;
-  db.prepare('UPDATE members SET box_status=?, courier=?, notes=?, delivered_at=? WHERE id=?').run(st, b.courier !== undefined ? String(b.courier).slice(0, 60) : m.courier, b.notes !== undefined ? String(b.notes).slice(0, 500) : m.notes, st === 'delivered' && m.box_status !== 'delivered' ? new Date().toISOString() : m.delivered_at, m.id);
+  const first = str('first', 40), phone = b.phone !== undefined ? phoneNorm(b.phone) : m.phone, email = str('email', 120).toLowerCase();
+  if (first.length < 2) return bad(res, 'חסר שם פרטי'); if (!/^05\d{8}$/.test(phone)) return bad(res, 'מספר הנייד לא תקין'); if (email && !MAIL_OK.test(email)) return bad(res, 'כתובת המייל לא תקינה');
+  if (phone !== m.phone && db.prepare('SELECT 1 FROM members WHERE phone=? AND id<>?').get(phone, m.id)) return bad(res, 'המספר הזה כבר רשום אצל חבר אחר', 409);
+  const city = str('city', 60), c = b.city !== undefined ? CITY.find(city) : null;
+  db.prepare('UPDATE members SET first=?, last=?, phone=?, email=?, street=?, house=?, apt=?, city=?, region=?, lat=?, lng=?, amount=?, prayer=?, start_date=?, remind_channel=?, remind_time=?, box_status=?, courier=?, notes=?, delivered_at=? WHERE id=?')
+    .run(first, str('last', 40), phone, email, str('street', 80), str('house', 10), str('apt', 10), b.city !== undefined ? (c ? c.name : city) : m.city, b.city !== undefined ? (c ? c.region : 'אחר') : m.region, b.city !== undefined ? (c?.lat ?? null) : m.lat, b.city !== undefined ? (c?.lng ?? null) : m.lng,
+      b.amount !== undefined ? Math.min(100, Math.max(1, Math.round(+b.amount || 1))) : m.amount, str('prayer', 40) || m.prayer, isDay(b.start_date) && b.start_date <= today() ? b.start_date : m.start_date, CHANNELS.includes(b.remind_channel) ? b.remind_channel : m.remind_channel, /^\d{2}:\d{2}$/.test(b.remind_time || '') ? b.remind_time : m.remind_time,
+      st, str('courier', 60), str('notes', 500), st === 'delivered' && m.box_status !== 'delivered' ? new Date().toISOString() : m.delivered_at, m.id);
   statsCache.t = 0; res.json({ ok: true });
+});
+// a new personal code, shown once to the office so they can pass it on
+app.post('/api/admin/members/:id/pin', aAuth, (req, res) => { const m = db.prepare('SELECT id FROM members WHERE id=?').get(req.params.id); if (!m) return bad(res, 'not found', 404); const pin = newPin(); db.prepare('UPDATE members SET pin=? WHERE id=?').run(hashPw(pin), m.id); res.json({ ok: true, pin }); });
+// money that was collected from the box by hand
+app.post('/api/admin/members/:id/collect', aAuth, (req, res) => {
+  const m = db.prepare('SELECT * FROM members WHERE id=?').get(req.params.id); if (!m) return bad(res, 'not found', 404);
+  const amt = Math.round(+req.body?.amount || 0); if (amt < 1 || amt > 100000) return bad(res, 'נא להזין סכום');
+  db.transaction(() => { db.prepare("INSERT INTO collections(member_id,kind,amount_est,amount_actual,status,note,done_at) VALUES(?,?,?,?,'collected',?,datetime('now'))").run(m.id, 'pickup', balOf(m), amt, String(req.body?.note || '').slice(0, 200));
+    db.prepare("UPDATE collections SET status='cancelled' WHERE member_id=? AND kind='pickup' AND status IN ('requested','scheduled')").run(m.id); db.prepare('UPDATE members SET last_empty=? WHERE id=?').run(today(), m.id); })();
+  res.json({ ok: true });
 });
 app.post('/api/admin/members/bulk', aAuth, (req, res) => {
   const ids = (req.body?.ids || []).map(Number).filter(Boolean).slice(0, 2000); const b = req.body || {};
