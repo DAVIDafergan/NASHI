@@ -268,11 +268,22 @@ const countMsg = (cid, ch, n = 1, units = n) => { try { if (cid) db.prepare("INS
 const smsUnits = t => { const s = String(t || ''), plain = /^[\x20-\x7E\n\r]*$/.test(s), one = plain ? 160 : 70, part = plain ? 153 : 67; return s.length <= one ? 1 : Math.ceil(s.length / part); };
 const usedOf = (cid, ch) => db.prepare('SELECT COALESCE(SUM(n),0) n, COALESCE(SUM(units),0) u FROM msg_usage WHERE campaign_id=? AND ch=?').get(cid, ch);
 // SMS allowance: the packs the campaign bought (or was given). A campaign we opened by hand before packs existed gets one pack's worth.
-const smsState = c => { const packs = db.prepare('SELECT COALESCE(SUM(qty),0) q, COUNT(*) k FROM sms_packs WHERE campaign_id=?').get(c.id); const sub = subOn(c.user_id), byHand = !!(J(c.settings).msg || {}).sms;
-  const quota = packs.k ? packs.q : (byHand && !sub ? pricing().smsPackQty : 0); const used = usedOf(c.id, 'sms').u; const packLeft = Math.max(0, quota - used);
-  // the subscription's monthly allowance is shared by all the organisation's campaigns and starts again every calendar month
-  const mQuota = sub ? pricing().subSmsQty : 0; const mUsed = sub ? db.prepare("SELECT COALESCE(SUM(m.units),0) u FROM msg_usage m JOIN campaigns c ON c.id=m.campaign_id WHERE c.user_id=? AND m.ch='smsm' AND m.day>=date('now','start of month')").get(c.user_id).u : 0; const mLeft = Math.max(0, mQuota - mUsed);
-  return { quota, used, packLeft, packs: packs.k, sub, monthQuota: mQuota, monthUsed: mUsed, monthLeft: mLeft, left: packLeft + mLeft }; };
+for (const col of ['user_id INTEGER']) { try { db.exec('ALTER TABLE sms_packs ADD COLUMN ' + col); } catch { } }
+try { db.exec('UPDATE sms_packs SET user_id=(SELECT user_id FROM campaigns WHERE campaigns.id=sms_packs.campaign_id) WHERE user_id IS NULL AND campaign_id IS NOT NULL'); } catch { }
+try { db.exec('ALTER TABLE payments ADD COLUMN qty INTEGER DEFAULT 0'); } catch { }
+// usage that belongs to the organisation and not to one campaign (mailing to all donors) is kept under campaign_id = -organisation
+const orgSms = uid => {
+  const packs = db.prepare('SELECT COALESCE(SUM(qty),0) q, COUNT(*) k FROM sms_packs WHERE user_id=?').get(uid); const sub = subOn(uid);
+  // a campaign we opened by hand before packs existed is worth one basic pack, never unlimited
+  const byHand = !packs.k && !sub && db.prepare('SELECT settings FROM campaigns WHERE user_id=?').all(uid).some(r => (J(r.settings).msg || {}).sms === true);
+  const quota = packs.k ? packs.q : (byHand ? pricing().smsPackQty : 0);
+  const used = db.prepare("SELECT COALESCE(SUM(m.units),0) u FROM msg_usage m LEFT JOIN campaigns c ON c.id=m.campaign_id WHERE m.ch='sms' AND (c.user_id=? OR m.campaign_id=?)").get(uid, -uid).u; const packLeft = Math.max(0, quota - used);
+  const mQuota = sub ? pricing().subSmsQty : 0; const mUsed = sub ? db.prepare("SELECT COALESCE(SUM(m.units),0) u FROM msg_usage m LEFT JOIN campaigns c ON c.id=m.campaign_id WHERE m.ch='smsm' AND (c.user_id=? OR m.campaign_id=?) AND m.day>=date('now','start of month')").get(uid, -uid).u : 0; const mLeft = Math.max(0, mQuota - mUsed);
+  return { quota, used, packLeft, packs: packs.k, sub, monthQuota: mQuota, monthUsed: mUsed, monthLeft: mLeft, left: packLeft + mLeft, open: sub || packs.k > 0 || byHand };
+};
+const smsState = c => orgSms(c.user_id);
+// mailing to all the organisation's donors: a monthly ceiling that comes with the subscription
+const orgMail = uid => { const cap = pricing().subMailCap; const used = db.prepare("SELECT COALESCE(SUM(n),0) n FROM msg_usage WHERE campaign_id=? AND ch='email' AND day>=date('now','start of month')").get(-uid).n; return { cap, used, left: cap ? Math.max(0, cap - used) : Infinity }; };
 const mailState = c => { const cap = pricing().mailCap, used = usedOf(c.id, 'email').n; return { cap, used, left: cap ? Math.max(0, cap - used) : Infinity }; };
 // the one way a campaign sends an SMS: allowance checked, message sent, parts counted
 async function smsFor(c, phone, text) { const u = smsUnits(text), st = smsState(c); const from = st.monthLeft >= u ? 'smsm' : st.packLeft >= u ? 'sms' : ''; if (!from) throw new Error(st.sub ? 'החבילה החודשית של המנוי נגמרה' : 'חבילת ה-SMS של הקמפיין נגמרה'); await sendSms(getKV('msg').sms || {}, phone, text); countMsg(c.id, from, 1, u); return true; }
@@ -372,9 +383,9 @@ async function sendVerify(uid) {
 app.get('/verify-email', (req, res) => { const t = String(req.query.t || ''); const u = t && db.prepare('SELECT id FROM users WHERE verify_token=?').get(t); if (!u) return res.redirect('/app#/?verified=0'); db.prepare("UPDATE users SET email_verified=1, verify_token='' WHERE id=?").run(u.id); setSid(res, u.id); res.redirect('/app#/?verified=1'); });
 app.post('/api/me/resend-verify', auth, limit(3, 600000), async (req, res) => { res.json({ ok: await sendVerify(req.user.id), mail: mail.enabled() }); });
 // ---- service agreement (signed before the first campaign) ----
-const PRICING_DEF = { smsPack: 69, smsPackQty: 1500, smsCost: 0.027, smsMarkup: 50, mailCost: 0.002, mailCap: 10000, campaign: 790, monthly: 440, yearly: 0, vat: 'incl', payCampaignUrl: '', payMonthlyUrl: '', payYearlyUrl: '' };
+const PRICING_DEF = { smsPack: 69, smsPack2: 129, smsPack3: 249, subMailCap: 5000, smsPackQty: 1500, smsCost: 0.027, smsMarkup: 50, mailCost: 0.002, mailCap: 10000, campaign: 790, monthly: 440, yearly: 0, vat: 'incl', payCampaignUrl: '', payMonthlyUrl: '', payYearlyUrl: '' };
 // yearly: one payment for the whole year. 0 = not set by the admin, so it is simply twelve months.
-const pricing = () => { const p = { ...PRICING_DEF, ...getKV('pricing') }; if (p.smsMarkup > 0 && p.smsCost > 0) { const net = p.vat === 'plus' ? p.smsPack : p.smsPack / 1.18; p.smsPackQty = Math.max(10, Math.floor(net / (p.smsCost * (1 + p.smsMarkup / 100)) / 10) * 10); p.smsAuto = true; } if (p.subSmsQty === undefined || p.subSmsQty === null || p.subSmsQty === '') p.subSmsQty = p.smsPackQty; p.subSmsQty = Math.max(0, Math.round(+p.subSmsQty || 0)); p.yearlySet = +p.yearly > 0; if (!p.yearlySet) p.yearly = p.monthly * 12; return p; };
+const pricing = () => { const p = { ...PRICING_DEF, ...getKV('pricing') }; if (p.smsMarkup > 0 && p.smsCost > 0) { const net = p.vat === 'plus' ? p.smsPack : p.smsPack / 1.18; p.smsPackQty = Math.max(10, Math.floor(net / (p.smsCost * (1 + p.smsMarkup / 100)) / 10) * 10); p.smsAuto = true; } if (p.subSmsQty === undefined || p.subSmsQty === null || p.subSmsQty === '') p.subSmsQty = p.smsPackQty; p.subSmsQty = Math.max(0, Math.round(+p.subSmsQty || 0)); { const net = v => p.vat === 'plus' ? v : v / 1.18, auto = p.smsMarkup > 0 && p.smsCost > 0; p.packs = [p.smsPack, p.smsPack2, p.smsPack3].map((pr, i) => ({ k: i + 1, price: Math.max(0, Math.round(+pr || 0)) })).filter(x => x.price > 0).map(x => ({ ...x, qty: auto ? Math.max(10, Math.floor(net(x.price) / (p.smsCost * (1 + p.smsMarkup / 100)) / 10) * 10) : Math.max(1, Math.round(p.smsPackQty * x.price / (p.smsPack || x.price))) })); } p.yearlySet = +p.yearly > 0; if (!p.yearlySet) p.yearly = p.monthly * 12; return p; };
 // per-organization price set by the superadmin (null = regular price; 0 = free)
 const pricingFor = uid => { const p = pricing(); const u = uid ? db.prepare('SELECT price_campaign,price_monthly FROM users WHERE id=?').get(uid) : null; if (u?.price_campaign != null) p.campaign = u.price_campaign; if (u?.price_monthly != null) { p.monthly = u.price_monthly; p.yearly = u.price_monthly * 12; } p.custom = u?.price_campaign != null || u?.price_monthly != null; return p; };
 app.get('/api/pricing', (_, res) => { const p = pricing(); res.json({ campaign: p.campaign, monthly: p.monthly, yearly: p.yearly, vat: p.vat }); });
@@ -428,7 +439,7 @@ app.get('/api/billing', auth, (req, res) => {
   const c = cid ? db.prepare('SELECT id,title,paid,user_id,settings FROM campaigns WHERE id=?').get(cid) : null; if (c && c.user_id !== req.user.id && req.user.role !== 'admin') return bad(res, 'not found', 404);
   const ct = db.prepare('SELECT id,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id);
   const fill = (url, amount) => String(url || '').replace(/\{(amount|campaign|org|email)\}/g, (_, k) => encodeURIComponent(k === 'amount' ? amount : k === 'campaign' ? (c?.title || '') : k === 'org' ? (req.user.org || '') : req.user.email));
-  res.json({ card: billOn(), pricing: { campaign: p.campaign, monthly: p.monthly, yearly: p.yearly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly), yearly: fill(p.payYearlyUrl, p.yearly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', donorsUntil: od.plan_until || '', donorsActive: donorsActive(od), sub: subInfo(req.user.oid), history: db.prepare("SELECT kind,amount,approved_at,note FROM payments WHERE user_id=? AND status='approved' AND kind IN ('monthly','yearly') ORDER BY id DESC LIMIT 24").all(req.user.oid), campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
+  res.json({ card: billOn(), msg: { packs: p.packs, subSmsQty: p.subSmsQty, subMailCap: p.subMailCap, mailCap: p.mailCap }, pricing: { campaign: p.campaign, monthly: p.monthly, yearly: p.yearly, vat: p.vat, custom: p.custom }, links: { campaign: fill(p.payCampaignUrl, p.campaign), monthly: fill(p.payMonthlyUrl, p.monthly), yearly: fill(p.payYearlyUrl, p.yearly) }, plan: u.plan, planUntil: u.plan_until, planActive: c ? planCovers(u, c) : planActive(u), planOtherOrg: !!(c && planActive(u) && !planCovers(u, c)), planOrg: u.plan_org || '', donorsUntil: od.plan_until || '', donorsActive: donorsActive(od), sub: subInfo(req.user.oid), history: db.prepare("SELECT kind,amount,approved_at,note FROM payments WHERE user_id=? AND status='approved' AND kind IN ('monthly','yearly') ORDER BY id DESC LIMIT 24").all(req.user.oid), campaignPaid: !!c?.paid || p.campaign === 0, contract: ct || null, pending: db.prepare("SELECT id,kind,amount,campaign_id,created FROM payments WHERE user_id=? AND status='pending' AND ref!='SUMIT' ORDER BY id DESC").all(req.user.id) });
 });
 // how the plan is being paid: month by month on a saved card, or one payment for the year
 function subInfo(uid) { const k = getKV('sub:' + uid); const months = +(getKV('billing').months ?? 12) || 12;
@@ -659,13 +670,14 @@ app.post('/api/dbook/send', auth, needDonors, limit(6, 864e5), async (req, res) 
   if (!mail.enabled()) return bad(res, 'שליחת מיילים עדיין לא מופעלת במערכת');
   const { rows, x, out } = donorAudience(req.user.oid); const list = rows.filter(d => seg[1](d, x) && d.email && !out.has(d.k));
   if (!list.length) return bad(res, 'בקבוצה הזו אין תורמים עם כתובת מייל'); if (list.length > 2000) return bad(res, 'עד 2,000 נמענים בשליחה אחת');
+  if (!b.test) { const om = orgMail(req.user.oid); if (list.length > om.left) return bad(res, `נשארו לכם ${om.left.toLocaleString('he-IL')} מיילים בדיוור החודש (מתוך ${om.cap.toLocaleString('he-IL')}), והשליחה הזו היא ל-${list.length.toLocaleString('he-IL')} נמענים. אפשר לבחור קבוצה קטנה יותר או לפנות אלינו להגדלה`, 402); }
   const o = db.prepare('SELECT org_name,org,email FROM users WHERE id=?').get(req.user.oid) || {}, org = o.org_name || o.org || '';
   if (b.test) { const me = req.user.email, d = list[0]; const r = await mail.send({ to: me, subject: '[בדיקה] ' + fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); return res.json({ ok: r.ok, test: true, to: me }); }
   const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(NULL,?,?,?,?,?)').run(req.user.id, 'donors', b.segment, subject + '\n' + text, list.length);
   ev(req, 'donors.mail', { msg: `דיוור ל-${list.length} תורמים · ${seg[0]}` });
   res.json({ ok: true, queued: list.length });
   let sent = 0, failed = 0;
-  for (const d of list) { try { const r = await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); r.ok ? sent++ : failed++; } catch { failed++; } await new Promise(z => setTimeout(z, 150)); }
+  for (const d of list) { try { const r = await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); if (r.ok) { sent++; countMsg(-req.user.oid, 'email', 1, 1); } else failed++; } catch { failed++; } await new Promise(z => setTimeout(z, 150)); }
   db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
 });
 try { db.exec("CREATE TABLE IF NOT EXISTS dmail_design(org INTEGER PRIMARY KEY, cfg TEXT DEFAULT '{}')"); } catch { }
@@ -780,7 +792,7 @@ async function dautoRun() {
       const u = db.prepare('SELECT * FROM users WHERE id=?').get(row.org); if (!u || u.blocked || !planActive(u)) continue;
       const { rows, out } = donorAudience(row.org), org = u.org_name || u.org || '', can = d => d.email && !out.has(d.k); let budget = 300;
       const go = async (kind, d, ref, subject, text) => { if (budget <= 0 || !can(d) || !mark.run(row.org, kind, ref).changes) return; budget--;
-        try { await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, CANON, row.org), replyTo: u.email }); } catch { } await new Promise(z => setTimeout(z, 150)); };
+        try { const r = await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, CANON, row.org), replyTo: u.email }); if (r && r.ok) countMsg(-row.org, 'email', 1, 1); } catch { } await new Promise(z => setTimeout(z, 150)); };
       const T = k => [(cfg[k] || {}).subject || DAUTO[k][2], (cfg[k] || {}).text || DAUTO[k][3]];
       if ((cfg.welcome || {}).on) for (const d of rows.filter(d => d.gifts === 1 && String(d.first_at || '').slice(0, 10) === yest)) await go('welcome', d, d.k, ...T('welcome'));
       if ((cfg.anniv || {}).on) for (const d of rows.filter(d => { const f = String(d.first_at || '').slice(0, 10); return f && f.slice(0, 4) < today.slice(0, 4) && f.slice(5) === today.slice(5); })) await go('anniv', d, d.k + '|' + today.slice(0, 4), ...T('anniv'));
@@ -796,7 +808,7 @@ app.post('/api/admin/payments/:id', auth, admOnly, (req, res) => {
   const st = req.body?.status === 'rejected' ? 'rejected' : 'approved';
   db.prepare("UPDATE payments SET status=?, note=?, approved_at=datetime('now') WHERE id=?").run(st, String(req.body?.note || '').slice(0, 300), pay.id); ev(req, 'admin.payment', { cid: pay.campaign_id, msg: `#${pay.id} ${st === 'approved' ? 'אושר' : 'נדחה'} · ₪${pay.amount}`, meta: { target: pay.user_id } });
   if (st === 'approved') {
-    if (pay.kind === 'sms') smsPackAdd(pay.campaign_id, pay.id, pay.amount);
+    if (pay.kind === 'sms') smsPackAdd(pay.user_id, pay.campaign_id, pay.id, pay.amount, pay.qty);
     else if (pay.kind === 'campaign' && pay.campaign_id) db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(pay.campaign_id);
     else { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(pay.user_id); db.prepare("UPDATE users SET plan='annual', plan_until=? WHERE id=?").run((pay.kind === 'yearly' ? addYear : addMonth)(u.plan_until), pay.user_id); }
   }
@@ -820,7 +832,7 @@ app.post('/api/admin/campaigns/:id/free', auth, admOnly, (req, res) => {
 app.post('/api/admin/campaigns/:id/paid', auth, admOnly, (req, res) => { db.prepare('UPDATE campaigns SET paid=? WHERE id=?').run(req.body?.paid ? 1 : 0, req.params.id); res.json({ ok: true }); });
 app.post('/api/admin/users/:id/plan', auth, admOnly, (req, res) => { const until = String(req.body?.until || '').slice(0, 10); if (until && !/^\d{4}-\d{2}-\d{2}$/.test(until)) return bad(res, 'תאריך לא תקין'); db.prepare('UPDATE users SET plan=?, plan_until=? WHERE id=?').run(until ? 'annual' : '', until, req.params.id); res.json({ ok: true }); });
 app.get('/api/admin/pricing', auth, admOnly, (_, res) => res.json(pricing()));
-app.put('/api/admin/pricing', auth, admOnly, (req, res) => { const b = req.body || {}; setKV('pricing', { campaign: Math.max(0, Math.round(+b.campaign || 0)), monthly: Math.max(0, Math.round(+b.monthly || 0)), vat: b.vat === 'plus' ? 'plus' : 'incl', payCampaignUrl: String(b.payCampaignUrl || '').slice(0, 500), payMonthlyUrl: String(b.payMonthlyUrl || '').slice(0, 500), yearly: Math.max(0, Math.round(+b.yearly || 0)), payYearlyUrl: String(b.payYearlyUrl || '').slice(0, 500), ...(() => { const cur = pricing(), num = (k, lo, hi, round) => { if (b[k] === undefined || b[k] === '') return cur[k]; const v = Math.min(hi, Math.max(lo, +b[k] || 0)); return round ? Math.round(v) : Math.round(v * 10000) / 10000; }; return { smsPack: num('smsPack', 0, 100000, 1), smsPackQty: num('smsPackQty', 1, 1000000, 1), smsMarkup: num('smsMarkup', 0, 1000, 1), subSmsQty: b.subSmsQty === undefined ? getKV('pricing').subSmsQty : (b.subSmsQty === '' || b.subSmsQty === null ? null : Math.min(1000000, Math.max(0, Math.round(+b.subSmsQty || 0)))), smsCost: num('smsCost', 0, 10), mailCost: num('mailCost', 0, 10), mailCap: num('mailCap', 0, 10000000, 1) }; })() }); res.json({ ok: true }); });
+app.put('/api/admin/pricing', auth, admOnly, (req, res) => { const b = req.body || {}; setKV('pricing', { campaign: Math.max(0, Math.round(+b.campaign || 0)), monthly: Math.max(0, Math.round(+b.monthly || 0)), vat: b.vat === 'plus' ? 'plus' : 'incl', payCampaignUrl: String(b.payCampaignUrl || '').slice(0, 500), payMonthlyUrl: String(b.payMonthlyUrl || '').slice(0, 500), yearly: Math.max(0, Math.round(+b.yearly || 0)), payYearlyUrl: String(b.payYearlyUrl || '').slice(0, 500), ...(() => { const cur = pricing(), num = (k, lo, hi, round) => { if (b[k] === undefined || b[k] === '') return cur[k]; const v = Math.min(hi, Math.max(lo, +b[k] || 0)); return round ? Math.round(v) : Math.round(v * 10000) / 10000; }; return { smsPack2: num('smsPack2', 0, 100000, 1), smsPack3: num('smsPack3', 0, 100000, 1), subMailCap: num('subMailCap', 0, 10000000, 1), smsPack: num('smsPack', 0, 100000, 1), smsPackQty: num('smsPackQty', 1, 1000000, 1), smsMarkup: num('smsMarkup', 0, 1000, 1), subSmsQty: b.subSmsQty === undefined ? getKV('pricing').subSmsQty : (b.subSmsQty === '' || b.subSmsQty === null ? null : Math.min(1000000, Math.max(0, Math.round(+b.subSmsQty || 0)))), smsCost: num('smsCost', 0, 10), mailCost: num('mailCost', 0, 10), mailCap: num('mailCap', 0, 10000000, 1) }; })() }); res.json({ ok: true }); });
 app.get('/contract/:id', auth, (req, res) => { const c = db.prepare('SELECT * FROM contracts WHERE id=?').get(req.params.id); if (!c || (c.user_id !== req.user.id && req.user.role !== 'admin')) return res.status(404).send('not found'); res.type('html').send(c.html); });
 // public lookup used by the signup form (no save)
 app.get('/api/org-lookup', limit(20, 60000), async (req, res) => { try { const o = await lookupOrg(req.query.number); if (!o) return res.json({ found: false }); const active = /פעיל|רשומ/.test(o.status) && !/מחוק|פירוק|בוטל/.test(o.status); res.json({ found: true, active, name: o.name, status: o.status, city: o.city, field: o.field }); } catch (e) { bad(res, e.message); } });
@@ -998,7 +1010,7 @@ const ADMIN_KEYS = ['providerOk', 'providerReview', 'adminPaused', 'adminNote', 
 // which messaging services the super-admin opened for this campaign (connections are platform-level)
 // an organisation on the subscription has SMS open on all its campaigns: a monthly allowance comes with the plan
 const subOn = uid => { try { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(uid); return !!(u && u.plan_until && u.plan_until >= new Date().toISOString().slice(0, 10)) && pricing().subSmsQty > 0; } catch { return false; } };
-const chAllowed = (c, ch) => { const m = J(c.settings).msg || {}; return ch === 'email' ? m.email !== false : (!!m[ch] || (ch === 'sms' && m.sms !== false && subOn(c.user_id))); };
+const chAllowed = (c, ch) => { const m = J(c.settings).msg || {}; return ch === 'email' ? m.email !== false : (!!m[ch] || (ch === 'sms' && m.sms !== false && orgSms(c.user_id).open)); };
 const chReady = ch => ch === 'email' ? mail.enabled() : !!((getKV('msg')[ch] || {}).type);
 const chOn = (c, ch) => chAllowed(c, ch) && chReady(ch);
 const provFp = cfg => { const o = { ...(cfg || {}) }; delete o._hasSecret; return crypto.createHash('sha256').update(JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]))).digest('hex').slice(0, 24); };
@@ -1821,14 +1833,16 @@ const billOn = () => { const b = billCfg(); return !!(b.companyId && b.apiKey); 
 app.post('/api/billing/pay', auth, limit(10, 600000), async (req, res) => {
   if (!billOn()) return bad(res, 'תשלום בכרטיס עדיין לא מחובר');
   const kind = PKIND(req.body?.kind); const cid = kind === 'campaign' || kind === 'sms' ? +req.body?.campaignId || null : null; const p = pricingFor(req.user.id); const b = billCfg(); const back = +req.body?.campaignId || 0;
-  let c = null; if (kind === 'campaign' || kind === 'sms') { c = cid && db.prepare('SELECT id,title,user_id,paid FROM campaigns WHERE id=?').get(cid); if (!c || c.user_id !== req.user.id) return bad(res, 'קמפיין לא נמצא'); if (kind === 'campaign' && c.paid) return bad(res, 'הקמפיין כבר שולם'); if (kind === 'sms' && !chReady('sms')) return bad(res, 'שליחת SMS עדיין לא מחוברת במערכת'); if (kind === 'sms' && !(p.smsPack > 0)) return bad(res, 'חבילת SMS לא זמינה לרכישה כרגע'); }
-  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); const amount = priceOf(p, kind);
+  let c = null; if (kind === 'campaign' || (kind === 'sms' && cid)) { c = cid && db.prepare('SELECT id,title,user_id,paid FROM campaigns WHERE id=?').get(cid); if (!c || c.user_id !== (req.user.oid || req.user.id)) return bad(res, 'קמפיין לא נמצא'); if (kind === 'campaign' && c.paid) return bad(res, 'הקמפיין כבר שולם'); }
+  const pk = kind === 'sms' ? (p.packs.find(x => x.k === (+req.body?.pack || 1)) || null) : null;
+  if (kind === 'sms') { if (!chReady('sms')) return bad(res, 'שליחת SMS עדיין לא מחוברת במערכת'); if (!pk) return bad(res, 'החבילה הזו לא זמינה לרכישה כרגע'); }
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); const amount = pk ? pk.price : priceOf(p, kind);
   const gross = p.vat === 'plus' ? Math.round(amount * 1.18 * 100) / 100 : amount;
-  const id = db.prepare("INSERT INTO payments(user_id,campaign_id,kind,amount,ref,note) VALUES(?,?,?,?,?,?)").run(u.id, cid, kind, amount, 'SUMIT', 'ממתין לתשלום בכרטיס').lastInsertRowid;
+  const id = db.prepare("INSERT INTO payments(user_id,campaign_id,kind,amount,ref,note,qty) VALUES(?,?,?,?,?,?,?)").run(kind === 'sms' ? (req.user.oid || u.id) : u.id, cid, kind, amount, 'SUMIT', 'ממתין לתשלום בכרטיס', pk ? pk.qty : 0).lastInsertRowid;
   try {
     const r = await sumit.beginRedirect(b, { name: u.org_name || u.org || u.name, email: u.email, phone: u.phone, companyNumber: u.org_number || null, customerRef: 'gx-u-' + u.id, amount: gross,
-      itemName: kind === 'sms' ? `GiveIL – חבילת ${p.smsPackQty} הודעות SMS: ${c.title}`.slice(0, 120) : kind === 'monthly' ? 'מנוי GiveIL – חודש ראשון' : kind === 'yearly' ? 'מנוי GiveIL – שנה מראש' : `GiveIL – קמפיין: ${c.title}`.slice(0, 120), docType: { receipt: sumit.DOC.receipt, donation: sumit.DOC.donationReceipt }[b.docType] ?? sumit.DOC.invoiceReceipt,
-      ref: 'gx-p-' + id, returnUrl: `${base(req)}/billing/sumit/return/${id}`, cancelUrl: `${base(req)}/app${kind === 'sms' ? '#/c/' + cid + '/messages' : cid ? '#/c/' + cid + '/payment' : back ? '#/c/' + back + '/overview' : '#/plan'}`, saveCard: kind === 'monthly' });
+      itemName: kind === 'sms' ? `GiveIL – חבילת ${pk.qty.toLocaleString('en-US')} הודעות SMS` : kind === 'monthly' ? 'מנוי GiveIL – חודש ראשון' : kind === 'yearly' ? 'מנוי GiveIL – שנה מראש' : `GiveIL – קמפיין: ${c.title}`.slice(0, 120), docType: { receipt: sumit.DOC.receipt, donation: sumit.DOC.donationReceipt }[b.docType] ?? sumit.DOC.invoiceReceipt,
+      ref: 'gx-p-' + id, returnUrl: `${base(req)}/billing/sumit/return/${id}`, cancelUrl: `${base(req)}/app${kind === 'sms' ? (cid ? '#/c/' + cid + '/messages' : '#/mail') : cid ? '#/c/' + cid + '/payment' : back ? '#/c/' + back + '/overview' : '#/plan'}`, saveCard: kind === 'monthly' });
     ev(req, 'billing.start', { cid, msg: `${u.org_name || u.email} · ${PKNAME[kind]} ₪${gross} (SUMIT)` });
     res.json({ url: r.url });
   } catch (e) { db.prepare("UPDATE payments SET status='rejected', note=? WHERE id=?").run(e.message.slice(0, 300), id); logEvent('billing.error', { level: 'error', uid: u.id, msg: e.message }); bad(res, e.message, 502); }
@@ -1838,7 +1852,7 @@ async function billSettle(pay, paymentId) {
   if (!sumit.isPaid(p) || (p.ExternalIdentifier && p.ExternalIdentifier !== 'gx-p-' + pay.id)) return false;
   const pr = pricing(); const gross = pr.vat === 'plus' ? pay.amount * 1.18 : pay.amount; if (Math.abs((+p.Amount || 0) - gross) > 1) { logEvent('billing.mismatch', { level: 'warn', uid: pay.user_id, msg: `SUMIT ${p.Amount} מול ${gross}` }); return false; }
   db.prepare("UPDATE payments SET status='approved', ref=?, note=?, approved_at=datetime('now') WHERE id=? AND status='pending'").run('SUMIT ' + p.ID, 'שולם בכרטיס · מסמך ' + (p.DocumentID || ''), pay.id);
-  if (pay.kind === 'sms') smsPackAdd(pay.campaign_id, pay.id, pay.amount);
+  if (pay.kind === 'sms') smsPackAdd(pay.user_id, pay.campaign_id, pay.id, pay.amount, pay.qty);
   else if (pay.kind === 'campaign' && pay.campaign_id) db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(pay.campaign_id);
   else if (pay.kind === 'yearly') { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(pay.user_id); db.prepare("UPDATE users SET plan='annual', plan_until=? WHERE id=?").run(addYear(u.plan_until), pay.user_id); }   // one payment, one year, nothing recurring
   else {
@@ -1854,7 +1868,7 @@ async function billSettle(pay, paymentId) {
 app.get('/billing/sumit/return/:id', limit(60, 60000), async (req, res) => {
   const pay = db.prepare('SELECT * FROM payments WHERE id=?').get(+req.params.id); if (!pay) return res.redirect('/app');
   let ok = false; try { ok = await billSettle(pay, String(req.query['OG-PaymentID'] || '').replace(/\D/g, '')); } catch (e) { logEvent('billing.error', { level: 'error', uid: pay.user_id, msg: e.message }); }
-  res.redirect(`/app${pay.kind === 'sms' ? '#/c/' + pay.campaign_id + '/messages?sms=' + (ok ? 'ok' : 'wait') : pay.campaign_id ? '#/c/' + pay.campaign_id + '/payment' : '#/plan'}`);
+  res.redirect(`/app${pay.kind === 'sms' ? (pay.campaign_id ? '#/c/' + pay.campaign_id + '/messages' : '#/mail') + '?sms=' + (ok ? 'ok' : 'wait') : pay.campaign_id ? '#/c/' + pay.campaign_id + '/payment' : '#/plan'}`);
 });
 // monthly plans: each renewal SUMIT charges by itself → extend plan_until when we see the payment
 async function billRenewals() {
@@ -2175,30 +2189,36 @@ app.get('/api/campaigns/:id/unfinished', auth, own, (req, res) => {
   res.json({ n: all.n, sum: all.s, doneLater: later, reachable: list.length, reachableSum: list.reduce((a, r) => a + (r.amount || 0), 0), recovered: rec });
 });
 // a paid pack opens SMS for the campaign by itself and adds its messages to the allowance (once per payment)
-function smsPackAdd(cid, paymentId, price, qty, source = 'paid') {
-  const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(cid); if (!c) return false;
+function smsPackAdd(uid, cid, paymentId, price, qty, source = 'paid') {
+  const c = cid ? db.prepare('SELECT * FROM campaigns WHERE id=?').get(cid) : null; uid = c ? c.user_id : uid; if (!uid) return false;
   if (paymentId && db.prepare('SELECT 1 FROM sms_packs WHERE payment_id=?').get(paymentId)) return true;
-  const s = J(c.settings);
-  // a campaign we had opened by hand keeps what is left of its starting allowance
-  if (!db.prepare('SELECT 1 FROM sms_packs WHERE campaign_id=?').get(cid) && s.msg && s.msg.sms) db.prepare("INSERT INTO sms_packs(campaign_id,qty,source,price) VALUES(?,?,'start',0)").run(cid, pricing().smsPackQty);
-  db.prepare('INSERT INTO sms_packs(campaign_id,qty,source,payment_id,price) VALUES(?,?,?,?,?)').run(cid, Math.max(1, Math.round(+qty || pricing().smsPackQty)), source, paymentId || null, +price || 0);
-  s.msg = { ...(s.msg || {}), sms: true }; db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(s), cid);
-  logEvent('sms.pack', { cid, msg: `חבילת SMS ${source === 'paid' ? 'נרכשה' : 'נוספה ידנית'} · ${c.title}` }); return true;
+  // an organisation whose campaign we had opened by hand keeps its starting allowance
+  const st = orgSms(uid); if (!st.packs && st.quota > 0) db.prepare("INSERT INTO sms_packs(user_id,campaign_id,qty,source,price) VALUES(?,?,?,'start',0)").run(uid, cid || null, st.quota);
+  db.prepare('INSERT INTO sms_packs(user_id,campaign_id,qty,source,payment_id,price) VALUES(?,?,?,?,?,?)').run(uid, cid || null, Math.max(1, Math.round(+qty || pricing().smsPackQty)), source, paymentId || null, +price || 0);
+  logEvent('sms.pack', { cid: cid || null, uid, msg: `חבילת SMS ${source === 'paid' ? 'נרכשה' : 'נוספה ידנית'}${c ? ' · ' + c.title : ''}` }); return true;
 }
-app.get('/api/campaigns/:id/usage', auth, own, (req, res) => { const p = pricing(), c = req.c; res.json({ sms: { ...smsState(c), allowed: chAllowed(c, 'sms'), ready: chReady('sms') }, email: { used: mailState(c).used, cap: p.mailCap }, wa: { used: usedOf(c.id, 'wa').n }, pack: { price: p.smsPack, qty: p.smsPackQty, vat: p.vat, canBuy: billOn() && chReady('sms') && p.smsPack > 0 } }); });
+// what the organisation sees on every messaging screen: balance, this month's use, and the packs it can buy
+const msgUsage = (uid, c) => { const p = pricing(), s = orgSms(uid), m = orgMail(uid); return { sms: { ...s, allowed: c ? chAllowed(c, 'sms') : s.open, ready: chReady('sms') }, mail: { sub: s.sub, cap: m.cap, used: m.used, left: m.left === Infinity ? null : m.left }, email: c ? { used: mailState(c).used, cap: p.mailCap } : null, wa: c ? { used: usedOf(c.id, 'wa').n } : null, packs: p.packs.map(x => ({ ...x, per: Math.round(x.price / x.qty * 1000) / 10 })), vat: p.vat, canBuy: billOn() && chReady('sms') && p.packs.length > 0, pack: { price: p.smsPack, qty: p.smsPackQty, vat: p.vat, canBuy: billOn() && chReady('sms') && p.smsPack > 0 } }; };
+app.get('/api/campaigns/:id/usage', auth, own, (req, res) => res.json(msgUsage(req.c.user_id, req.c)));
+app.get('/api/me/msg-usage', auth, (req, res) => res.json(msgUsage(req.user.oid || req.user.id, null)));
 // platform view: what every campaign sent and what it cost
 app.get('/api/admin/usage', auth, adm, (req, res) => {
-  const p = pricing(); const days = Math.min(3650, Math.max(1, +req.query.days || 3650));
-  const rows = db.prepare(`SELECT c.id, c.user_id, c.title, c.slug, c.status, c.settings, u.org_name, u.org, u.email AS owner,
-      COALESCE(SUM(CASE WHEN m.ch='email' THEN m.n END),0) email, COALESCE(SUM(CASE WHEN m.ch IN ('sms','smsm') THEN m.n END),0) sms, COALESCE(SUM(CASE WHEN m.ch IN ('sms','smsm') THEN m.units END),0) smsUnits, COALESCE(SUM(CASE WHEN m.ch='smsm' THEN m.units END),0) smsSub, COALESCE(SUM(CASE WHEN m.ch='wa' THEN m.n END),0) wa
-    FROM campaigns c JOIN users u ON u.id=c.user_id LEFT JOIN msg_usage m ON m.campaign_id=c.id AND m.day>=date('now', ?) GROUP BY c.id`).all(`-${days} day`);
-  const paid = Object.fromEntries(db.prepare("SELECT campaign_id cid, COUNT(*) k, COALESCE(SUM(price),0) s FROM sms_packs WHERE source='paid' AND created>=datetime('now', ?) GROUP BY campaign_id").all(`-${days} day`).map(x => [x.cid, x]));
-  const net = v => p.vat === 'plus' ? v : v / 1.18; // pack prices that include VAT are compared net
-  const list = rows.map(r => { const st = smsState(r); const cost = r.smsUnits * p.smsCost + r.email * p.mailCost; const pk = paid[r.id] || { k: 0, s: 0 }; return { id: r.id, title: r.title, slug: r.slug, status: r.status, org: r.org_name || r.org || r.owner, email: r.email, sms: r.sms, smsUnits: r.smsUnits, wa: r.wa, smsSub: r.smsSub, sub: st.sub, monthLeft: st.monthLeft, monthQuota: st.monthQuota, smsOn: chAllowed(r, 'sms'), quota: st.quota, left: st.packLeft, cost: Math.round(cost * 100) / 100, packs: pk.k, income: Math.round(net(pk.s) * 100) / 100 }; }).filter(r => r.email || r.sms || r.wa || r.smsOn || r.packs).sort((a, b) => b.cost - a.cost);
-  const sum = k => Math.round(list.reduce((a, r) => a + r[k], 0) * 100) / 100;
-  res.json({ pricing: { subSmsQty: p.subSmsQty, smsCost: p.smsCost, mailCost: p.mailCost, smsPack: p.smsPack, smsPackQty: p.smsPackQty, mailCap: p.mailCap, vat: p.vat, packNet: Math.round(net(p.smsPack) * 100) / 100, packCost: Math.round(p.smsPackQty * p.smsCost * 100) / 100 }, totals: { email: sum('email'), sms: sum('sms'), smsUnits: sum('smsUnits'), wa: sum('wa'), cost: sum('cost'), income: sum('income'), packs: sum('packs') }, list });
+  const p = pricing(); const days = Math.min(3650, Math.max(1, +req.query.days || 3650)), since = `-${days} day`;
+  const sums = "COALESCE(SUM(CASE WHEN m.ch='email' THEN m.n END),0) email, COALESCE(SUM(CASE WHEN m.ch IN ('sms','smsm') THEN m.n END),0) sms, COALESCE(SUM(CASE WHEN m.ch IN ('sms','smsm') THEN m.units END),0) smsUnits, COALESCE(SUM(CASE WHEN m.ch='smsm' THEN m.units END),0) smsSub, COALESCE(SUM(CASE WHEN m.ch='wa' THEN m.n END),0) wa";
+  const rows = db.prepare(`SELECT c.id, c.user_id, c.title, c.slug, c.status, c.settings, u.org_name, u.org, u.email AS owner, ${sums} FROM campaigns c JOIN users u ON u.id=c.user_id LEFT JOIN msg_usage m ON m.campaign_id=c.id AND m.day>=date('now', ?) GROUP BY c.id`).all(since);
+  // the organisation's own mailing, and packs bought with no campaign, get a line of their own
+  const orgRows = db.prepare(`SELECT u.id AS user_id, u.org_name, u.org, u.email AS owner, ${sums} FROM users u LEFT JOIN msg_usage m ON m.campaign_id=-u.id AND m.day>=date('now', ?) GROUP BY u.id`).all(since);
+  const paidC = Object.fromEntries(db.prepare("SELECT campaign_id cid, COUNT(*) k, COALESCE(SUM(price),0) s FROM sms_packs WHERE source='paid' AND campaign_id IS NOT NULL AND created>=datetime('now', ?) GROUP BY campaign_id").all(since).map(x => [x.cid, x]));
+  const paidU = Object.fromEntries(db.prepare("SELECT user_id uid, COUNT(*) k, COALESCE(SUM(price),0) s FROM sms_packs WHERE source='paid' AND campaign_id IS NULL AND created>=datetime('now', ?) GROUP BY user_id").all(since).map(x => [x.uid, x]));
+  const net = v => p.vat === 'plus' ? v : v / 1.18, r2 = v => Math.round(v * 100) / 100; const cache = {}; const stOf = uid => cache[uid] || (cache[uid] = orgSms(uid));
+  const line = (r, pk, extra) => { const st = stOf(r.user_id); return { ...extra, org: r.org_name || r.org || r.owner, email: r.email, sms: r.sms, smsUnits: r.smsUnits, smsSub: r.smsSub, wa: r.wa, sub: st.sub, monthLeft: st.monthLeft, monthQuota: st.monthQuota, quota: st.quota, left: st.packLeft, cost: r2(r.smsUnits * p.smsCost + r.email * p.mailCost), packs: pk.k, income: r2(net(pk.s)) }; };
+  const list = [...rows.map(r => line(r, paidC[r.id] || { k: 0, s: 0 }, { id: r.id, title: r.title, slug: r.slug, status: r.status, smsOn: chAllowed(r, 'sms') })).filter(r => r.email || r.sms || r.wa || r.smsOn || r.packs),
+    ...orgRows.map(r => line(r, paidU[r.user_id] || { k: 0, s: 0 }, { id: 0, uid: r.user_id, title: 'דיוור לכל התורמים', slug: '', status: '', smsOn: stOf(r.user_id).open })).filter(r => r.email || r.sms || r.packs)].sort((a, b) => b.cost - a.cost);
+  const sum = k => r2(list.reduce((a, r) => a + r[k], 0));
+  res.json({ pricing: { packs: p.packs.map(x => ({ ...x, net: r2(net(x.price)), cost: r2(x.qty * p.smsCost) })), subSmsQty: p.subSmsQty, subMailCap: p.subMailCap, smsCost: p.smsCost, mailCost: p.mailCost, smsPack: p.smsPack, smsPackQty: p.smsPackQty, mailCap: p.mailCap, vat: p.vat }, totals: { email: sum('email'), sms: sum('sms'), smsUnits: sum('smsUnits'), wa: sum('wa'), cost: sum('cost'), income: sum('income'), packs: sum('packs') }, list });
 });
-app.post('/api/admin/campaigns/:id/sms-pack', auth, admOnly, (req, res) => { const qty = Math.round(+req.body?.qty || 0); if (!(qty > 0 && qty <= 1000000)) return bad(res, 'כמה הודעות להוסיף?'); if (!smsPackAdd(+req.params.id, null, 0, qty, 'admin')) return bad(res, 'not found', 404); ev(req, 'admin.sms', { cid: +req.params.id, msg: `נוספו ${qty} הודעות SMS ידנית` }); res.json({ ok: true }); });
+app.post('/api/admin/campaigns/:id/sms-pack', auth, admOnly, (req, res) => { const qty = Math.round(+req.body?.qty || 0); if (!(qty > 0 && qty <= 1000000)) return bad(res, 'כמה הודעות להוסיף?'); const c = db.prepare('SELECT id,user_id FROM campaigns WHERE id=?').get(+req.params.id); if (!c) return bad(res, 'not found', 404); smsPackAdd(c.user_id, c.id, null, 0, qty, 'admin'); ev(req, 'admin.sms', { cid: c.id, msg: `נוספו ${qty} הודעות SMS ידנית` }); res.json({ ok: true }); });
+app.post('/api/admin/users/:id/sms-pack', auth, admOnly, (req, res) => { const qty = Math.round(+req.body?.qty || 0); if (!(qty > 0 && qty <= 1000000)) return bad(res, 'כמה הודעות להוסיף?'); if (!db.prepare('SELECT 1 FROM users WHERE id=?').get(+req.params.id)) return bad(res, 'not found', 404); smsPackAdd(+req.params.id, null, null, 0, qty, 'admin'); res.json({ ok: true }); });
 app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, ambDefaults: AMB_SMS0, wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
 app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
   const b = req.body || {}, s = J(req.c.settings), a = { ...(s.auto || {}) };
