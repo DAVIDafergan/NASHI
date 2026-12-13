@@ -1338,6 +1338,13 @@ body.mx[data-pg=overview] #content{display:flex;flex-direction:column}body.mx[da
 .pla{text-align:end;display:grid}.pla b{font-size:16px;font-variant-numeric:tabular-nums}.pla small{font-size:11.5px;color:var(--mut);white-space:nowrap}
 .plx{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:700px){.plsum b{font-size:17px}.plsum>div{padding:10px}.plr{grid-template-columns:1fr auto}.plx{grid-column:1/-1;justify-content:flex-start}.plx>*{flex:1;text-align:center;justify-content:center}}
+/* ===== after-donation messages ===== */
+.aur{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--line)}.aur:first-of-type{border-top:0;padding-top:4px}
+.aurh{display:flex;align-items:flex-start;gap:12px}.aurh>div{flex:1;min-width:0}.aurh b{display:block;font-size:15px}.aurh small{display:block;color:var(--mut);font-size:13px;line-height:1.5;margin-top:2px}
+.sw{position:relative;flex:none;width:46px;height:27px;margin-top:1px}.sw input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer;z-index:1}.sw i{position:absolute;inset:0;border-radius:99px;background:#d6d3d1;transition:background .15s}.sw i::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.sw input:checked+i{background:var(--p,#4f35e0)}.sw input:checked+i::after{transform:translateX(-19px)}html[dir=ltr] .sw input:checked+i::after{transform:translateX(19px)}.sw input:disabled{cursor:not-allowed}.sw input:disabled+i{opacity:.45}
+.aub{display:grid;gap:10px;padding-inline-start:58px}.aub[hidden]{display:none}.aupv{background:#f6f5f2;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;white-space:pre-line}
+@media(max-width:700px){.aub{padding-inline-start:0}}
 </style>
 </head>
 <body>
@@ -2592,7 +2599,7 @@ const TPL={unfinished:[['תזכורת עדינה','היי {name}, ראינו ש�
  pending:[['השלמת תרומה','היי {name}, ראינו שהתחלתם תרומה של ₪{amount} ל"{campaign}" ולא הושלמה. אפשר להשלים כאן: {link}']]};
 let msgSent={};try{msgSent=JSON.parse(localStorage.getItem('ttm_sent')||'{}')}catch{}
 pages.c_messages=async()=>{setTop('הודעות ומיילים',C.title);const chs=await api('/msg-channels');const CH=await api(`/campaigns/${C.id}/channels`);const PRE=MSG_PRE;MSG_PRE=null;const mailOn=!!U.mailEnabled;const wa=SUP.phone?('https://wa.me/'+SUP.phone.replace(/\D/g,'').replace(/^0/,'972')+'?text='+encodeURIComponent('שלום, אני רוצה להפעיל שליחת SMS / וואטסאפ אוטומטי לקמפיין "'+C.title+'"')):'';
-  $('#content').innerHTML=`<div class="seg mv" id="mView"><a href="#" class="on" data-v="send">שליחת הודעה</a><a href="#" data-v="design">עיצוב המיילים</a><a href="#" data-v="hist">היסטוריה <span id="mHistN"></span></a></div>
+  $('#content').innerHTML=`<div class="seg mv" id="mView"><a href="#" class="on" data-v="send">שליחת הודעה</a><a href="#" data-v="auto">אחרי תרומה</a><a href="#" data-v="design">עיצוב המיילים</a><a href="#" data-v="hist">היסטוריה <span id="mHistN"></span></a></div>
   <div class="card msgc" id="vSend"><div class="msgg">
   <div class="msgw"><div class="grid">
     <div class="audc" id="audChips"></div><select id="mAud" hidden><option value="donors">תורמים ששילמו</option><option value="ambassadors">שגרירים</option><option value="unfinished">לא סיימו תרומה</option>${PRE&&PRE.ids?`<option value="selected">${PRE.ids.length} תרומות שנבחרו</option>`:''}</select>
@@ -2607,6 +2614,7 @@ pages.c_messages=async()=>{setTop('הודעות ומיילים',C.title);const c
   </div></div>
   <div class="msgr"><div class="msgrh"><b>נמענים</b> <span class="muted small" id="mCount"></span></div><div class="rl" id="mTbl"></div></div></div>
   <div class="chs">${[['email','מייל'],['wa','וואטסאפ אוטומטי'],['sms','📱 SMS']].map(([k,l])=>`<span class="${CH[k].allowed&&CH[k].ready?'on':''}">${l}: ${CH[k].allowed?(CH[k].ready?'פעיל':'בחיבור'):'לא פעיל'}</span>`).join('')}${wa&&!(CH.wa.allowed&&CH.sms.allowed)?`<a target="_blank" href="${wa}">להפעלת וואטסאפ אוטומטי / SMS – דברו איתנו ←</a>`:''}</div></div>
+  <div class="card" id="vAuto" hidden></div>
   <div class="card" id="vHist" hidden><div id="mHist" class="list"></div></div>
 
   <div class="card" id="emDesign" hidden><h3>עיצוב המיילים</h3><div class="hint" style="margin-bottom:10px">כל מייל שיוצא מהקמפיין – תודה אוטומטית אחרי תרומה, קישור אישי לשגרירים, עדכונים – מעוצב כאן: כותרת, טקסט, תמונה, כפתור וצבע. משתנים: {name} {amount} {link} {campaign} {raised}.</div>
@@ -2618,7 +2626,25 @@ pages.c_messages=async()=>{setTop('הודעות ומיילים',C.title);const c
       <div class="row"><label>צבע<input type="color" id="emColor" style="height:42px;padding:4px"></label><label>תמונה עליונה<div class="up"><input type="file" accept="image/*" id="emImgF">לחצו להעלאה (1200×600)</div><input type="hidden" id="emImg"><button class="b s" type="button" id="emImgX" style="margin-top:4px">הסרת תמונה</button></label></div>
       <div class="row"><button class="b p" id="emSave">שמירה</button><button class="b" id="emTest" ${mailOn?'':'disabled'}>שליחת מייל בדיקה אליי</button><button class="b" id="emAi">נסח לי</button></div><div class="hint" id="emMsg"></div>
     </div><div><div class="small muted" style="margin-bottom:6px">תצוגה מקדימה</div><iframe id="emPrev" style="width:100%;height:560px;border:1px solid var(--line);border-radius:14px;background:#f5f4f1"></iframe></div></div></div>`;
-  $$('#mView a').forEach(a=>a.onclick=e=>{e.preventDefault();$$('#mView a').forEach(x=>x.classList.toggle('on',x===a));$('#vSend').hidden=a.dataset.v!=='send';$('#emDesign').hidden=a.dataset.v!=='design';$('#vHist').hidden=a.dataset.v!=='hist';if(a.dataset.v==='hist')hist().catch(()=>{})});
+  $$('#mView a').forEach(a=>a.onclick=e=>{e.preventDefault();$$('#mView a').forEach(x=>x.classList.toggle('on',x===a));$('#vSend').hidden=a.dataset.v!=='send';$('#emDesign').hidden=a.dataset.v!=='design';$('#vHist').hidden=a.dataset.v!=='hist';$('#vAuto').hidden=a.dataset.v!=='auto';if(a.dataset.v==='hist')hist().catch(()=>{});if(a.dataset.v==='auto')autoR().catch(e=>toast(e.message))});
+  const autoR=async()=>{const A=await api(`/campaigns/${C.id}/auto-msg`);const ch=A.channels;const cur=C.currency==='USD'?'$':'₪';
+    const st=k=>!ch[k].allowed?'לא פתוח לקמפיין הזה':ch[k].ready?'':'הערוץ עוד בחיבור אצלנו, ההודעות יתחילו לצאת כשיחובר';
+    const sw=(id,on,dis)=>`<label class="sw"><input type="checkbox" id="${id}" ${on?'checked':''} ${dis?'disabled':''}><i></i></label>`;
+    $('#vAuto').innerHTML=`<h3>מה התורם מקבל אחרי תרומה</h3><div class="hint" style="margin-bottom:6px">ההודעות יוצאות לבד ברגע שהתרומה אושרה. בוחרים כאן מה נשלח ובאיזה ערוץ.</div>
+    <div class="aur"><div class="aurh">${sw('auEm',A.email,false)}<div><b>מייל תודה</b><small>נשלח לכל תורם שהשאיר כתובת מייל. ${st('email')}</small></div><button class="b s" type="button" id="auEmD">עיצוב המייל</button></div></div>
+    <div class="aur"><div class="aurh">${sw('auSms',A.sms&&ch.sms.allowed,!ch.sms.allowed)}<div><b>SMS תודה</b><small>${ch.sms.allowed?'נשלח לכל תורם שהשאיר טלפון. '+st('sms'):'SMS נפתח לקמפיינים שאישרנו. '+(wa?`<a target="_blank" rel="noopener" href="${wa}">לבקשת הפעלה</a>`:'פנו אלינו להפעלה.')}</small></div></div>
+      <div class="aub" id="auSmsB" ${A.sms&&ch.sms.allowed?'':'hidden'}><label>נוסח ה-SMS <span class="hint">משתנים: {name} {fullname} {amount} {campaign} {link}. אימוג׳י מוסרים מה-SMS.</span><textarea id="auT" rows="3" maxlength="400">${esc(A.smsText)}</textarea></label>
+        <div class="aupv" id="auPv"></div><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><span class="hint" id="auCnt"></span><button class="b s" type="button" id="auT0" style="flex:none;width:auto">נוסח מקורי</button></div>
+        <label>לשלוח SMS רק מתרומה של (${cur}) ומעלה<input id="auMin" type="number" inputmode="numeric" min="0" value="${A.smsMin||''}" placeholder="0 = כל תרומה" style="max-width:200px"></label>
+        <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="auSkip" style="width:auto" ${A.smsSkipMail?'checked':''}>לא לשלוח SMS למי שקיבל מייל תודה</label></div></div>
+    ${ch.wa.allowed?`<div class="aur"><div class="aurh">${sw('auWa',A.wa,false)}<div><b>וואטסאפ אוטומטי</b><small>תודה לתורם עם הזמנה להצטרף כשגריר, ועדכון לשגריר על כל תרומה דרכו. ${st('wa')}</small></div></div></div>`:''}`;
+    const save=async(b,msg)=>{try{await api(`/campaigns/${C.id}/auto-msg`,{method:'PUT',body:b});toast(msg||'נשמר')}catch(e){toast(e.message);autoR()}};
+    const pv=()=>{const v=$('#auT').value;const t=v.replace(/\{name\}/g,'ישראל').replace(/\{fullname\}/g,'ישראל ישראלי').replace(/\{amount\}/g,cur+'180').replace(/\{campaign\}/g,C.title).replace(/\{link\}/g,location.origin+'/c/'+C.slug).replace(/[\u2600-\u27BF\u{1F300}-\u{1FAFF}\uFE0F]/gu,'').replace(/ {2,}/g,' ').trim();$('#auPv').textContent=t;$('#auCnt').textContent=`${t.length} תווים · ${Math.max(1,Math.ceil(t.length/(t.length>70?67:70)))} הודעות SMS לתורם`};
+    $('#auEm').onchange=e=>save({email:e.target.checked},e.target.checked?'מייל תודה יישלח לכל תורם':'מייל התודה כובה');
+    $('#auEmD').onclick=()=>$('#mView a[data-v="design"]').click();
+    $('#auSms').onchange=e=>{$('#auSmsB').hidden=!e.target.checked;save({sms:e.target.checked},e.target.checked?'SMS תודה יישלח לכל תורם':'ה-SMS כובה')};
+    if($('#auT')){pv();$('#auT').oninput=pv;$('#auT').onchange=()=>save({smsText:$('#auT').value},'הנוסח נשמר');$('#auT0').onclick=()=>{$('#auT').value=A.smsDefault;pv();save({smsText:''},'חזר לנוסח המקורי')};$('#auMin').onchange=()=>save({smsMin:$('#auMin').value});$('#auSkip').onchange=e=>save({smsSkipMail:e.target.checked})}
+    if($('#auWa'))$('#auWa').onchange=e=>save({wa:e.target.checked},e.target.checked?'וואטסאפ אוטומטי פעיל':'וואטסאפ אוטומטי כובה')};
   const audR=()=>{$('#audChips').innerHTML='<span class="audl">למי שולחים?</span><div class="chrow">'+[...$('#mAud').options].map(o=>`<button type="button" class="${o.value===$('#mAud').value?'on':''}" data-v="${o.value}">${o.textContent}</button>`).join('')+'</div>';$$('#audChips button').forEach(b=>b.onclick=()=>{$('#mAud').value=b.dataset.v;$('#mAud').onchange();audR()})};
   let ch='whatsapp',list=[],emK='thanks';const remind=()=>['unfinished','selected'].includes($('#mAud').value);const ids=()=>$('#mAud').value==='selected'&&PRE&&PRE.ids?PRE.ids.join(','):'';
   if(PRE&&PRE.aud){$('#mAud').value=PRE.aud}audR();

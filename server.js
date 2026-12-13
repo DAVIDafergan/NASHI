@@ -170,6 +170,7 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   logEvent(nd.test ? 'donation.test' : 'donation.paid', { cid: c.id, msg: `${nd.name || 'ללא שם'}${nd.anonymous ? ' (אנונימי בדף)' : ''} ·₪${nd.amount}${nd.monthly ? ' (הו״ק)' : ''} · ${c.title}`, meta: { did: nd.id, provider: nd.provider } });
   if (nd.resumed_from) { db.prepare("UPDATE donations SET status='recovered' WHERE id=? AND status IN ('pending','failed')").run(nd.resumed_from); logEvent('donation.recovered', { cid: c.id, msg: `${nd.name} · ₪${nd.amount} · ${c.title}`, meta: { did: nd.id, from: nd.resumed_from } }); }
   thankMail(c, nd).catch(() => { });
+  thankSms(c, nd).catch(() => { });
   ownerNotify(c, nd).catch(e => console.error('ownerNotify', e.message));
   certMail(c, nd).catch(e => logEvent('cert.error', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }));
   ambassadorFlow(c, nd).catch(e => logEvent('wa.error', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }));
@@ -259,8 +260,19 @@ async function certMail(c, d) {
   await mail.send({ to: d.email, subject: `תעודת רכישה — ${o.org || c.title}`, html, replyTo: owner.email });
   logEvent('cert.sent', { cid: c.id, msg: `תעודה ${o.no} נשלחה ל${d.name || ''}`, meta: { did: d.id } });
 }
+// ---- what a donor gets by itself after a donation: the campaign chooses mail and/or SMS ----
+const AUTO_SMS0 = '{name}, תודה רבה! תרומתך בסך {amount} ל{campaign} התקבלה.';
+const autoOf = c => { const a = J(c.settings).auto || {}; return { email: a.email !== false, sms: !!a.sms, smsText: (a.smsText && String(a.smsText).trim()) || AUTO_SMS0, smsMin: Math.max(0, Math.round(+a.smsMin || 0)), smsSkipMail: !!a.smsSkipMail }; };
+async function thankSms(c, d) {
+  const a = autoOf(c); if (!a.sms || d.test || !chOn(c, 'sms')) return;
+  const ph = String(d.phone || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return;
+  if (d.amount < a.smsMin) return; if (a.smsSkipMail && a.email && d.email && mail.enabled()) return;
+  const text = waFill(a.smsText, { name: first(d.name), fullname: d.name || '', amount: nis(d.amount, c), campaign: c.title, link: `${SITE()}/c/${c.slug}` }).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
+  try { await sendSms(getKV('msg').sms || {}, ph, text); logEvent('sms.sent', { cid: c.id, msg: `תודה לתורם → ${ph.slice(0, 4)}…${ph.slice(-3)}`, meta: { did: d.id } }); }
+  catch (e) { logEvent('sms.error', { level: 'warn', cid: c.id, msg: `תודה לתורם: ${e.message}`.slice(0, 200), meta: { did: d.id } }); }
+}
 async function thankMail(c, d) {
-  if (!mail.enabled() || !d.email || d.test) return;
+  if (!mail.enabled() || !d.email || d.test || !autoOf(c).email) return;
   const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
   const r = { name: d.name, amount: d.amount, email: d.email, link: '/c/' + c.slug };
   const { subject, html } = renderMail(c, 'thanks', r, process.env.BASE_URL || '');
@@ -2137,6 +2149,19 @@ app.get('/api/campaigns/:id/unfinished', auth, own, (req, res) => {
   const later = db.prepare(`SELECT COUNT(*) n FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') AND ${DONE_LATER}`).get(req.c.id, test).n;
   const rec = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND resumed_from IS NOT NULL").get(req.c.id, test);
   res.json({ n: all.n, sum: all.s, doneLater: later, reachable: list.length, reachableSum: list.reduce((a, r) => a + (r.amount || 0), 0), recovered: rec });
+});
+app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
+app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
+  const b = req.body || {}, s = J(req.c.settings), a = { ...(s.auto || {}) };
+  if (b.email !== undefined) a.email = !!b.email;
+  if (b.sms !== undefined) { if (b.sms && !chAllowed(req.c, 'sms')) return bad(res, 'SMS לא פתוח לקמפיין הזה – פנו אלינו להפעלה'); a.sms = !!b.sms; }
+  if (b.smsText !== undefined) { const t = String(b.smsText).replace(/\r/g, '').trim().slice(0, 400); if (!t || t === AUTO_SMS0) delete a.smsText; else a.smsText = t; }
+  if (b.smsMin !== undefined) a.smsMin = Math.min(1000000, Math.max(0, Math.round(+b.smsMin || 0)));
+  if (b.smsSkipMail !== undefined) a.smsSkipMail = !!b.smsSkipMail;
+  s.auto = a; if (b.wa !== undefined) s.waFlow = !!b.wa;
+  db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(s), req.c.id);
+  logEvent('campaign.update', { uid: req.user.id, cid: req.c.id, msg: `הודעות אוטומטיות לתורם עודכנו · ${req.c.title}` });
+  res.json({ ok: true, ...autoOf({ settings: JSON.stringify(s) }) });
 });
 app.get('/api/campaigns/:id/channels', auth, own, (req, res) => res.json(Object.fromEntries(['email', 'wa', 'sms'].map(ch => [ch, { allowed: chAllowed(req.c, ch), ready: chReady(ch) }]))));
 // the platform owner checks the saved SMS connection with one real message to a number he types
