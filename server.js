@@ -370,9 +370,10 @@ app.post('/api/admin/mesergo/check', aAuth, limit(20, 600000), async (req, res) 
   catch (e) { res.json({ ok: false, error: String(e.message).slice(0, 140) }); }
 });
 // ---- verification code on sign-in and sign-up: Meser Go OTP, by SMS or by a voice call, as the visitor chooses ----
-// Off until the office switches it on (after a test), so a provider problem can never lock people out. The personal code keeps working.
+// On as soon as Meser Go is connected (the office can switch it off). A provider problem never locks people out:
+// sign-in keeps the personal code, and sign-up goes through unverified when no code could be sent.
 const MG_OTP = /^https:\/\//.test(process.env.MESERGO_OTP_BASE || '') ? process.env.MESERGO_OTP_BASE.replace(/\/+$/, '') : 'https://cloud.mesergo.co.il';
-const otpOn = () => !!getKV('otp').on && !!(mgCfg().user && mgCfg().token);
+const otpOn = () => getKV('otp').on !== false && !!(mgCfg().user && mgCfg().token);
 const otps = new Map(); // phone -> { h, exp, tries, purpose, sent: [times], ok }
 setInterval(() => { const now = Date.now(); for (const [k, v] of otps) if (v.exp < now && (v.sent[v.sent.length - 1] || 0) < now - 3600000) otps.delete(k); }, 60000).unref();
 const otpHash = (phone, code) => crypto.createHash('sha256').update(`otp:${phone}:${code}:${SECRET}`).digest('hex');
@@ -399,7 +400,7 @@ app.post('/api/otp/send', limit(10, 600000), async (req, res) => {
   if (purpose === 'join' && mem) return bad(res, 'המספר הזה כבר רשום – היכנסו לאזור האישי', 409);
   const g = otpGate(phone); if (g.wait) return bad(res, `אפשר לבקש קוד נוסף בעוד ${g.wait} שניות`, 429); if (g.blocked) return bad(res, 'נשלחו יותר מדי קודים למספר הזה. נסו שוב בעוד שעה', 429);
   try { const code = await otpSend(phone, channel); otps.set(phone, { h: otpHash(phone, code), exp: Date.now() + 10 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: false }); res.json({ ok: true, channel }); }
-  catch (e) { console.error('otp', e.message); bad(res, channel === 'voice' ? 'לא הצלחנו להתקשר כרגע. נסו בהודעת SMS' : 'לא הצלחנו לשלוח הודעה כרגע. נסו בהודעה קולית', 502); }
+  catch (e) { console.error('otp', e.message); if (purpose === 'join') { otps.set(phone, { h: '', exp: Date.now() + 30 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: true }); notifyAdmin('קוד אימות לא נשלח', `הרשמה של ${phone} המשיכה בלי אימות, כי מסר גו לא שלח קוד: ${String(e.message).slice(0, 120)}`); return res.json({ ok: true, skipped: true }); } bad(res, channel === 'voice' ? 'לא הצלחנו להתקשר כרגע. נסו בהודעת SMS' : 'לא הצלחנו לשלוח הודעה כרגע. נסו בהודעה קולית', 502); }
 });
 function otpCheck(phone, code, purpose) {
   const o = otps.get(phone); if (!o || !o.h || o.purpose !== purpose || o.exp < Date.now()) return 'הקוד פג תוקף. בקשו קוד חדש';
@@ -416,8 +417,8 @@ app.post('/api/otp/login', limit(20, 600000), (req, res) => {
 // sign-up: the number is confirmed first, then the form may be sent within half an hour
 app.post('/api/otp/verify', limit(20, 600000), (req, res) => { const phone = phoneNorm(req.body?.phone); const e = otpCheck(phone, req.body?.code, 'join'); if (e) return bad(res, e); const o = otps.get(phone); o.h = ''; o.ok = true; o.exp = Date.now() + 30 * 60000; res.json({ ok: true }); });
 const otpJoinOk = phone => { if (!otpOn()) return true; const o = otps.get(phone); return !!(o && o.ok && o.purpose === 'join' && o.exp > Date.now()); };
-app.get('/api/admin/otp', aAuth, (_, res) => res.json({ on: !!getKV('otp').on, ready: !!(mgCfg().user && mgCfg().token) }));
-app.put('/api/admin/otp', aAuth, (req, res) => { if (req.body?.on && !(mgCfg().user && mgCfg().token)) return bad(res, 'קודם מחברים את מסר גו'); setKV('otp', { on: !!req.body?.on }); res.json({ ok: true }); });
+app.get('/api/admin/otp', aAuth, (_, res) => res.json({ on: getKV('otp').on !== false, ready: !!(mgCfg().user && mgCfg().token) }));
+app.put('/api/admin/otp', aAuth, (req, res) => { setKV('otp', { on: !!req.body?.on }); res.json({ ok: true }); });
 app.post('/api/admin/otp/test', aAuth, limit(8, 600000), async (req, res) => { const phone = phoneNorm(req.body?.phone); if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד לבדיקה'); if (!(mgCfg().user && mgCfg().token)) return bad(res, 'קודם מחברים את מסר גו'); try { await otpSend(phone, req.body?.channel === 'voice' ? 'voice' : 'sms'); res.json({ ok: true }); } catch (e) { res.json({ ok: false, error: String(e.message).slice(0, 160) }); } });
 // SMS and phone-call providers are connected the same way: an address with {phone} and {text} that we POST to.
 async function viaProvider(kind, phone, text) {
