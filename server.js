@@ -190,7 +190,7 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
     daily: q("SELECT date(created,'+3 hours') d, COUNT(*) n FROM members WHERE created>=datetime('now','-30 day') GROUP BY d ORDER BY d"),
     topRefs: q("SELECT m.box_no, m.first, m.last, m.city, COUNT(r.id) n FROM members m JOIN members r ON r.referred_by=m.id GROUP BY m.id ORDER BY n DESC LIMIT 10"),
     openPickups: g("SELECT COUNT(*) n FROM collections WHERE kind='pickup' AND status IN ('requested','scheduled')").n,
-    reminders: { email: !!process.env.RESEND_API_KEY, sms: !!getKV('sms').url, call: !!getKV('call').url || !!(unseal(getKV('yemot').key) && getKV('yemot').switchId && getKV('yemot').templateId), queued: g("SELECT COUNT(*) n FROM reminders WHERE status='queued' AND day=?", t).n, sent: g("SELECT COUNT(*) n FROM reminders WHERE status='sent' AND day=?", t).n }
+    reminders: { email: !!process.env.RESEND_API_KEY, sms: !!(getKV('sms').url || getKV('mesergo').token), call: !!getKV('call').url || !!(unseal(getKV('yemot').key) && getKV('yemot').switchId && getKV('yemot').templateId), queued: g("SELECT COUNT(*) n FROM reminders WHERE status='queued' AND day=?", t).n, sent: g("SELECT COUNT(*) n FROM reminders WHERE status='sent' AND day=?", t).n }
   });
 });
 const mFilter = (qs) => { const w = [], a = []; if (qs.q) { w.push("(first||' '||last LIKE ? OR phone LIKE ? OR street LIKE ? OR CAST(box_no AS TEXT)=?)"); const l = '%' + qs.q + '%'; a.push(l, l, l, qs.q); } if (qs.city) { w.push('city=?'); a.push(qs.city); } if (qs.region) { w.push('region=?'); a.push(qs.region); } if (qs.status) { w.push('box_status=?'); a.push(qs.status); } if (qs.courier) { w.push('courier=?'); a.push(qs.courier); } return { where: w.length ? 'WHERE ' + w.join(' AND ') : '', args: a }; };
@@ -381,9 +381,41 @@ async function viaProvider(kind, phone, text) {
 app.post('/api/admin/reminders/test', aAuth, limit(10, 600000), async (req, res) => {
   const kind = req.body?.kind === 'call' ? 'call' : 'sms', phone = phoneNorm(req.body?.phone); if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד לבדיקה');
   if (!getKV(kind).url && !(kind === 'call' && unseal(getKV('yemot').key)) && !(kind === 'sms' && unseal(getKV('mesergo').token))) return bad(res, 'קודם מחברים ספק');
-  try { res.json(await viaProvider(kind, phone, 'בדיקה מרבינו שלי: בוקר טוב, הגיע הזמן לשקל של היום.')); } catch (e) { res.json({ status: 'failed', info: String(e.message).slice(0, 140) }); }
+  try { res.json(await viaProvider(kind, phone, reminderText({ first: 'ישראל', last: 'ישראלי', box_no: 1, prayer: 'שחרית', amount: 1, phone }, kind))); } catch (e) { res.json({ status: 'failed', info: String(e.message).slice(0, 140) }); }
 });
-const reminderText = m => `${m.first}, בוקר טוב ☀️ הגיע הזמן לשקל של היום בקופה של רבינו (${m.prayer}). בזכותך עוד יהודי יזכה להגיע לאומן 🔥`;
+// ---- wordings the office can edit: daily reminder per channel, welcome message, one-off sends ----
+const MSG0 = {
+  sms: '{שם}, בוקר טוב! הגיע הזמן לשקל של היום בקופה של רבינו ({תפילה}). בזכותך עוד יהודי יזכה להגיע לאומן.',
+  call: 'שלום {שם}. זוהי תזכורת מרבינו שלי. נא לא לשכוח לשים היום שקל בקופה. בזכותך עוד יהודי יזכה להגיע לאומן. תודה רבה ויום טוב.',
+  mailSubject: 'השקל של היום לרבינו 🔥',
+  mail: '{שם}, בוקר טוב ☀️\nהגיע הזמן לשקל של היום בקופה של רבינו ({תפילה}).\nבזכותך עוד יהודי יזכה להגיע לאומן 🔥',
+  welcome: 'שלום {שם}, ברוך הבא לרבינו שלי!\nהקופה שלך היא מספר {קופה}.\nלאזור האישי: {קישור}\nטלפון: {טלפון}\nקוד אישי: {קוד}'
+};
+const MSG_MAX = { sms: 400, call: 500, mailSubject: 120, mail: 1500, welcome: 600 };
+const msgs = () => { const k = getKV('msgs'), o = {}; for (const f in MSG0) o[f] = typeof k[f] === 'string' && k[f].trim() ? k[f] : MSG0[f]; return o; };
+const siteUrl = () => (process.env.BASE_URL || '').replace(/\/+$/, '');
+const fillMsg = (t, m) => String(t).replace(/\{שם מלא\}/g, `${m.first || ''} ${m.last || ''}`.trim()).replace(/\{שם\}/g, m.first || '').replace(/\{קופה\}/g, m.box_no || '').replace(/\{תפילה\}/g, m.prayer || '').replace(/\{סכום\}/g, m.amount || 1).replace(/\{עיר\}/g, m.city || '').replace(/\{טלפון\}/g, m.phone || '').replace(/\{קישור\}/g, siteUrl() + '/me');
+const noEmoji = s => String(s).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.!?:])/g, '$1').trim();
+const reminderText = (m, kind) => { const t = msgs(); return kind === 'mail' ? fillMsg(t.mail, m) : noEmoji(fillMsg(kind === 'call' ? t.call : t.sms, m)); };
+app.get('/api/admin/messages', aAuth, (_, res) => res.json({ ...msgs(), defaults: MSG0, max: MSG_MAX, site: siteUrl(), log: getKV('sends').list || [] }));
+app.put('/api/admin/messages', aAuth, (req, res) => { const b = req.body || {}, k = getKV('msgs'); for (const f in MSG0) if (b[f] !== undefined) { const v = String(b[f]).replace(/\r/g, '').trim().slice(0, MSG_MAX[f]); if (!v || v === MSG0[f]) delete k[f]; else k[f] = v; } setKV('msgs', k); res.json({ ok: true, ...msgs() }); });
+// one-off SMS to a group of members, written by the office
+const SEND_TO = { all: "box_status!='cancelled'", sms: "box_status!='cancelled' AND remind_channel='sms'", delivered: "box_status='delivered'", waiting: "box_status IN ('new','out')" };
+const sendGroup = to => SEND_TO[to] ? db.prepare(`SELECT * FROM members WHERE ${SEND_TO[to]} AND phone LIKE '05%' ORDER BY id`).all() : [];
+let sending = false;
+app.get('/api/admin/send/count', aAuth, (req, res) => { const o = {}; for (const k in SEND_TO) o[k] = sendGroup(k).length; res.json({ counts: o, busy: sending, smsReady: !!(unseal(getKV('mesergo').token) || getKV('sms').url) }); });
+app.post('/api/admin/send', aAuth, limit(6, 600000), async (req, res) => {
+  const b = req.body || {}; const text = String(b.text || '').replace(/\r/g, '').trim().slice(0, 400); if (text.length < 3) return bad(res, 'נא לכתוב הודעה');
+  if (!(unseal(getKV('mesergo').token) || getKV('sms').url)) return bad(res, 'קודם מחברים ספק SMS בהגדרות');
+  const list = sendGroup(String(b.to || '')); if (!list.length) return bad(res, 'אין נמענים בקבוצה הזו');
+  if (+b.count !== list.length) return bad(res, `מספר הנמענים השתנה ל-${list.length}. נא לאשר שוב`, 409);
+  if (sending) return bad(res, 'שליחה קודמת עדיין רצה', 409);
+  sending = true; const rec = { at: new Date().toISOString(), to: b.to, text, n: list.length, sent: 0, failed: 0, done: false, lastError: '' };
+  const save = () => { const k = getKV('sends'); k.list = [rec, ...(k.list || []).filter(x => x.at !== rec.at)].slice(0, 15); setKV('sends', k); }; save();
+  res.json({ ok: true, n: list.length });
+  try { for (const m of list) { try { const r = await viaProvider('sms', m.phone, noEmoji(fillMsg(text, m))); if (r.status === 'sent') rec.sent++; else { rec.failed++; rec.lastError = r.info || ''; } } catch (e) { rec.failed++; rec.lastError = String(e.message).slice(0, 100); } if ((rec.sent + rec.failed) % 10 === 0) save(); await new Promise(x => setTimeout(x, 120)); } }
+  finally { rec.done = true; save(); sending = false; }
+});
 async function tickReminders() {
   const now = new Date(); const hm = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }); const dow = String(new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })).getDay()); const t = today();
   if (offName(t)) return;
@@ -391,8 +423,8 @@ async function tickReminders() {
   for (const m of due) {
     let status = 'queued', info = '';
     try {
-      if (m.remind_channel === 'email') { status = (await sendMail(m.email, 'השקל של היום לרבינו 🔥', `<div dir="rtl" style="font-family:Arial;font-size:16px;line-height:1.7">${reminderText(m)}<br><br><a href="${process.env.BASE_URL || ''}/me">סימון "שמתי היום" ←</a></div>`)) ? 'sent' : 'queued'; if (status === 'queued') info = 'מייל לא מחובר'; }
-      else if (m.remind_channel === 'sms' || m.remind_channel === 'call') ({ status, info } = await viaProvider(m.remind_channel, m.phone, reminderText(m).replace(/[\u2600-\u27BF\u{1F300}-\u{1FAFF}]/gu, '').trim()));
+      if (m.remind_channel === 'email') { status = (await sendMail(m.email, fillMsg(msgs().mailSubject, m), `<div dir="rtl" style="font-family:Arial;font-size:16px;line-height:1.7;white-space:pre-line">${reminderText(m, 'mail').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))}<br><br><a href="${process.env.BASE_URL || ''}/me">סימון "שמתי היום" ←</a></div>`)) ? 'sent' : 'queued'; if (status === 'queued') info = 'מייל לא מחובר'; }
+      else if (m.remind_channel === 'sms' || m.remind_channel === 'call') ({ status, info } = await viaProvider(m.remind_channel, m.phone, reminderText(m, m.remind_channel)));
       else info = 'ממתין לחיבור ספק ' + ({ sms: 'SMS', whatsapp: 'וואטסאפ', call: 'שיחות' }[m.remind_channel] || '');
     } catch (e) { status = 'failed'; info = e.message.slice(0, 100); }
     db.prepare('INSERT OR IGNORE INTO reminders(member_id,channel,day,status,info) VALUES(?,?,?,?,?)').run(m.id, m.remind_channel, t, status, info);
