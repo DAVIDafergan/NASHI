@@ -1209,7 +1209,7 @@ function applySettings(s0){
   $('clock').style.display=s.showClock?'':'none';
   $('listTitle').textContent=s.latestFirst?'התורמים האחרונים':'התורמים המובילים';
   const q=$('qr');if(s.showQr&&s.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);$('qrText').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
-  $('idle').textContent=s.idleMsg||'';{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').innerHTML=esc(s.qrText||'סרקו ותרמו')}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').innerHTML=esc(s.qrText||'סרקו ותרמו')}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').innerHTML=esc(s.qrText||'סרקו ותרמו')}}}
+  $('idle').textContent=s.idleMsg||'';{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=''}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=''}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=''}}}
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let shownTotal=0,anim=0;
@@ -1512,6 +1512,7 @@ body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-ce
 .g-qr b small{display:block;font-family:"Heebo",sans-serif;font-weight:500;font-size:1.7cqh;color:#d9cfae;margin-top:.5cqh;text-shadow:none}
 @container (min-aspect-ratio: 5/2){ .g-qr{margin-inline:25%;padding:1.4cqh 2cqh} .g-qr img{width:15cqh;height:15cqh} .g-qr b{font-size:4.4cqh} .g-qr b small{font-size:2.4cqh} }
 @container (max-aspect-ratio: 1/1){ .g-qr{margin-inline:.6cqw;gap:1.6cqw;padding:.6cqh 1.4cqw} .g-qr img{width:6.6cqh;height:6.6cqh;padding:.4cqh} .g-qr b{font-size:3.2cqw} .g-qr b small{font-size:1.9cqw} }
+.g-qr b:empty{display:none}.g-qr{align-self:center;margin-inline:auto!important;padding:1.1cqh!important}
 /* own background (image or video) replaces the velvet, the gold frames stay on top */
 body[data-skin="gala"][data-media="1"]:not([data-gv="hasidi"]) .bg{display:block!important;position:absolute;inset:0;z-index:1}
 body[data-skin="gala"][data-media="1"]:not([data-gv="hasidi"]) #frame::before{display:none}
