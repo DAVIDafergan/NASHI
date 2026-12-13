@@ -432,6 +432,93 @@ async function tickReminders() {
 }
 setInterval(() => tickReminders().catch(e => console.error('reminders', e.message)), 60000).unref();
 
+// ---------- phone line: Yemot HaMashiach "API extension" ----------
+// Their switch calls this address on every step of a call and reads back what we answer.
+// Everything a member can do on the site, by keys: mark today, hear the box state, order a pickup,
+// set the reminder, change the daily amount, join, or sign in from another phone.
+const ivrCfg = () => { const k = getKV('ivr'); if (!k.key) { k.key = crypto.randomBytes(18).toString('base64url'); setKV('ivr', k); } return { key: k.key, record: k.record || '', on: k.on !== false }; };
+const ivrCalls = new Map(); // call id -> { n, expect, mid, d, empty, tries, t }
+setInterval(() => { const old = Date.now() - 30 * 60000; for (const [k, v] of ivrCalls) if (v.t < old) ivrCalls.delete(k); }, 60000).unref();
+// their text-to-speech item: no dots, hyphens or separators inside a sentence; sentences are joined with dots
+const ivrSay = lines => [].concat(lines).filter(Boolean).map(s => 't-' + String(s).replace(/[.\-=&,"'*#]/g, ' ').replace(/\s+/g, ' ').trim()).join('.');
+const ivrAsk = (c, expect, lines, { max = 1, min = 1, keys = '', timeout = 8 } = {}) => { c.expect = expect; c.n++; return `read=${ivrSay(lines)}=v${c.n},,${max},${min},${timeout},NO,yes,no,,${keys},2,Ok,None,,no`; };
+const ivrEnd = lines => `id_list_message=${ivrSay(lines)}&go_to_folder=hangup`;
+const ivrNum = n => String(Math.round(+n || 0));
+const ivrTime = t => { const [h, m] = String(t || '07:30').split(':').map(Number); return m ? `${h} ו ${m} דקות` : `${h}`; };
+const CHN = { call: 'בשיחת טלפון', sms: 'בהודעת SMS', whatsapp: 'בוואטסאפ', email: 'במייל', none: 'כבויה' };
+const ivrMain = (c, m, pre) => ivrAsk(c, 'main', [...[].concat(pre || []), 'לסימון ששמתם היום שקל בקופה הקישו 1', 'לשמיעת מצב הקופה הקישו 2', 'להזמנת שליח לאיסוף הקופה הקישו 3', 'להגדרת התזכורת היומית הקישו 4', 'לשינוי הסכום היומי הקישו 5', 'לשמיעת מצב המיזם הקישו 6', 'לסיום הקישו 9'], { keys: '1234569' });
+const ivrGuest = (c, pre) => ivrAsk(c, 'guest', [...[].concat(pre || []), 'להצטרפות וקבלת קופה הקישו 1', 'אם אתם רשומים במספר טלפון אחר הקישו 2', 'לשמיעה על המיזם הקישו 3', 'לסיום הקישו 9'], { keys: '1239' });
+const ivrAbout = () => { const s = stats(); return [`במיזם רבינו שלי שמים כל בוקר שקל בקופה`, `הכסף מממן כרטיסי טיסה לאומן ליהודים שידם אינה משגת`, `עד היום הצטרפו ${ivrNum(s.boxes)} קופות ב ${ivrNum(s.cities)} ערים`, s.tickets ? `בקצב הזה נממן ${ivrNum(s.tickets)} כרטיסים` : '']; };
+const ivrState = m => { const b = boxState(m); const open = db.prepare("SELECT 1 FROM collections WHERE member_id=? AND kind='pickup' AND status IN ('requested','scheduled')").get(m.id);
+  return [`קופה מספר ${m.box_no}`, m.box_status === 'delivered' ? '' : 'הקופה עוד לא נמסרה אליכם', `בקופה אמורים להיות כ ${ivrNum(b.balance)} שקלים`, `רצף של ${ivrNum(b.streak)} ימים`, b.checkedToday ? 'היום כבר סימנתם' : (b.todayOff ? `היום ${b.todayOff} ולא שמים` : 'היום עוד לא סימנתם'), `התזכורת היומית ${CHN[m.remind_channel] || 'כבויה'}${m.remind_channel !== 'none' ? ' בשעה ' + ivrTime(m.remind_time) : ''}`, open ? 'יש בקשת איסוף פתוחה והשליח בדרך' : '']; };
+function ivrStep(q) {
+  const id = String(q.ApiCallId || '').slice(0, 80); if (!id) return ivrEnd('שגיאה בזיהוי השיחה');
+  if (q.hangup === 'yes') { ivrCalls.delete(id); return 'noop=bye'; }
+  let c = ivrCalls.get(id); const caller = phoneNorm(q.ApiPhone);
+  if (!c) { let n = 0; for (const k in q) { const x = /^v(\d+)$/.exec(k); if (x) n = Math.max(n, +x[1]); } c = { n, expect: 'start', mid: 0, d: {}, empty: 0, tries: 0 }; ivrCalls.set(id, c); }
+  c.t = Date.now();
+  const raw = c.expect === 'start' ? '' : String(q['v' + c.n] ?? 'None'); const v = raw === 'None' ? '' : raw.replace(/\D/g, '');
+  let m = c.mid ? db.prepare('SELECT * FROM members WHERE id=?').get(c.mid) : (/^05\d{8}$/.test(caller) ? db.prepare("SELECT * FROM members WHERE phone=? AND box_status!='cancelled'").get(caller) : null);
+  if (c.expect !== 'start' && !v) { if (++c.empty >= 3) { ivrCalls.delete(id); return ivrEnd('לא התקבלה הקשה  להתראות'); } return m ? ivrMain(c, m, 'לא התקבלה הקשה') : ivrGuest(c, 'לא התקבלה הקשה'); }
+  c.empty = 0;
+  const back = pre => m ? ivrMain(c, m, pre) : ivrGuest(c, pre);
+  switch (c.expect) {
+    case 'start': return m ? ivrMain(c, m, `שלום ${m.first} וברוכים הבאים לקו רבינו שלי`) : ivrGuest(c, 'שלום וברוכים הבאים לקו רבינו שלי');
+    case 'main': {
+      if (!m) return ivrGuest(c);
+      if (v === '1') { const off = offName(today()); if (off) return back(off === 'שבת' ? 'שבת שלום  בשבת לא שמים' : `היום ${off}  חג שמח  היום לא שמים`); db.prepare('INSERT OR IGNORE INTO checkins(member_id,day) VALUES(?,?)').run(m.id, today()); const b = boxState(m); return back(['נרשם  יישר כח', `רצף של ${ivrNum(b.streak)} ימים`, `בקופה כ ${ivrNum(b.balance)} שקלים`]); }
+      if (v === '2') return back(ivrState(m));
+      if (v === '3') { if (db.prepare("SELECT 1 FROM collections WHERE member_id=? AND kind='pickup' AND status IN ('requested','scheduled')").get(m.id)) return back('כבר יש בקשת איסוף פתוחה והשליח בדרך'); const b = boxState(m); if (b.balance < MIN_EMPTY) return back([`בקופה כ ${ivrNum(b.balance)} שקלים`, `אפשר להזמין איסוף מ ${MIN_EMPTY} שקלים`]); return ivrAsk(c, 'pickup', [`בקופה כ ${ivrNum(b.balance)} שקלים`, 'לאישור הזמנת שליח הקישו 1', 'לחזרה הקישו 2'], { keys: '12' }); }
+      if (v === '4') return ivrAsk(c, 'remind', [`התזכורת היומית כרגע ${CHN[m.remind_channel] || 'כבויה'}${m.remind_channel !== 'none' ? ' בשעה ' + ivrTime(m.remind_time) : ''}`, 'לתזכורת בשיחת טלפון הקישו 1', 'לתזכורת בהודעת SMS הקישו 2', 'לביטול התזכורת הקישו 3', 'לשינוי שעת התזכורת הקישו 4', 'לחזרה הקישו 9'], { keys: '12349' });
+      if (v === '5') return ivrAsk(c, 'amount', [`הסכום היומי שלכם הוא ${ivrNum(m.amount)} שקלים`, 'הקישו את הסכום החדש בשקלים ואחריו סולמית'], { max: 3, min: 1, timeout: 10 });
+      if (v === '6') return back(ivrAbout());
+      if (v === '9') { ivrCalls.delete(id); return ivrEnd('תודה ולהתראות  נתראה באומן'); }
+      return back('הקשה לא מוכרת');
+    }
+    case 'pickup': { if (!m) return ivrGuest(c); if (v !== '1') return back('ההזמנה לא נרשמה'); const b = boxState(m); if (b.balance < MIN_EMPTY || db.prepare("SELECT 1 FROM collections WHERE member_id=? AND kind='pickup' AND status IN ('requested','scheduled')").get(m.id)) return back('לא ניתן להזמין איסוף כרגע'); db.prepare("INSERT INTO collections(member_id,kind,amount_est,preferred,note) VALUES(?,?,?,?,?)").run(m.id, 'pickup', b.balance, '', 'הוזמן בקו הטלפוני'); notifyAdmin(`בקשת איסוף – קופה #${m.box_no}`, `${m.first} ${m.last}, ${m.street} ${m.house} ${m.city} · כ-₪${b.balance} · הוזמן בקו הטלפוני`); return back('הבקשה נרשמה  שליח יתאם איתכם את האיסוף'); }
+    case 'remind': {
+      if (!m) return ivrGuest(c);
+      if (v === '1' || v === '2') { const ch = v === '1' ? 'call' : 'sms'; db.prepare('UPDATE members SET remind_channel=? WHERE id=?').run(ch, m.id); return back(`מעכשיו התזכורת תגיע ${CHN[ch]} בשעה ${ivrTime(m.remind_time)}`); }
+      if (v === '3') { db.prepare("UPDATE members SET remind_channel='none' WHERE id=?").run(m.id); return back('התזכורת בוטלה'); }
+      if (v === '4') return ivrAsk(c, 'rtime', ['הקישו את שעת התזכורת בארבע ספרות', 'למשל 0 7 3 0 לשבע וחצי בבוקר'], { max: 4, min: 4, timeout: 12 });
+      return back();
+    }
+    case 'rtime': { if (!m) return ivrGuest(c); const h = +v.slice(0, 2), mi = +v.slice(2, 4); if (v.length !== 4 || h > 23 || mi > 59) return back('השעה לא תקינה והתזכורת לא שונתה'); const t = v.slice(0, 2) + ':' + v.slice(2, 4); db.prepare('UPDATE members SET remind_time=? WHERE id=?').run(t, m.id); return back([`שעת התזכורת עודכנה ל ${ivrTime(t)}`, m.remind_channel === 'none' ? 'שימו לב שהתזכורת כבויה  אפשר להפעיל אותה בתפריט התזכורת' : '']); }
+    case 'amount': { if (!m) return ivrGuest(c); const a = +v; if (!(a >= 1 && a <= 100)) return back('אפשר לבחור סכום בין שקל אחד למאה שקלים  הסכום לא שונה'); db.prepare('UPDATE members SET amount=? WHERE id=?').run(a, m.id); statsCache.t = 0; return back(`הסכום היומי עודכן ל ${ivrNum(a)} שקלים`); }
+    case 'guest': {
+      if (v === '1') { if (/^05\d{8}$/.test(caller)) { if (db.prepare('SELECT 1 FROM members WHERE phone=?').get(caller)) return ivrGuest(c, 'המספר הזה כבר רשום אצלנו  אם ביטלתם את הקופה פנו אלינו לחידוש'); c.d = { phone: caller }; return ivrAsk(c, 'jpin', ['נרשום אתכם עם מספר הטלפון שממנו התקשרתם', 'בחרו קוד אישי בן ארבע ספרות לכניסה לאזור האישי באתר'], { max: 4, min: 4, timeout: 12 }); } return ivrAsk(c, 'jphone', ['הקישו את מספר הטלפון הנייד שלכם בעשר ספרות'], { max: 10, min: 10, timeout: 15 }); }
+      if (v === '2') return ivrAsk(c, 'lphone', ['הקישו את מספר הטלפון הנייד שבו נרשמתם'], { max: 10, min: 10, timeout: 15 });
+      if (v === '3') return ivrGuest(c, ivrAbout());
+      if (v === '9') { ivrCalls.delete(id); return ivrEnd('תודה ולהתראות'); }
+      return ivrGuest(c, 'הקשה לא מוכרת');
+    }
+    case 'jphone': { const p = phoneNorm(v); if (!/^05\d{8}$/.test(p)) return ivrGuest(c, 'המספר לא תקין'); if (db.prepare('SELECT 1 FROM members WHERE phone=?').get(p)) return ivrGuest(c, 'המספר הזה כבר רשום אצלנו'); c.d = { phone: p }; return ivrAsk(c, 'jpin', ['בחרו קוד אישי בן ארבע ספרות לכניסה לאזור האישי באתר'], { max: 4, min: 4, timeout: 12 }); }
+    case 'jpin': { if (!/^\d{4}$/.test(v) || !c.d.phone) return ivrGuest(c, 'הקוד לא תקין'); c.d.pin = v; return ivrAsk(c, 'jrem', ['איך תרצו לקבל תזכורת יומית', 'בשיחת טלפון הקישו 1', 'בהודעת SMS הקישו 2', 'בלי תזכורת הקישו 3'], { keys: '123' }); }
+    case 'jrem': {
+      if (!c.d.phone || !c.d.pin) return ivrGuest(c);
+      if (db.prepare('SELECT 1 FROM members WHERE phone=?').get(c.d.phone)) return ivrGuest(c, 'המספר הזה כבר רשום אצלנו');
+      const ch = v === '1' ? 'call' : v === '2' ? 'sms' : 'none'; const boxNo = (db.prepare('SELECT MAX(box_no) m FROM members').get().m || 0) + 1;
+      let code; do code = crypto.randomBytes(4).toString('base64url').replace(/[-_]/g, 'x').slice(0, 6); while (db.prepare('SELECT 1 FROM members WHERE ref_code=?').get(code));
+      const rec = ivrCfg().record;
+      const r = db.prepare('INSERT INTO members(box_no,first,last,phone,email,street,house,apt,city,region,lat,lng,notes,pin,amount,prayer,start_date,remind_channel,remind_time,ref_code,public,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(boxNo, 'חבר', 'חדש מהטלפון', c.d.phone, '', '', '', '', '', 'אחר', null, null, 'הצטרף בקו הטלפוני. להשלים שם וכתובת' + (rec ? ` (הקלטה בימות המשיח, תיקייה ${rec}, קובץ ${c.d.phone})` : ' בשיחה חוזרת') + '.', hashPw(c.d.pin), 1, 'ויברך דוד', today(), ch, '07:30', code, 0, 'קו טלפוני');
+      statsCache.t = 0; c.mid = r.lastInsertRowid; notifyAdmin(`קופה חדשה #${boxNo} – הצטרפות בטלפון`, `טלפון ${c.d.phone}. חסרים שם וכתובת${rec ? ', יש הקלטה בימות המשיח' : ', צריך לחזור אליו'}.`);
+      const done = [`ברוכים הבאים  נרשמתם בהצלחה`, `הקופה שלכם היא מספר ${boxNo}`];
+      if (rec) { c.expect = 'jrec'; c.n++; return `read=${ivrSay([...done, 'כדי שנביא אליכם את הקופה אמרו אחרי הצליל את שמכם המלא ואת הכתובת המלאה', 'בסיום הקישו סולמית'])}=v${c.n},,record,${rec},${c.d.phone},no,yes,no,2,90`; }
+      m = db.prepare('SELECT * FROM members WHERE id=?').get(c.mid); return ivrMain(c, m, [...done, 'נציג יחזור אליכם לקבלת השם והכתובת למסירת הקופה']);
+    }
+    case 'jrec': return m ? ivrMain(c, m, 'תודה  ההקלטה נשמרה ונציג יביא אליכם את הקופה') : ivrGuest(c);
+    case 'lphone': { const p = phoneNorm(v); if (!/^05\d{8}$/.test(p)) return ivrGuest(c, 'המספר לא תקין'); c.d = { lphone: p }; return ivrAsk(c, 'lpin', ['הקישו את הקוד האישי שלכם ואחריו סולמית'], { max: 6, min: 4, timeout: 12 }); }
+    case 'lpin': { const x = c.d.lphone ? db.prepare("SELECT * FROM members WHERE phone=? AND box_status!='cancelled'").get(c.d.lphone) : null; if (!x || !checkPw(v, x.pin)) { if (++c.tries >= 3) { ivrCalls.delete(id); return ivrEnd('הפרטים לא נכונים  להתראות'); } return ivrGuest(c, 'מספר הטלפון או הקוד לא נכונים'); } c.mid = x.id; return ivrMain(c, x, `שלום ${x.first}`); }
+  }
+  return back();
+}
+const ivrKeyOk = k => { const a = Buffer.from(String(k || '')), b = Buffer.from(ivrCfg().key); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+const ivrHandle = (req, res) => { const q = { ...(req.query || {}), ...(req.body && typeof req.body === 'object' ? req.body : {}) }; res.type('text/plain; charset=utf-8'); if (!ivrKeyOk(q.key)) return res.status(403).send('id_list_message=t-הקו אינו מחובר&go_to_folder=hangup'); if (!ivrCfg().on) return res.send(ivrEnd('הקו הטלפוני סגור כרגע  אפשר להיכנס לאתר')); try { res.send(ivrStep(q)); } catch (e) { console.error('ivr', e.message); res.send(ivrEnd('אירעה תקלה  נסו שוב מאוחר יותר')); } };
+app.get('/ivr/yemot', ivrHandle); app.post('/ivr/yemot', express.urlencoded({ extended: false, limit: '20kb' }), ivrHandle);
+app.get('/api/admin/ivr', aAuth, (req, res) => { const c = ivrCfg(); const site = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, ''); res.json({ on: c.on, record: c.record, link: site + '/ivr/yemot', ini: `type=api\napi_link=${site}/ivr/yemot\napi_add_0=key=${c.key}\napi_wait_answer_music_on_hold=yes`, joined: db.prepare("SELECT COUNT(*) n FROM members WHERE source='קו טלפוני'").get().n }); });
+app.put('/api/admin/ivr', aAuth, (req, res) => { const b = req.body || {}, k = getKV('ivr'); if (b.on !== undefined) k.on = !!b.on; if (b.record !== undefined) { const r = String(b.record).trim(); if (r && !/^\/[\w\/]{1,40}$/.test(r)) return bad(res, 'תיקייה: מתחילה ב-/ ומכילה ספרות או אותיות באנגלית, למשל /9'); k.record = r.replace(/\/+$/, ''); } if (b.newKey) k.key = crypto.randomBytes(18).toString('base64url'); setKV('ivr', k); res.json({ ok: true }); });
+
 // ---------- pages ----------
 const pub = f => path.join(__dirname, 'public', f);
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /me\nSitemap: ${process.env.BASE_URL || ''}/sitemap.xml\n`));
