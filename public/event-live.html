@@ -68,7 +68,7 @@ main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:3cqw;
 @keyframes rin{from{opacity:0;transform:translateY(-3cqh) scale(.96)}}
 /* footer */
 footer{display:flex;align-items:center;gap:2cqw;height:9cqh;border-top:1px solid var(--line);margin:0 -3.4cqw;padding:0 3.4cqw}
-.qr{display:flex;align-items:center;gap:1.4cqh;flex:none}
+.qr{display:flex;align-items:center;gap:1.4cqh;flex:none}.qr[hidden]{display:none}
 .qr img{width:7cqh;height:7cqh;background:#fff;border-radius:1cqh;padding:.5cqh}
 .qr b{font-size:2cqh;display:block}.qr small{font-size:1.5cqh;color:var(--mut);direction:ltr;display:block}
 .tick{flex:1;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
@@ -197,7 +197,7 @@ const FONTS={heebo:['Heebo','Heebo','Heebo'],rubik:['Rubik','Rubik','Rubik'],ass
 const TDEF={stage:'heebo',aurora:'rubik',gold:'frank',paper:'david',score:'secular',wall:'assistant'};
 function apply(s){st=s;const t=['stage','aurora','gold','paper','score','wall'].includes(s.style)?s.style:'stage';document.body.dataset.t=t;document.body.classList.toggle('t-wall',t==='wall');
   const R=document.documentElement.style;const fnt=FONTS[s.font]||FONTS[TDEF[t]];R.setProperty('--fd',`"${fnt[0]}"`);R.setProperty('--ft',`"${fnt[1]}"`);R.setProperty('--fn',`"${fnt[2]}"`);
-  if(t!=='gold'){const a=/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:'#7c5cff';R.setProperty('--a',a);R.setProperty('--a2',t==='paper'?a:mix(a))}else{R.removeProperty('--a');R.removeProperty('--a2')}
+  if(t!=='gold'||s.accentSet){const a=/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:'#7c5cff';R.setProperty('--a',a);R.setProperty('--a2',t==='paper'?a:mix(a))}else{R.removeProperty('--a');R.removeProperty('--a2')}
   $('title').textContent=s.title||'';$('subtitle').textContent=s.subtitle||'';$('subtitle').hidden=!s.subtitle;
   const lg=$('logo');lg.style.setProperty('--ls',Math.min(3,Math.max(.5,+s.logoScale||1)));if(s.logo){lg.src=s.logo;lg.hidden=false}else lg.hidden=true;
   const bg=$('bg');bg.innerHTML='';if(s.bgVideo){const v=document.createElement('video');v.src=s.bgVideo;v.autoplay=v.muted=v.loop=v.playsInline=true;bg.appendChild(v)}else if(s.bgImage){const i=document.createElement('img');i.src=s.bgImage;bg.appendChild(i)}
@@ -251,7 +251,7 @@ fit();connect();
 /* safety net: if the live stream is blocked (venue Wi-Fi, proxies), poll the state every 10s and replay anything missed */
 setInterval(async()=>{if(/[?&]preview=1/.test(location.search)||!S)return;try{const r=await fetch('/api/e/'+encodeURIComponent(key)+'/state'+location.search,{cache:'no-store'});if(!r.ok)return;const s=await r.json();if(s.engine&&S.engine&&s.engine!==S.engine){location.reload();return}
  const known=new Set([...(S.wall||[]),...(S.recent||[])].map(d=>String(d.id)));const fresh=(s.wall&&s.wall.length?s.wall:(s.recent||[])).filter(d=>!known.has(String(d.id))).reverse();
- if(fresh.length&&fresh.length<=6){for(const d of fresh)onMsg({type:'donation',donation:d,total:s.total,count:s.count,goal:s.goal})}else if(fresh.length||s.total!==S.total||s.count!==S.count){onMsg({type:'state',state:s})}}catch(e){}},10000);
+ if(fresh.length&&fresh.length<=6){for(const d of fresh)onMsg({type:'donation',donation:d,total:s.total,count:s.count,goal:s.goal})}else if(fresh.length||s.total!==S.total||s.count!==S.count||s.goal!==S.goal||JSON.stringify(s.settings)!==JSON.stringify(S.settings)){onMsg({type:'state',state:s})}}catch(e){}},10000);
 
 </script>
 

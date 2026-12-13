@@ -1122,7 +1122,7 @@ body[data-skin="gala"] .gc .p span{max-height:5cqh!important;max-width:60%!impor
   <canvas id="gDust"></canvas><div class="g-frame"></div>
   <div class="g-top"><div class="g-logo" id="gLogo"></div><div class="g-plaque"><small id="gLabel">עד כה התחייבו</small><b id="gTotal">0</b></div><div class="g-meter"><i id="gBar"></i></div></div>
   <div class="g-grid"><div class="g-col" id="gR"></div><div class="g-center" id="gC"></div><div class="g-col" id="gL"></div></div>
-  <div class="g-foot"><div class="ticker" id="gTicker"></div></div>
+  <div class="g-qr" id="gQr" hidden><img id="gQrImg" alt=""><b id="gQrT"></b></div><div class="g-qr" id="gQr" hidden><img id="gQrImg" alt=""><b id="gQrT"></b></div><div class="g-foot"><div class="ticker" id="gTicker"></div></div>
 </div>
 <div class="stage">
   <header>
@@ -1160,7 +1160,7 @@ const slug=location.pathname.split('/').pop()||'main';
 const SID=new URLSearchParams(location.search).get('s')||'';
 let FW=innerWidth,FH=innerHeight;
 function fitFrame(){const f=$('frame'),res=settings.res||'auto';
-  if(res==='auto'||!/^\d+x\d+$/.test(res)||document.body.dataset.fill==='1'){f.style.cssText='';FW=innerWidth;FH=innerHeight}
+  if(res==='auto'||!/^\d+x\d+$/.test(res)){f.style.cssText='';FW=innerWidth;FH=innerHeight}
   else{const [w,h]=res.split('x').map(Number);const k=Math.min(innerWidth/w,innerHeight/h);FW=w;FH=h;f.style.width=w+'px';f.style.height=h+'px';f.style.left=((innerWidth-w*k)/2)+'px';f.style.top=((innerHeight-h*k)/2)+'px';f.style.transform=`scale(${k})`}
   cv.width=FW;cv.height=FH}
 const $=id=>document.getElementById(id);
@@ -1193,7 +1193,7 @@ let raf=0;function loop(){raf=requestAnimationFrame(loop);cx.clearRect(0,0,cv.wi
 
 /* ---------- render ---------- */
 function applySettings(s0){
-  const ov=(s0.screens&&SID&&s0.screens[SID])||{};const s={...s0,...ov};if(s.skin==='classic')s.skin='';const hasidi=s.skin==='hasidi';if(hasidi)s.skin='gala';document.body.dataset.gv=hasidi?'hasidi':'';document.body.dataset.ht=s.hideTitle?'1':'';document.body.dataset.hg=s.hideGoal?'1':'';if(!s.currency||/ש.{0,2}ח|nis|ils/i.test(String(s.currency)))s.currency='₪';const grand=s.skin==='grand',royal=s.skin==='royal'||grand;
+  const ov=(s0.screens&&SID&&s0.screens[SID])||{};const s={...s0,...ov};if(s.skin==='classic')s.skin='';const hasidi=s.skin==='hasidi';if(hasidi)s.skin='gala';document.body.dataset.gv=hasidi?'hasidi':'';document.body.dataset.ht=s.hideTitle?'1':'';document.body.dataset.ga=s.accentSet?'1':'';document.body.style.setProperty('--gacc',s.accentSet?s.accent:'');document.body.dataset.ga=s.accentSet?'1':'';document.body.style.setProperty('--gacc',s.accentSet?s.accent:'');document.body.dataset.ga=s.accentSet?'1':'';document.body.style.setProperty('--gacc',s.accentSet?s.accent:'');document.body.dataset.hg=s.hideGoal?'1':'';if(!s.currency||/ש.{0,2}ח|nis|ils/i.test(String(s.currency)))s.currency='₪';const grand=s.skin==='grand',royal=s.skin==='royal'||grand;
   settings=s;fitFrame();const r=document.documentElement.style;{const ls=Math.min(2.6,Math.max(.4,Number(s.logoScale)||1));r.setProperty('--ls',ls);r.setProperty('--lc',ls>1?(1/(1+(ls-1)*.55)).toFixed(3):1)}
   r.setProperty('--p',s.primary);r.setProperty('--bg1',s.bg1);r.setProperty('--bg2',s.bg2);r.setProperty('--t',s.text);r.setProperty('--f',`"${s.font}"`);{const serif=s.skin==='shtar'||s.skin==='royal'||s.skin==='grand';r.setProperty('--fd1',serif?'"Frank Ruhl Libre"':`"${s.font||'Heebo'}"`);r.setProperty('--fd2',`"${s.font||'Heebo'}"`);for(const [k,v] of [['--fT',s.fontTitle],['--fN',s.fontNames],['--fA',s.fontNums],['--fS',s.fontSub]]){if(v)r.setProperty(k,`"${v}"`);else r.removeProperty(k)}}r.setProperty('--dim',s.dim);
   document.body.dataset.layout=s.layout;document.body.dataset.skin=s.skin==='gala'?'gala':((s.skin==='shtar'||royal)?'shtar':'');document.body.dataset.tone=royal?'dark':'';document.body.dataset.fill=(grand||s.skin==='gala')?'1':'';fitFrame();initSkin(s);document.body.dataset.popup=s.popupStyle;
@@ -1209,7 +1209,7 @@ function applySettings(s0){
   $('clock').style.display=s.showClock?'':'none';
   $('listTitle').textContent=s.latestFirst?'התורמים האחרונים':'התורמים המובילים';
   const q=$('qr');if(s.showQr&&s.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);$('qrText').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
-  $('idle').textContent=s.idleMsg||'';
+  $('idle').textContent=s.idleMsg||'';{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=s.qrText||'סרקו ותרמו'}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=s.qrText||'סרקו ותרמו'}}}
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let shownTotal=0,anim=0;
@@ -1238,7 +1238,7 @@ function renderGala(st){
   const top=items[0];
   $('gTotal').textContent=cur+fmt(st.total||0);
   $('gLabel').textContent=settings.galaLabel||'עד כה התחייבו';
-  const card=(d,i)=>`<div class="gc" style="--i:${i}"><img class="cf" src="/ev/orn/card.webp" alt=""><div class="n">${esc(d.donor)}</div><div class="p">${d.dedication?`<span>${esc(d.dedication)}</span>`:''}${settings.showAmount===false&&d.dedication?'':`<b>${esc(cur)}${fmt(d.amount)}</b>`}</div></div>`;
+  const card=(d,i)=>`<div class="gc" style="--i:${i}"><img class="cf" src="/ev/orn/card.webp" alt=""><div class="n">${esc(d.donor)}</div><div class="p">${d.dedication?`<span>${esc(d.dedication)}</span>`:''}${settings.showAmount===false?'':`<b>${esc(cur)}${fmt(d.amount)}</b>`}</div></div>`;
   const ghost='<div class="gc ghost"><img class="cf" src="/ev/orn/card.webp" alt=""></div>';
   const rest=items.slice(1);
   const R=[],L=[];rest.forEach((d,i)=>(i%2?L:R).push(d));
@@ -1256,8 +1256,8 @@ function renderGala(st){
   const goal=+st.goal||0,pct=goal>0?Math.min(100,(+st.total||0)/goal*100):0;
   const goalH=`<div class="sum"><div class="sc"><small>${esc(settings.galaLabel||'עד כה התחייבו')}</small><b><em>${esc(cur)}</em>${fmt(+st.total||0)}</b></div>${goal>0?`<div class="sep"></div><div class="sc"><small>יעד</small><b><em>${esc(cur)}</em>${fmt(goal)}</b></div>`:''}</div>${goal>0?`<div class="bar"><i style="width:${pct.toFixed(1)}%"></i><span>${Math.round(pct)}%</span></div>`:''}`;
   $('gLogo').innerHTML=settings.logo?`<img src="${settings.logo}" alt="">`:'';
-  const ttl=(settings.title||'').trim()?`<div class="ttl"><small>\u05e9\u05d8\u05e8 \u05e9\u05d5\u05ea\u05e4\u05d5\u05ea</small><b>${esc(settings.title)}</b></div>`:'';
-  $('gC').innerHTML=top?ttl+goalH+`<div class="feat" data-k="${top.id}">${plate}<div class="in"><div class="n">${esc(top.donor)}</div><div class="sep"></div><div class="amt">${esc(cur)}${fmt(top.amount)}</div></div></div>${top.dedication?`<div class="ded"><img class="df" src="/ev/orn/plate.webp" alt=""><span>${esc(top.dedication)}</span></div>`:''}${medal}`:ttl+goalH+`<div class="feat">${plate}<div class="in"><div class="n">${esc(settings.title||'')}</div></div></div>${medal}`;
+  const ttl=(settings.title||'').trim()?`<div class="ttl"><small>\u05e9\u05d8\u05e8 \u05e9\u05d5\u05ea\u05e4\u05d5\u05ea</small><b>${esc(settings.title)}</b>${(settings.subtitle||'').trim()?`<i class="gsub">${esc(settings.subtitle)}</i>`:''}</div>`:'';
+  $('gC').innerHTML=top?ttl+goalH+`<div class="feat" data-k="${top.id}">${plate}<div class="in"><div class="n">${esc(top.donor)}</div>${settings.showAmount===false?'':`${settings.showAmount===false?'':`${settings.showAmount===false?'':`<div class="sep"></div><div class="amt">${esc(cur)}${fmt(top.amount)}</div>`}`}`}</div></div>${top.dedication?`<div class="ded"><img class="df" src="/ev/orn/plate.webp" alt=""><span>${esc(top.dedication)}</span></div>`:''}${medal}`:ttl+goalH+`<div class="feat">${plate}<div class="in"><div class="n">${esc(settings.title||'')}</div></div></div>${medal}`;
   $('gTicker').innerHTML=`<span>${esc(settings.ticker||'')}</span>`.repeat(6);
   setTimeout(()=>{fitAll();fitGalaCenter()},40);
 }
@@ -1411,7 +1411,7 @@ async function connect(){
 /* safety net: if the live stream is blocked (venue Wi-Fi, proxies), poll the state every 10s and replay anything missed */
 setInterval(async()=>{if(/[?&]preview=1/.test(location.search)||!S)return;try{const r=await fetch('/api/e/'+encodeURIComponent(slug)+'/state'+location.search,{cache:'no-store'});if(!r.ok)return;const s=await r.json();if(s.engine&&S.engine&&s.engine!==S.engine){location.reload();return}
  const known=new Set([...(S.wall||[]),...(S.recent||[])].map(d=>String(d.id)));const fresh=(s.wall&&s.wall.length?s.wall:(s.recent||[])).filter(d=>!known.has(String(d.id))).reverse();
- if(fresh.length&&fresh.length<=6){for(const d of fresh)onMsg({type:'donation',donation:d,total:s.total,count:s.count,goal:s.goal})}else if(fresh.length||s.total!==S.total||s.count!==S.count){onMsg({type:'state',state:s})}}catch(e){}},10000);
+ if(fresh.length&&fresh.length<=6){for(const d of fresh)onMsg({type:'donation',donation:d,total:s.total,count:s.count,goal:s.goal})}else if(fresh.length||s.total!==S.total||s.count!==S.count||s.goal!==S.goal||JSON.stringify(s.settings)!==JSON.stringify(S.settings)){onMsg({type:'state',state:s})}}catch(e){}},10000);
 setInterval(()=>{const d=new Date();$('clock').textContent=d.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'})},1000);
 $('unmute').onclick=()=>{try{ac().resume()}catch(e){}armed=true;$('unmute').classList.add('off');document.documentElement.requestFullscreen?.().catch(()=>{})};
 addEventListener('keydown',e=>{if(e.key==='t')enqueue({donation:{donor:'בדיקה',amount:180,dedication:'בדיקת מסך'}})});
@@ -1489,6 +1489,33 @@ body[data-skin="gala"]:not([data-gv="hasidi"]) .g-center .feat,body[data-skin="g
 /* no logo: the words move up into the arch instead of leaving a hole */
 body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:24cqh!important}
 @container (max-aspect-ratio: 1/1){ body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:calc(var(--ch)*.26)!important} }
+/* ===== gala: controls that follow the design tab ===== */
+body[data-skin="gala"] .g-center .ttl .gsub{display:block;font-style:normal;font-weight:600;font-size:2.5cqh;line-height:1.2;color:#f3e3b4;opacity:.92;margin-top:.3cqh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body[data-skin="gala"][data-ga="1"] .g-center .ttl b{color:var(--gacc)!important;-webkit-text-fill-color:var(--gacc)!important;text-shadow:0 .2cqh .5cqh rgba(0,0,0,.55)!important}
+body[data-skin="gala"][data-ga="1"] .g-center>.bar>i,body[data-skin="gala"][data-ga="1"] .g-meter>i{background:var(--gacc)!important}
+body[data-skin="gala"][data-ga="1"] .g-foot{border-top-color:var(--gacc)!important}
+/* the logo is the first thing people look for: bigger at the normal size */
+body[data-skin="gala"]:not([data-gv="hasidi"]) .g-logo img{height:min(calc(22cqh*var(--ls,1)),31cqh)!important}
+body[data-skin="gala"]:not([data-gv="hasidi"]) .g-center{padding-top:calc(18cqh + min(22cqh*var(--ls,1),31cqh))!important}
+@container (max-aspect-ratio: 1/1){
+ body[data-skin="gala"]:not([data-gv="hasidi"]) .g-center{padding-top:calc(var(--ch)*.2 + min(var(--ch)*.21*var(--ls,1),var(--ch)*.3))!important}
+ body[data-skin="gala"]:not([data-gv="hasidi"]) .g-logo img{height:min(calc(var(--ch)*.21*var(--ls,1)),calc(var(--ch)*.3))!important}
+ body[data-skin="gala"] .g-center .ttl .gsub{font-size:3cqw}
+}
+body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:24cqh!important}
+@container (max-aspect-ratio: 1/1){ body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:calc(var(--ch)*.26)!important} }
+/* QR to the campaign page: sits in the lower corner, the column beside it makes room */
+.g-qr{position:absolute;z-index:6;inset-inline-end:2.2cqw;bottom:8.2cqh;display:flex;flex-direction:column;align-items:center;gap:.5cqh;background:#fffdf4;border:.35cqh solid #d9a93c;border-radius:1.4cqh;padding:.9cqh .9cqh .6cqh;box-shadow:0 1cqh 2.4cqh rgba(0,0,0,.55)}
+.g-qr[hidden]{display:none}
+.g-qr img{width:13cqh;height:13cqh;display:block}
+.g-qr b{font:700 1.9cqh/1.1 "Heebo",sans-serif;color:#2a1c05;white-space:nowrap}
+body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:has(.g-qr:not([hidden])) #gL{padding-bottom:20cqh!important}
+@container (min-aspect-ratio: 5/2){ .g-qr{bottom:11cqh} .g-qr img{width:20cqh;height:20cqh} .g-qr b{font-size:3cqh} body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:has(.g-qr:not([hidden])) #gL{padding-bottom:0!important;padding-inline-end:calc(24cqh + 2cqw)!important} }
+@container (max-aspect-ratio: 1/1){ .g-qr{bottom:5.6cqh;inset-inline-end:50%;transform:translateX(-50%);flex-direction:row;padding:.6cqh 1.4cqw;gap:1.6cqw} .g-qr img{width:7cqh;height:7cqh} .g-qr b{font-size:3.4cqw} body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:has(.g-qr:not([hidden])) :is(#gL,#gR){padding-bottom:9.5cqh!important} }
+/* own background (image or video) replaces the velvet, the gold frames stay on top */
+body[data-skin="gala"][data-media="1"]:not([data-gv="hasidi"]) .bg{display:block!important;position:absolute;inset:0;z-index:1}
+body[data-skin="gala"][data-media="1"]:not([data-gv="hasidi"]) #frame::before{display:none}
+
 </style>
 <script>
 (function(){const d=document,el=d.documentElement,b=d.getElementById('fsBtn');

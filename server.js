@@ -2305,7 +2305,7 @@ app.get('/og/c/:slug.jpg', async (req, res) => {
   try { if (!fs.existsSync(out)) { fs.mkdirSync(dir, { recursive: true }); await require('sharp')(local).rotate().resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 80, mozjpeg: true }).toFile(out); } res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('jpg').sendFile(out); }
   catch (e) { console.error('og', e.message); res.sendFile(pub('og.jpg')); }
 });
-{ const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub }); evHook = ev.forward; }
+{ const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub, notify: { ready: c => ({ wa: chOn(c, 'wa'), sms: chOn(c, 'sms'), email: chOn(c, 'email') }), wa: (c, ph, text) => waSend(c, ph, text, 'התחייבות באירוע'), sms: async (c, ph, text) => { try { await sendSms(getKV('msg').sms || {}, String(ph).replace(/[^\d+]/g, ''), text); return true; } catch { return false; } }, mail: async (c, to, subject, text) => { try { const o = await mail.send({ to, subject, html: mail.layout(subject, `<p style="white-space:pre-line">${mail.esc(text)}</p>`) }); return !!(o && o.ok); } catch { return false; } } } }); evHook = ev.forward; }
 require('./lib/builder')(app, { bad, limit, BOT, logEvent });
 // ---- public organisation profile: for organisations on the yearly plan ----
 // What the organisation says about itself is shown as its own report. What we know ourselves
