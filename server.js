@@ -497,15 +497,15 @@ const ivrCfg = () => { const k = getKV('ivr'); if (!k.key) { k.key = crypto.rand
 const ivrCalls = new Map(); // call id -> { n, expect, mid, d, empty, tries, t }
 setInterval(() => { const old = Date.now() - 30 * 60000; for (const [k, v] of ivrCalls) if (v.t < old) ivrCalls.delete(k); }, 60000).unref();
 // their text-to-speech item: no dots, hyphens or separators inside a sentence; sentences are joined with dots
-const ivrClean = s => String(s).replace(/[.\-=&,"'*#]/g, ' ').replace(/\s+/g, ' ').trim();
-const ivrSay = (lines, menu) => [[].concat(lines).filter(Boolean).map(ivrClean).filter(Boolean).join('  '), menu ? ivrClean(menu) : ''].filter(Boolean).map(x => 't-' + x).join('.');
+const ivrClean = s => String(s).replace(/[.\-=&"'*#|]/g, ' ').replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/,{2,}/g, ',').replace(/^,|,$/g, '').trim();
+const ivrSay = (lines, menu) => [[].concat(lines).filter(Boolean).map(ivrClean).filter(Boolean).join(', '), menu ? ivrClean(menu) : ''].filter(Boolean).map(x => 't-' + x).join('.');
 const ivrAsk = (c, expect, lines, { max = 1, min = 1, keys = '', timeout = 8, menu = '' } = {}) => { c.expect = expect; c.n++; return `read=${ivrSay(lines, menu)}=v${c.n},,${max},${min},${timeout},NO,yes,no,,${keys},2,Ok,None,,no`; };
 const ivrEnd = lines => `id_list_message=${ivrSay(lines)}&go_to_folder=hangup`;
 const ivrNum = n => String(Math.round(+n || 0));
 const ivrTime = t => { const [h, m] = String(t || '07:30').split(':').map(Number); return m ? `${h} ו ${m} דקות` : `${h}`; };
 const CHN = { call: 'בשיחת טלפון', sms: 'בהודעת SMS', whatsapp: 'בוואטסאפ', email: 'במייל', none: 'כבויה' };
-const IVR_MAIN = 'לסימון ששמתם היום הקישו 1  למצב הקופה 2  להזמנת שליח 3  לתזכורת היומית 4  לשינוי הסכום היומי 5  למצב המיזם 6  לסיום 9';
-const IVR_GUEST = 'להצטרפות וקבלת קופה הקישו 1  אם אתם רשומים במספר אחר 2  לשמיעה על המיזם 3  לסיום 9';
+const IVR_MAIN = 'לסימון ששמתם היום, הקישו 1, למצב הקופה, הקישו 2, להזמנת שליח, הקישו 3, לתזכורת היומית, הקישו 4, לשינוי הסכום היומי, הקישו 5, למצב המיזם, הקישו 6, לסיום, הקישו 9';
+const IVR_GUEST = 'להצטרפות וקבלת קופה, הקישו 1, אם אתם רשומים במספר אחר, הקישו 2, לשמיעה על המיזם, הקישו 3, לסיום, הקישו 9';
 const ivrMain = (c, m, pre) => ivrAsk(c, 'main', [].concat(pre || []), { keys: '1234569', menu: IVR_MAIN });
 const ivrGuest = (c, pre) => ivrAsk(c, 'guest', [].concat(pre || []), { keys: '1239', menu: IVR_GUEST });
 const ivrAbout = () => { const s = stats(); return [`במיזם רבינו שלי שמים כל בוקר שקל בקופה`, `הכסף מממן כרטיסי טיסה לאומן ליהודים שידם אינה משגת`, `עד היום הצטרפו ${ivrNum(s.boxes)} קופות ב ${ivrNum(s.cities)} ערים`, s.tickets ? `בקצב הזה נממן ${ivrNum(s.tickets)} כרטיסים` : '']; };
@@ -523,7 +523,7 @@ function ivrStep(q) {
   c.empty = 0;
   const back = pre => m ? ivrMain(c, m, pre) : ivrGuest(c, pre);
   switch (c.expect) {
-    case 'start': return m ? ivrMain(c, m, `שלום ${m.first}`) : ivrGuest(c, 'שלום  הגעתם לקו רבינו שלי');
+    case 'start': return m ? ivrMain(c, m, `שלום ${m.first}`) : ivrGuest(c, 'שלום, הגעתם לקו רבינו שלי');
     case 'main': {
       if (!m) return ivrGuest(c);
       if (v === '1') { const off = offName(today()); if (off) return back(off === 'שבת' ? 'שבת שלום  בשבת לא שמים' : `היום ${off}  חג שמח  היום לא שמים`); db.prepare('INSERT OR IGNORE INTO checkins(member_id,day) VALUES(?,?)').run(m.id, today()); const b = boxState(m); return back(['נרשם  יישר כח', `רצף של ${ivrNum(b.streak)} ימים`, `בקופה כ ${ivrNum(b.balance)} שקלים`]); }
