@@ -67,10 +67,13 @@ svg.li *{animation:none!important;stroke-dasharray:none!important;stroke-dashoff
 <body>
 <div class="login" id="login" hidden><form class="card" id="lf" novalidate>
   <img src="/logo-420.png" alt="רבינו שלי" style="width:180px;margin:0 auto">
-  <h1>הקופה שלי</h1><p>כניסה עם הטלפון והקוד האישי</p>
+  <h1>הקופה שלי</h1><p id="lSub">כניסה עם הטלפון והקוד האישי</p>
   <div style="display:grid;gap:14px;margin-top:20px;text-align:start"><label>טלפון נייד<input id="lPhone" type="tel" dir="ltr" autocomplete="tel" placeholder="05x-xxxxxxx"></label>
-  <div><div style="font-size:14px;font-weight:600;color:var(--mut);margin-bottom:6px;text-align:center">קוד אישי</div><div class="pin" id="lPin"><input inputmode="numeric" maxlength="1" aria-label="ספרה 1"><input inputmode="numeric" maxlength="1" aria-label="ספרה 2"><input inputmode="numeric" maxlength="1" aria-label="ספרה 3"><input inputmode="numeric" maxlength="1" aria-label="ספרה 4"></div></div>
-  <div class="err" id="lErr" style="text-align:center"></div><button class="btn" type="submit">כניסה ←</button></div>
+  <div id="lOtp" hidden style="display:grid;gap:12px"><div id="lAsk" style="display:grid;gap:10px"><div style="font-size:14px;font-weight:600;color:var(--mut);text-align:center">איך לשלוח לך קוד אימות?</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button class="btn" type="button" data-och="sms">הודעת SMS</button><button class="btn ghost" type="button" data-och="voice">הודעה קולית</button></div></div>
+    <div id="lCodeB" hidden style="display:grid;gap:10px"><div id="lSent" style="font-size:14px;color:var(--mut);text-align:center"></div><input id="lCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" placeholder="------" style="text-align:center;font-size:28px;font-weight:700;letter-spacing:.35em"><button class="btn" type="button" id="lCodeGo">כניסה ←</button><button type="button" id="lAgain" style="background:none;border:0;color:var(--gold2);font:inherit;font-size:14px;font-weight:600;cursor:pointer">לא הגיע? לשלוח שוב</button></div>
+    <button type="button" id="lUsePin" style="background:none;border:0;color:var(--mut);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline">כניסה עם הקוד האישי שלי</button></div>
+  <div id="lPinB" style="display:grid;gap:14px"><div><div style="font-size:14px;font-weight:600;color:var(--mut);margin-bottom:6px;text-align:center">קוד אישי</div><div class="pin" id="lPin"><input inputmode="numeric" maxlength="1" aria-label="ספרה 1"><input inputmode="numeric" maxlength="1" aria-label="ספרה 2"><input inputmode="numeric" maxlength="1" aria-label="ספרה 3"><input inputmode="numeric" maxlength="1" aria-label="ספרה 4"></div></div>
+  <button class="btn" type="submit">כניסה ←</button><button type="button" id="lUseOtp" hidden style="background:none;border:0;color:var(--mut);font:inherit;font-size:14px;cursor:pointer;text-decoration:underline">לשלוח לי קוד אימות לטלפון</button></div><div class="err" id="lErr" style="text-align:center"></div></div>
   <p style="margin-top:18px;font-size:14px">עוד אין לך קופה? <a href="/#join" style="color:var(--gold2);font-weight:600">להצטרפות ←</a></p>
   <p style="margin-top:6px;font-size:13px;color:var(--mut2)" id="forgot">שכחת את הקוד? כתבו לנו ונעזור.</p>
 </form></div>
@@ -156,7 +159,16 @@ $$('.bq').forEach(i=>i.src='/api/qr?c=141c4a&d='+encodeURIComponent(location.ori
 const pinWire=box=>{const p=$$(box+' input');p.forEach((x,i)=>{x.addEventListener('input',()=>{x.value=x.value.replace(/\D/g,'').slice(-1);if(x.value&&p[i+1])p[i+1].focus()});x.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!x.value&&p[i-1])p[i-1].focus()})});return()=>p.map(x=>x.value).join('')};
 const getPin=pinWire('#lPin');
 function showLogin(){$('#login').hidden=false;$('#app').hidden=true;$('#nav').hidden=true}
-$('#lf').onsubmit=async e=>{e.preventDefault();$('#lErr').textContent='';try{await api('/login',{method:'POST',body:{phone:$('#lPhone').value,pin:getPin()}});load()}catch(x){$('#lErr').textContent=x.message}};
+$('#lf').onsubmit=async e=>{e.preventDefault();if(!$('#lOtp').hidden){if(!$('#lCodeB').hidden)$('#lCodeGo').click();return}$('#lErr').textContent='';try{await api('/login',{method:'POST',body:{phone:$('#lPhone').value,pin:getPin()}});load()}catch(x){$('#lErr').textContent=x.message}};
+/* code to the phone, when the office switched it on */
+{const E=t=>{$('#lErr').textContent=t||''};const mode=otp=>{$('#lOtp').hidden=!otp;$('#lOtp').style.display=otp?'grid':'none';$('#lPinB').style.display=otp?'none':'grid';$('#lSub').textContent=otp?'כניסה עם קוד אימות שנשלח לטלפון':'כניסה עם הטלפון והקוד האישי';E()};
+ fetch('/api/otp').then(r=>r.json()).then(o=>{if(!o.on)return;$('#lUseOtp').hidden=false;mode(true)}).catch(()=>{});
+ $('#lUsePin').onclick=()=>mode(false);$('#lUseOtp').onclick=()=>mode(true);
+ const send=async ch=>{E();try{const r=await api('/otp/send',{method:'POST',body:{phone:$('#lPhone').value,channel:ch,purpose:'login'}});$('#lAsk').hidden=true;$('#lAsk').style.display='none';$('#lCodeB').hidden=false;$('#lSent').textContent=r.channel==='voice'?'מתקשרים אליך עכשיו ומקריאים קוד בן 6 ספרות':'שלחנו קוד בן 6 ספרות בהודעת SMS';$('#lCode').value='';$('#lCode').focus()}catch(x){E(x.message)}};
+ document.querySelectorAll('[data-och]').forEach(b=>b.onclick=()=>send(b.dataset.och));
+ $('#lAgain').onclick=()=>{$('#lCodeB').hidden=true;$('#lAsk').hidden=false;$('#lAsk').style.display='grid';E()};
+ $('#lCodeGo').onclick=async()=>{E();try{await api('/otp/login',{method:'POST',body:{phone:$('#lPhone').value,code:$('#lCode').value}});load()}catch(x){E(x.message)}};
+ $('#lCode').oninput=()=>{if($('#lCode').value.replace(/\D/g,'').length===6)$('#lCodeGo').click()}}
 $('#out').onclick=async()=>{await api('/logout',{method:'POST'});location.href='/'};
 function go(s){$$('.scr').forEach(x=>x.classList.toggle('on',x.dataset.s===s));$$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===s));scrollTo(0,0);try{history.replaceState(null,'','#'+s)}catch{}}
 $$('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));

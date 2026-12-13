@@ -103,6 +103,7 @@ app.post('/api/join', limit(6, 600000), (req, res) => {
   const pin = String(b.pin || ''); if (!/^\d{4,6}$/.test(pin)) return bad(res, 'קוד אישי: 4–6 ספרות');
   if (!b.consent) return bad(res, 'נא לאשר את התנאים');
   if (db.prepare('SELECT 1 FROM members WHERE phone=?').get(phone)) return bad(res, 'המספר הזה כבר רשום – היכנסו לאזור האישי', 409);
+  if (!otpJoinOk(phone)) return bad(res, 'נא לאמת את מספר הטלפון בקוד שנשלח אליו', 428);
   const amount = Math.min(100, Math.max(1, Math.round(+b.amount || 1)));
   const c = CITY.find(city); const ref = b.ref ? db.prepare('SELECT id FROM members WHERE ref_code=?').get(str(b.ref, 20)) : null;
   const ch = ['sms', 'whatsapp', 'email', 'call', 'none'].includes(b.remind_channel) ? b.remind_channel : 'none';
@@ -368,6 +369,56 @@ app.post('/api/admin/mesergo/check', aAuth, limit(20, 600000), async (req, res) 
   try { const r = await mgPost('/api/v2/Admin/GetQuota', c, {}), e = mgErr(r); if (e) return res.json({ ok: false, error: e }); const d = r.json.Data; res.json({ ok: true, quota: d === null || d === undefined ? '' : (typeof d === 'object' ? JSON.stringify(d) : String(d)).slice(0, 120) }); }
   catch (e) { res.json({ ok: false, error: String(e.message).slice(0, 140) }); }
 });
+// ---- verification code on sign-in and sign-up: Meser Go OTP, by SMS or by a voice call, as the visitor chooses ----
+// Off until the office switches it on (after a test), so a provider problem can never lock people out. The personal code keeps working.
+const MG_OTP = /^https:\/\//.test(process.env.MESERGO_OTP_BASE || '') ? process.env.MESERGO_OTP_BASE.replace(/\/+$/, '') : 'https://cloud.mesergo.co.il';
+const otpOn = () => !!getKV('otp').on && !!(mgCfg().user && mgCfg().token);
+const otps = new Map(); // phone -> { h, exp, tries, purpose, sent: [times], ok }
+setInterval(() => { const now = Date.now(); for (const [k, v] of otps) if (v.exp < now && (v.sent[v.sent.length - 1] || 0) < now - 3600000) otps.delete(k); }, 60000).unref();
+const otpHash = (phone, code) => crypto.createHash('sha256').update(`otp:${phone}:${code}:${SECRET}`).digest('hex');
+async function otpSend(phone, channel) {
+  const c = mgCfg(), t = msgs(), code = String(crypto.randomInt(0, 1000000)).padStart(6, '0'), voice = channel === 'voice';
+  const put = s => String(s).replace(/\{קוד\}/g, '{OtpCode}');
+  const Data = { Channel: voice ? 'VOICE' : 'SMS', Phone: phone, OtpCode: code, CampaignName: 'rabeinu-otp' };
+  if (voice) Data.VoiceSettings = { Language: 'he-female', Message: put(noEmoji(t.otpVoice)) }; else Data.SMSSettings = { ...(c.sender ? { Sender: c.sender } : {}), Message: put(noEmoji(t.otpSms)) };
+  const r = await post(MG_OTP + '/api/v2/Otp/Message/Send', { Data }, { Authorization: 'Basic ' + Buffer.from(c.user + ':' + c.token).toString('base64'), 'Content-Type': 'application/json; charset=utf-8' });
+  let j = null; try { j = JSON.parse(r.body); } catch { }
+  if (!j) throw new Error('HTTP ' + r.status); if (j.StatusId !== 1) throw new Error(`${j.StatusDescription || 'סירוב'} (${j.StatusId})`);
+  const er = j.Data && j.Data.Errors; if (Array.isArray(er) && er.length && !((j.Data.RecipientsSMS || 0) + (j.Data.RecipientsVoice || 0) > 0)) throw new Error(JSON.stringify(er).slice(0, 100));
+  return code;
+}
+// one place decides if a code may go out now: at most one every 40 seconds and five an hour per number
+function otpGate(phone) { const now = Date.now(), o = otps.get(phone) || { sent: [] }; o.sent = o.sent.filter(x => x > now - 3600000); if (o.sent.length && now - o.sent[o.sent.length - 1] < 40000) return { wait: Math.ceil((40000 - (now - o.sent[o.sent.length - 1])) / 1000) }; if (o.sent.length >= 5) return { blocked: true }; return { o }; }
+app.get('/api/otp', (_, res) => res.json({ on: otpOn() }));
+app.post('/api/otp/send', limit(10, 600000), async (req, res) => {
+  if (!otpOn()) return bad(res, 'קוד אימות לא פעיל כרגע');
+  const phone = phoneNorm(req.body?.phone), purpose = req.body?.purpose === 'join' ? 'join' : 'login', channel = req.body?.channel === 'voice' ? 'voice' : 'sms';
+  if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד ישראלי תקין');
+  const mem = db.prepare("SELECT id, box_status FROM members WHERE phone=?").get(phone);
+  if (purpose === 'login' && (!mem || mem.box_status === 'cancelled')) return bad(res, 'המספר הזה לא רשום אצלנו – אפשר להצטרף ולקבל קופה', 404);
+  if (purpose === 'join' && mem) return bad(res, 'המספר הזה כבר רשום – היכנסו לאזור האישי', 409);
+  const g = otpGate(phone); if (g.wait) return bad(res, `אפשר לבקש קוד נוסף בעוד ${g.wait} שניות`, 429); if (g.blocked) return bad(res, 'נשלחו יותר מדי קודים למספר הזה. נסו שוב בעוד שעה', 429);
+  try { const code = await otpSend(phone, channel); otps.set(phone, { h: otpHash(phone, code), exp: Date.now() + 10 * 60000, tries: 0, purpose, sent: [...g.o.sent, Date.now()], ok: false }); res.json({ ok: true, channel }); }
+  catch (e) { console.error('otp', e.message); bad(res, channel === 'voice' ? 'לא הצלחנו להתקשר כרגע. נסו בהודעת SMS' : 'לא הצלחנו לשלוח הודעה כרגע. נסו בהודעה קולית', 502); }
+});
+function otpCheck(phone, code, purpose) {
+  const o = otps.get(phone); if (!o || !o.h || o.purpose !== purpose || o.exp < Date.now()) return 'הקוד פג תוקף. בקשו קוד חדש';
+  if (o.tries >= 5) return 'יותר מדי ניסיונות. בקשו קוד חדש';
+  const a = Buffer.from(otpHash(phone, String(code || '').replace(/\D/g, ''))), b = Buffer.from(o.h);
+  if (!crypto.timingSafeEqual(a, b)) { o.tries++; return 'הקוד לא נכון'; }
+  return '';
+}
+app.post('/api/otp/login', limit(20, 600000), (req, res) => {
+  const phone = phoneNorm(req.body?.phone); const e = otpCheck(phone, req.body?.code, 'login'); if (e) return bad(res, e);
+  const m = db.prepare("SELECT id FROM members WHERE phone=? AND box_status!='cancelled'").get(phone); if (!m) return bad(res, 'המספר הזה לא רשום אצלנו', 404);
+  otps.get(phone).h = ''; res.cookie('rm', sign({ m: m.id, exp: Date.now() + 365 * 864e5 }), cookieOpts); res.json({ ok: true });
+});
+// sign-up: the number is confirmed first, then the form may be sent within half an hour
+app.post('/api/otp/verify', limit(20, 600000), (req, res) => { const phone = phoneNorm(req.body?.phone); const e = otpCheck(phone, req.body?.code, 'join'); if (e) return bad(res, e); const o = otps.get(phone); o.h = ''; o.ok = true; o.exp = Date.now() + 30 * 60000; res.json({ ok: true }); });
+const otpJoinOk = phone => { if (!otpOn()) return true; const o = otps.get(phone); return !!(o && o.ok && o.purpose === 'join' && o.exp > Date.now()); };
+app.get('/api/admin/otp', aAuth, (_, res) => res.json({ on: !!getKV('otp').on, ready: !!(mgCfg().user && mgCfg().token) }));
+app.put('/api/admin/otp', aAuth, (req, res) => { if (req.body?.on && !(mgCfg().user && mgCfg().token)) return bad(res, 'קודם מחברים את מסר גו'); setKV('otp', { on: !!req.body?.on }); res.json({ ok: true }); });
+app.post('/api/admin/otp/test', aAuth, limit(8, 600000), async (req, res) => { const phone = phoneNorm(req.body?.phone); if (!/^05\d{8}$/.test(phone)) return bad(res, 'נא להזין מספר נייד לבדיקה'); if (!(mgCfg().user && mgCfg().token)) return bad(res, 'קודם מחברים את מסר גו'); try { await otpSend(phone, req.body?.channel === 'voice' ? 'voice' : 'sms'); res.json({ ok: true }); } catch (e) { res.json({ ok: false, error: String(e.message).slice(0, 160) }); } });
 // SMS and phone-call providers are connected the same way: an address with {phone} and {text} that we POST to.
 async function viaProvider(kind, phone, text) {
   if (kind === 'call' && unseal(getKV('yemot').key)) return ymCall(phone, text);
@@ -389,16 +440,18 @@ const MSG0 = {
   call: 'שלום {שם}. זוהי תזכורת מרבינו שלי. נא לא לשכוח לשים היום שקל בקופה. בזכותך עוד יהודי יזכה להגיע לאומן. תודה רבה ויום טוב.',
   mailSubject: 'השקל של היום לרבינו 🔥',
   mail: '{שם}, בוקר טוב ☀️\nהגיע הזמן לשקל של היום בקופה של רבינו ({תפילה}).\nבזכותך עוד יהודי יזכה להגיע לאומן 🔥',
+  otpSms: 'קוד האימות שלך לרבינו שלי: {קוד}',
+  otpVoice: 'שלום. קוד האימות שלך לרבינו שלי הוא {קוד}. שוב. {קוד}',
   welcome: 'שלום {שם}, ברוך הבא לרבינו שלי!\nהקופה שלך היא מספר {קופה}.\nלאזור האישי: {קישור}\nטלפון: {טלפון}\nקוד אישי: {קוד}'
 };
-const MSG_MAX = { sms: 400, call: 500, mailSubject: 120, mail: 1500, welcome: 600 };
+const MSG_MAX = { otpSms: 160, otpVoice: 300, sms: 400, call: 500, mailSubject: 120, mail: 1500, welcome: 600 };
 const msgs = () => { const k = getKV('msgs'), o = {}; for (const f in MSG0) o[f] = typeof k[f] === 'string' && k[f].trim() ? k[f] : MSG0[f]; return o; };
 const siteUrl = () => (process.env.BASE_URL || '').replace(/\/+$/, '');
 const fillMsg = (t, m) => String(t).replace(/\{שם מלא\}/g, `${m.first || ''} ${m.last || ''}`.trim()).replace(/\{שם\}/g, m.first || '').replace(/\{קופה\}/g, m.box_no || '').replace(/\{תפילה\}/g, m.prayer || '').replace(/\{סכום\}/g, m.amount || 1).replace(/\{עיר\}/g, m.city || '').replace(/\{טלפון\}/g, m.phone || '').replace(/\{קישור\}/g, siteUrl() + '/me');
 const noEmoji = s => String(s).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.!?:])/g, '$1').trim();
 const reminderText = (m, kind) => { const t = msgs(); return kind === 'mail' ? fillMsg(t.mail, m) : noEmoji(fillMsg(kind === 'call' ? t.call : t.sms, m)); };
 app.get('/api/admin/messages', aAuth, (_, res) => res.json({ ...msgs(), defaults: MSG0, max: MSG_MAX, site: siteUrl(), log: getKV('sends').list || [] }));
-app.put('/api/admin/messages', aAuth, (req, res) => { const b = req.body || {}, k = getKV('msgs'); for (const f in MSG0) if (b[f] !== undefined) { const v = String(b[f]).replace(/\r/g, '').trim().slice(0, MSG_MAX[f]); if (!v || v === MSG0[f]) delete k[f]; else k[f] = v; } setKV('msgs', k); res.json({ ok: true, ...msgs() }); });
+app.put('/api/admin/messages', aAuth, (req, res) => { const b = req.body || {}, k = getKV('msgs'); for (const f in MSG0) if (b[f] !== undefined) { const v = String(b[f]).replace(/\r/g, '').trim().slice(0, MSG_MAX[f]); if (/^otp/.test(f) && v && !v.includes('{קוד}')) return bad(res, 'בנוסח של קוד האימות חייב להופיע {קוד}'); if (!v || v === MSG0[f]) delete k[f]; else k[f] = v; } setKV('msgs', k); res.json({ ok: true, ...msgs() }); });
 // one-off SMS to a group of members, written by the office
 const SEND_TO = { all: "box_status!='cancelled'", sms: "box_status!='cancelled' AND remind_channel='sms'", delivered: "box_status='delivered'", waiting: "box_status IN ('new','out')" };
 const sendGroup = to => SEND_TO[to] ? db.prepare(`SELECT * FROM members WHERE ${SEND_TO[to]} AND phone LIKE '05%' ORDER BY id`).all() : [];
