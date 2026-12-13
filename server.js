@@ -2103,6 +2103,18 @@ async function sendSms(cfg, phone, text) {
     const r = await new Promise((resolve, reject) => { const q = https.request({ hostname: 'api.twilio.com', path: `/2010-04-01/Accounts/${cfg.sid}/Messages.json`, method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(cfg.sid + ':' + cfg.token).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded', 'Content-Length': Buffer.byteLength(body) } }, res => { let d = ''; res.on('data', x => d += x); res.on('end', () => resolve({ s: res.statusCode, d })); }); q.on('error', reject); q.write(body); q.end(); });
     if (r.s >= 300) throw new Error('Twilio ' + r.s); return true;
   }
+  if (cfg.type === 'mesergo') {
+    // Meser Go (message.co.il): user name + token, approved sender name; StatusId 1 means accepted
+    if (!cfg.user || !cfg.token || !cfg.from) throw new Error('מסר גו: חסרים שם משתמש, טוקן או שם שולח');
+    const local = phone.startsWith('+972') ? '0' + phone.slice(4) : phone;
+    const body = JSON.stringify({ Data: { Message: String(text).slice(0, 1000), Recipients: [{ Phone: local }], Settings: { Sender: cfg.from } } });
+    const base = /^https:\/\//.test(process.env.MESERGO_BASE || '') ? new URL(process.env.MESERGO_BASE) : new URL('https://capi.mesergo.co.il');
+    const r = await new Promise((resolve, reject) => { const q = https.request({ hostname: base.hostname, port: base.port || 443, path: '/api/v2/SMS/SendSms', method: 'POST', headers: { Authorization: 'Basic ' + Buffer.from(cfg.user + ':' + cfg.token).toString('base64'), 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body) } }, res => { let d = ''; res.on('data', x => d += x); res.on('end', () => resolve({ s: res.statusCode, d })); }); q.on('error', reject); q.setTimeout(12000, () => q.destroy(new Error('timeout'))); q.write(body); q.end(); });
+    let j = null; try { j = JSON.parse(r.d); } catch { }
+    if (!j) throw new Error('מסר גו HTTP ' + r.s);
+    if (j.StatusId !== 1) throw new Error(`מסר גו: ${j.StatusDescription || 'סירוב'} (${j.StatusId})`);
+    return true;
+  }
   if (cfg.type === 'http') {
     const url = String(cfg.url || '').replace('{phone}', encodeURIComponent(cfg.intl ? to : phone)).replace('{text}', encodeURIComponent(text));
     const r = await new Promise((resolve, reject) => { const u = new URL(url); const q = https.request({ hostname: u.hostname, path: u.pathname + u.search, method: cfg.method === 'POST' ? 'POST' : 'GET' }, res => { let d = ''; res.on('data', x => d += x); res.on('end', () => resolve({ s: res.statusCode, d })); }); q.on('error', reject); q.end(); });
@@ -2127,6 +2139,8 @@ app.get('/api/campaigns/:id/unfinished', auth, own, (req, res) => {
   res.json({ n: all.n, sum: all.s, doneLater: later, reachable: list.length, reachableSum: list.reduce((a, r) => a + (r.amount || 0), 0), recovered: rec });
 });
 app.get('/api/campaigns/:id/channels', auth, own, (req, res) => res.json(Object.fromEntries(['email', 'wa', 'sms'].map(ch => [ch, { allowed: chAllowed(req.c, ch), ready: chReady(ch) }]))));
+// the platform owner checks the saved SMS connection with one real message to a number he types
+app.post('/api/admin/msg/test', auth, adm, limit(8, 600000), async (req, res) => { const cfg = getKV('msg').sms || {}; if (!cfg.type) return bad(res, 'קודם בוחרים ספק SMS ושומרים'); const ph = String(req.body?.phone || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return bad(res, 'נא להזין מספר טלפון לבדיקה'); try { await sendSms(cfg, ph, 'הודעת בדיקה מ-GiveIL. החיבור עובד.'); res.json({ ok: true }); } catch (e) { res.json({ ok: false, error: String(e.message).slice(0, 160) }); } });
 app.get('/api/msg-channels', auth, (_, res) => { const m = getKV('msg'); res.json({ sms: !!(m.sms && m.sms.type), wa: !!(m.wa && m.wa.type) }); });
 app.get('/api/me/sms', auth, (req, res) => { const u = db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id); const c = J(u.sms); res.json({ ...c, token: c.token ? '••••' : '' }); });
 app.put('/api/me/sms', auth, (req, res) => { const b = req.body || {}; const cur = J(db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id).sms); const next = { type: b.type || '', sid: b.sid || '', token: b.token && b.token !== '••••' ? b.token : cur.token || '', from: b.from || '', url: b.url || '', method: b.method || 'GET', intl: !!b.intl }; db.prepare('UPDATE users SET sms=? WHERE id=?').run(JSON.stringify(next), req.user.id); res.json({ ok: true }); });
