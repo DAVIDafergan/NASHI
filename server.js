@@ -1929,6 +1929,8 @@ app.post('/api/admin/billing/test', auth, adm, limit(10, 60000), async (_, res) 
 // re-read the transaction from Nedarim's own history before counting it. Anything short of that is logged, not counted.
 const AMEX_RE = /אמריקן|אמקס|אמאקס|amex|american\s*express/i;
 // Nedarim Plus API document: callbacks leave from these two addresses only
+// a refusal that names the card brand teaches the campaign to warn donors before they type the card
+const learnAmex = (c, why) => { try { if (!c || !AMEX_RE.test(String(why || ''))) return; const cs = J(c.settings); if (cs.noAmex === undefined) { db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify({ ...cs, noAmex: true }), c.id); console.log('campaign learned: American Express is refused', c.id); } } catch { } };
 const NED_IPS = new Set(['18.196.146.117', '18.194.219.73']);
 // the address the hosting edge saw (X-Real-IP is written by the edge itself); both it and the proxy chain must agree
 const ipOfReq = req => { const real = String(req.headers['x-real-ip'] || '').trim().replace(/^::ffff:/, ''); return real || String(req.ip || '').replace(/^::ffff:/, ''); };
@@ -2022,7 +2024,9 @@ const plainMsg = v => String(v || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>
 function kevaUpdate(d, b) {
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); const refresh = () => { try { emit(c.id, 'refresh', { stats: stats(c, d.test), teams: teamStats(c, d.test) }); } catch { } };
   if (/^error$/i.test(String(b.Status || '').trim())) {
-    const why = plainMsg(b.Message) || 'סירוב', never = d.status === 'paid' && (!d.verified || /^⏳/.test(d.note || ''));
+    const why = plainMsg(b.Message) || 'סירוב'; learnAmex(c, why);
+    // never charged = no successful charge was ever recorded on this donation (whatever road counted it)
+    const never = d.status === 'paid' && !/חויבה בהצלחה/.test(d.note || '') && String(b.IsFirstKevaTry ?? '1') !== '0';
     if (never) { db.prepare("UPDATE donations SET status='failed', verified=0, note=? WHERE id=?").run(`✗ הוראת הקבע לא חויבה: ${why}. התרומה ירדה מהספירה. אם הכרטיס יעודכן בנדרים והחיוב יעבור, היא תחזור לבד.`, d.id); refresh(); }
     else if (d.status === 'paid') db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(`⚠ הוראת הקבע בנדרים נתקלה בסירוב: ${why}. החיוב לא עבר – בדקו בנדרים פלוס.`, d.id);
     return;
@@ -2090,6 +2094,7 @@ async function reconcileNedarim(c) {
           const err = String(x.ErrorText || '').trim(), off = x.Enabled === false || /^(0|false|לא|no)$/i.test(String(x.Enabled ?? '').trim());
           const never = !(+x.Success > 0);
           if (d.status === 'failed') { if (!err && !off) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id); console.log('nedarim keva restored', d.id, d.ref); } continue; }
+          if (err) learnAmex(c, err);
           if (err && never) { // set up, never charged, and the card was refused: it was never a donation
             hkBad++; db.prepare("UPDATE donations SET status='failed', verified=0, note=? WHERE id=?").run(`✗ הוראת הקבע לא חויבה: ${err.slice(0, 120)}. התרומה ירדה מהספירה. אם הכרטיס יעודכן בנדרים והחיוב יעבור, היא תחזור לבד.`, d.id);
             try { emit(c.id, 'refresh', { stats: stats(c, d.test), teams: teamStats(c, d.test) }); } catch { }
