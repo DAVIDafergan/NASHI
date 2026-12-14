@@ -1589,7 +1589,11 @@ app.get('/api/public/campaigns', (_, res) => {
   const on = real.filter(x => !x.e).sort(byTotal).slice(0, 60), off = real.filter(x => x.e).sort(byTotal).slice(0, 12);
   res.json([...on, ...off, ...demo].map(({ c, st }) => { const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
 });
-app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug, c.title, c.settings FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return bad(res, 'not found', 404); res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider }); });
+const HK_KICK = new Map();
+app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug, c.title, c.settings FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return bad(res, 'not found', 404);
+  // the donor's page is waiting on a standing order: look it up at Nedarim right away (at most once in 20 seconds per campaign)
+  if (d.status === 'pending' && d.monthly && d.provider === 'nedarim' && !d.test) { const now = Date.now(); if (now - (HK_KICK.get(d.campaign_id) || 0) > 20000) { HK_KICK.set(d.campaign_id, now); const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (c) reconcileNedarim(c).catch(e => console.error('reconcile (kick)', c.id, e.message)); } }
+ res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider }); });
 
 // ---------- WhatsApp ambassador network ----------
 // every donor is invited (WhatsApp + thank-you screen) to become an ambassador with one tap;
@@ -1987,7 +1991,34 @@ async function reconcileNedarim(c) {
       if (d.status !== 'paid') markPaid(d.id, { ref: String(rec.TransactionId), meta: { fromHistory: rec, verified: 1 }, amount: Math.round(+rec.Amount) });
       db.prepare("UPDATE donations SET verified=1, note='אומת מול שרת נדרים ✓ (סנכרון)', ref=COALESCE(NULLIF(ref,''),?) WHERE id=?").run(String(rec.TransactionId), d.id); verified++;
     }
-    return { ok: true, pulled: rows.length, verified, recovered };
+    // Standing orders: Nedarim does not always call us back when an order is only registered (the first charge may be days away),
+    // so a pending monthly donation is looked up in Nedarim's own list of standing orders. It is counted only on a full match:
+    // same phone, same monthly sum, registered within two days of the attempt, and not already used by another donation.
+    let hk = 0;
+    const pend = db.prepare("SELECT * FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND status='pending' AND created > datetime('now','-14 days')").all(c.id);
+    if (pend.length) {
+      try {
+        const k = await providers.nedarim.fetchKeva({ cfg });
+        console.log('nedarim keva list', c.id, JSON.stringify({ action: k.action, rows: k.rows.length, keys: Object.keys(k.rows[0] || {}).slice(0, 40) }));
+        const when = v => { const s = String(v || ''); let m = s.match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})(?:\D+(\d{1,2}):(\d{2}))?/); if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1], +(m[4] || 12), +(m[5] || 0)); m = s.match(/(\d{4})-(\d{2})-(\d{2})(?:\D(\d{2}):(\d{2}))?/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 12), +(m[5] || 0)) : 0; };
+        for (const d of pend) {
+          const ph = String(d.phone || '').replace(/\D/g, '').slice(-9); if (ph.length < 9) continue;
+          const per = Math.round(d.amount / Math.max(1, d.installments || 1)), t0 = new Date(String(d.created).replace(' ', 'T') + 'Z').getTime();
+          for (const x of k.rows) {
+            const ent = Object.entries(x || {});
+            if (!ent.some(([, v]) => String(v ?? '').replace(/\D/g, '').slice(-9) === ph)) continue;
+            if (!ent.some(([key, v]) => /amount|sum|sc?h?um/i.test(key) && Math.abs(+v - per) <= 1)) continue;
+            const id = String(x.KevaId || x.KevaID || x.ID || x.Id || x.id || ''); if (!id) continue;
+            if (db.prepare("SELECT 1 FROM donations WHERE campaign_id=? AND status='paid' AND ref IN (?,?)").get(c.id, id, 'HK' + id)) continue;
+            const dates = ent.map(([, v]) => when(v)).filter(Boolean), near = dates.some(t => Math.abs(t - t0) < 2 * 86400e3);
+            if (!near) { db.prepare("UPDATE donations SET note=? WHERE id=? AND status='pending'").run(`נמצאה בנדרים הוראת קבע עם אותו טלפון וסכום (מזהה ${id}), אבל בלי תאריך תואם. אם זו ההוראה – סמנו את התרומה כשולמה.`, d.id); continue; }
+            markPaid(d.id, { ref: 'HK' + id, meta: { verified: 1, hk: true, fromKevaList: 1 }, amount: d.amount });
+            db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת קבע נמצאה ברשימת הוראות הקבע של נדרים (מזהה ${id}) ✓`, d.id); hk++; console.log('nedarim keva matched', d.id, id); break;
+          }
+        }
+      } catch (e) { console.error('nedarim keva', c.id, e.message); }
+    }
+    return { ok: true, pulled: rows.length, verified, recovered, hk };
   }
 }
 async function provTest(c, req) {
