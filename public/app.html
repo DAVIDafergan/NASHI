@@ -1468,6 +1468,35 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)!impor
   #shell aside #backNav{border-color:rgba(255,255,255,.14)!important;color:#fff}
   #shell aside .bd,#shell aside i.bd{background:rgba(255,255,255,.12);color:#fff}
 }
+
+/* ---- calm controls (15/12): dropdowns instead of rows of buttons ---- */
+.mxflt{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.mxflt label{position:relative;display:grid;gap:2px;margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 12px 6px}
+.mxflt label.on{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}
+.mxflt span{font-size:11.5px;color:var(--mut);font-weight:600}
+.mxflt select{appearance:none;-webkit-appearance:none;border:0;background:transparent;padding:0 0 0 18px;margin:0;font:inherit;font-size:15px;font-weight:700;color:var(--ink);width:100%;min-height:0;height:auto;box-shadow:none}
+.mxflt label::after,.mxsel::after{content:"";position:absolute;left:14px;bottom:19px;width:7px;height:7px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.mxsel{position:relative}
+.mxsel::after{bottom:auto;top:50%;margin-top:-6px;left:16px}
+.mxsel select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:15.5px;font-weight:600;color:var(--ink);padding:12px 14px 12px 40px;border:1px solid var(--line2);border-radius:12px;background:#fff;min-height:48px;cursor:pointer}
+.mxtip{display:flex;align-items:center;gap:10px;width:100%;text-align:start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 16px;margin:0 0 14px;cursor:pointer;font:inherit;color:var(--ink);min-height:0}
+.mxtip:hover{border-color:var(--p)}
+.mxtip span{font-size:12.5px;color:var(--mut);white-space:nowrap}.mxtip b{font-size:14.5px;font-weight:600;min-width:0}.mxtip i{font-style:normal;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.mxtip em{margin-inline-start:auto;font-style:normal;color:var(--p);font-weight:700;font-size:13.5px;white-space:nowrap}
+.mxlink{background:none;border:0;padding:0;margin:0;color:var(--p);font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:0;height:auto;box-shadow:none;text-decoration:none}
+.mxlink:hover{text-decoration:underline}.mxlink:disabled{color:var(--mut);cursor:default;text-decoration:none}
+.mxs h3 .mxlink{margin-inline-start:auto;font-size:13px}
+.mxgo{width:100%;min-height:50px;font-size:16px}
+.mxalt{display:flex;gap:12px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:12px}.mxalt span{color:var(--line2)}
+.mxpv-h .mxlink{font-size:13px}
+/* the balance on the mailing page: one quiet line */
+#dStrip .mbs{display:flex;align-items:center;flex-wrap:wrap;gap:6px 22px;padding:10px 16px;border-radius:12px}
+#dStrip .mbg{display:flex;flex-wrap:wrap;gap:4px 22px;flex:1 1 auto}
+#dStrip .mbm{display:block}#dStrip .mbb,#dStrip .mbm small{display:none}
+#dStrip .mbt{justify-content:flex-start;gap:6px;font-size:13px}#dStrip .mbt b{font-size:13.5px}
+#dStrip .mba .b:not(.p){background:none;border:0;box-shadow:none;padding:0;min-height:0;height:auto;color:var(--p);font-weight:600;font-size:13.5px}
+@media(max-width:900px){.mxtip{flex-wrap:wrap;gap:2px 8px}.mxtip span{width:100%}.mxtip em{margin-inline-start:0}
+ #dStrip .mbs{padding:10px 14px}#dStrip .mbg{flex-direction:column}}
 </style>
 </head>
 <body>
@@ -2083,31 +2112,32 @@ async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBo
   const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false;DML.custom=false;history.replaceState(null,'','#/mail')}
   const setTpl=()=>{if(DML.touched||DML.custom)return;[DML.subject,DML.text]=DMSG[DML.seg]};setTpl();const maxN=Math.max(1,...a.segments.map(g=>g.n));
   const sg=a.segments.find(g=>g.k===DML.seg)||{};
-  B.innerHTML=`${(a.tips||[]).length?`<div class="mtips"><span>הצעות לעכשיו</span>${a.tips.map((t,i)=>`<button type="button" class="tip mtip ${t.tone}" data-i="${i}" title="${esc(t.why)}"><b>${esc(t.title)}</b><i>${t.n}</i></button>`).join('')}</div>`:''}
+  const tip=(a.tips||[]).find(t=>t.n>0);
+  B.innerHTML=`${tip?`<button type="button" class="mxtip" data-i="${a.tips.indexOf(tip)}" title="${esc(tip.why||'')}"><span>הצעה לעכשיו</span><b>${esc(tip.title)}</b><i>${tip.n} תורמים</i><em>לכתוב להם</em></button>`:''}
   <div class="mx">
    <div class="mx-l">
     <section class="mxs"><h3><i>1</i>למי שולחים</h3>
-     <div class="dsegs mxsegs">${a.segments.map(g=>`<button type="button" class="dseg ${DTONE[g.k]||''}${g.k===DML.seg?' on':''}" data-k="${g.k}"${g.n?'':' disabled'}><b>${esc(g.label)}</b><small>${g.n}</small></button>`).join('')}</div>
+     <div class="mxsel"><select id="dmSeg" aria-label="קבוצת התורמים שתקבל את ההודעה">${a.segments.map(g=>`<option value="${g.k}"${g.k===DML.seg?' selected':''}${g.n?'':' disabled'}>${esc(g.label)} (${g.n})</option>`).join('')}</select></div>
      <p class="mxs-n">${sg.n?`<b>${sg.n} תורמים</b> · ${sg.mail} עם מייל · ${sg.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}${a.optouts?` · ${a.optouts} ביקשו לא לקבל הודעות ולא יקבלו`:''}</p></section>
-    <section class="mxs"><h3><i>2</i>מה כותבים <button class="b s" id="dmReset" type="button">נוסח מוצע</button></h3>
+    <section class="mxs"><h3><i>2</i>מה כותבים <button class="mxlink" id="dmReset" type="button">החזרת הנוסח המוצע</button></h3>
      <label>נושא<input id="dmS" maxlength="140" value="${esc(DML.subject)}"></label>
-     <label>תוכן<textarea id="dmT" rows="12" maxlength="3000">${esc(DML.text)}</textarea></label>
-     <p class="mxs-h"><b>{שם}</b> · <b>{סכום}</b> · <b>{עמותה}</b> מתחלפים לבד לכל תורם. מה שבסוגריים מרובעים מחכה למילים שלכם.</p></section>
+     <label>תוכן<textarea id="dmT" rows="11" maxlength="3000">${esc(DML.text)}</textarea></label>
+     <p class="mxs-h"><b>{שם}</b> · <b>{סכום}</b> · <b>{עמותה}</b> מתחלפים לבד לכל תורם.</p></section>
     <section class="mxs"><h3><i>3</i>שליחה</h3>
-     <div class="dsend mxsend"><button class="b p" id="dmSend"${a.mailOn&&sg.mail?'':' disabled'}>שליחה במייל ל-${sg.mail||0} תורמים</button><button class="b" id="dmTest"${a.mailOn?'':' disabled'}>בדיקה אליי</button><button class="b" id="dmWa">וואטסאפ מהטלפון שלכם</button></div>
+     <button class="b p mxgo" id="dmSend"${a.mailOn&&sg.mail?'':' disabled'}>שליחה במייל ל-${sg.mail||0} תורמים</button>
+     <div class="mxalt"><button class="mxlink" type="button" id="dmTest"${a.mailOn?'':' disabled'}>שליחת בדיקה אליי</button><span aria-hidden="true">|</span><button class="mxlink" type="button" id="dmWa">שליחה בוואטסאפ מהטלפון</button></div>
      ${a.mailOn?'':'<p class="mxs-h">שליחת מיילים עדיין לא הופעלה במערכת. וואטסאפ מהטלפון עובד כבר עכשיו.</p>'}
-     <details class="mxmore"><summary>איך עובד וואטסאפ מהטלפון, ושליחה אוטומטית</summary><p>מקבלים רשימה של התורמים, וכל לחיצה פותחת שיחה עם תורם אחד כשההודעה כבר כתובה אליו בשמו. זה יוצא מהמספר שלכם ולא עולה כסף. בכל מייל יש קישור הסרה.</p><div class="dpaid"><div><b>שליחה אוטומטית לכולם בוואטסאפ או ב-SMS</b><span>ההודעה יוצאת לכל הקבוצה בבת אחת. שירות בתשלום לפי כמות.</span></div><a class="b s" id="dmPaid" target="_blank" rel="noopener" href="#">דברו איתנו</a></div></details>
      <div id="dmOut"></div></section>
    </div>
-   <div class="mx-r"><div class="mprev mxpv"><div class="mxpv-h"><b>כך זה ייראה אצל התורם</b><a class="b s" href="#/mail/design">עיצוב</a></div><div class="mpsub" id="dmPS"></div><iframe id="dmPrev" title="תצוגה מקדימה של ההודעה" sandbox=""></iframe></div></div>
+   <div class="mx-r"><div class="mprev mxpv"><div class="mxpv-h"><b>כך זה ייראה אצל התורם</b><a class="mxlink" href="#/mail/design">שינוי העיצוב</a></div><div class="mpsub" id="dmPS"></div><iframe id="dmPrev" title="תצוגה מקדימה של ההודעה" sandbox=""></iframe></div></div>
   </div>`;
-  {const h=$('#hbtn'),l=$('#dmPaid');if(l){if(h&&h.href&&!h.href.endsWith('#'))l.href=h.href.split('?')[0]+'?text='+encodeURIComponent('שלום, נשמח לשמוע על שליחה אוטומטית בוואטסאפ או ב-SMS לתורמים שלנו');else l.href='mailto:hello@giveil.com'}}
+  const paidHref=()=>{const h=$('#hbtn');return h&&h.href&&!h.href.endsWith('#')?h.href.split('?')[0]+'?text='+encodeURIComponent('שלום, נשמח לשמוע על שליחה אוטומטית בוואטסאפ או ב-SMS לתורמים שלנו'):'mailto:hello'+String.fromCharCode(64)+'giveil.com'};
   const keep=()=>{DML.subject=$('#dmS').value;DML.text=$('#dmT').value};
   const prev=()=>mailPrev('#dmPrev','#dmPS',{subject:$('#dmS').value,text:$('#dmT').value});prev();
   $('#dmS').oninput=()=>{DML.touched=true;keep();prev()};$('#dmT').oninput=()=>{DML.touched=true;keep();prev()};
-  DML.seen=1;$$('.tip').forEach(b=>b.onclick=()=>{const t=a.tips[+b.dataset.i];if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע?'))return;
+  DML.seen=1;$$('.mxtip').forEach(b=>b.onclick=()=>{const t=a.tips[+b.dataset.i];if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע?'))return;
     DML.seg=t.seg;DML.touched=false;DML.custom=!!t.subject;if(t.subject){DML.subject=t.subject;DML.text=t.text}donTabMail().then(()=>{const c=$('#dmT');c&&c.scrollIntoView({behavior:'smooth',block:'center'})})});
-  $$('.dseg').forEach(b=>b.onclick=()=>{DML.custom=false;if(DML.touched&&!confirm('להחליף את מה שכתבתם בנוסח המוצע לקבוצה הזו?')){DML.seg=b.dataset.k;$$('.dseg').forEach(x=>x.classList.toggle('on',x===b));return}DML.seg=b.dataset.k;DML.touched=false;donTabMail()});
+  $('#dmSeg').onchange=e=>{keep();DML.custom=false;DML.seg=e.target.value;if(!DML.touched||confirm('להחליף את מה שכתבתם בנוסח המוצע לקבוצה הזו?'))DML.touched=false;donTabMail()};
   $('#dmReset').onclick=()=>{DML.touched=false;DML.custom=false;donTabMail()};
   const seg=()=>a.segments.find(g=>g.k===DML.seg)||{};
   const body=t=>({segment:DML.seg,subject:$('#dmS').value,text:$('#dmT').value,test:!!t});
@@ -2119,7 +2149,7 @@ async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBo
   $('#dmWa').onclick=async()=>{keep();if(holes()){toast('נשארו בהודעה סוגריים מרובעים שמחכים למילים שלכם');$('#dmT').focus();return}
     const L=(await api('/dbook/audience/'+DML.seg+'?text='+encodeURIComponent($('#dmT').value))).filter(x=>x.phone);
     const wa=p=>{const d=String(p||'').replace(/\D/g,'');return d.startsWith('0')?'972'+d.slice(1):d};
-    $('#dmOut').innerHTML=L.length?`<h4 style="margin:16px 0 4px">${L.length} תורמים עם טלפון</h4><p class="small muted" style="margin:0 0 8px">כל לחיצה פותחת וואטסאפ עם ההודעה כתובה לאותו תורם. שורה שנלחצה מסומנת.</p>${L.map(x=>`<div class="lrow"><span><b>${esc(x.name||'ללא שם')}</b> <small dir="ltr">${esc(x.phone)}</small></span><a class="opb g" target="_blank" rel="noopener" onclick="this.closest('.lrow').classList.add('sent')" href="https://wa.me/${wa(x.phone)}?text=${encodeURIComponent(x.text)}">פתיחת וואטסאפ</a></div>`).join('')}`:'<p class="small muted" style="margin-top:12px">בקבוצה הזו אין תורמים עם טלפון.</p>';
+    $('#dmOut').innerHTML=L.length?`<h4 style="margin:16px 0 4px">${L.length} תורמים עם טלפון</h4><p class="small muted" style="margin:0 0 8px">כל לחיצה פותחת וואטסאפ עם ההודעה כתובה לאותו תורם. שורה שנלחצה מסומנת.</p>${L.map(x=>`<div class="lrow"><span><b>${esc(x.name||'ללא שם')}</b> <small dir="ltr">${esc(x.phone)}</small></span><a class="opb g" target="_blank" rel="noopener" onclick="this.closest('.lrow').classList.add('sent')" href="https://wa.me/${wa(x.phone)}?text=${encodeURIComponent(x.text)}">פתיחת וואטסאפ</a></div>`).join('')}<p class="mxs-h" style="margin-top:12px">רוצים שההודעה תצא לכולם לבד בוואטסאפ או ב-SMS? <a class="mxlink" target="_blank" rel="noopener" href="${paidHref()}">דברו איתנו</a></p>`:'<p class="small muted" style="margin-top:12px">בקבוצה הזו אין תורמים עם טלפון.</p>';
     $('#dmOut').scrollIntoView({behavior:'smooth',block:'start'})}}
 const donorsLocked=()=>`<div class="card" style="text-align:center;padding:34px 20px">
   <h3 style="margin:0 0 6px">הניהול השנתי כלול במנוי השנתי</h3>
@@ -3603,12 +3633,14 @@ function mxDon(id){const d=MXDL.find(x=>x.id===id);if(!d)return;const cur=SYM[C.
    <div class="mxacts q">${wa||d.status!=='paid'?`<button data-x onclick="editDon(${d.id})">עריכה</button>`:''}${((C.settings||{}).torah||{}).on&&d.status==='paid'&&d[ML]?`<button data-x onclick="sendCert(${d.id})">שליחת תעודה</button>`:''}<button class="r" data-x onclick="delDon(${d.id})">מחיקה</button></div>`)}
 function mxDonMenu(){const t=$('#dtst'),isT=t&&t.value==='1';mxSheet(`<div class="mxsh-h"><b>תרומות</b></div><a class="mxr" href="/api/campaigns/${C.id}/donations.xlsx">${MXI.xls}ייצוא לאקסל</a><button class="mxr" data-x onclick="impDon()">${MXI.imp}ייבוא מקובץ</button><button class="mxr" data-x onclick="mxTst()">${MXI.swap}${isT?'הצגת תרומות אמיתיות':'הצגת תרומות בדיקה'}</button>${isT?`<button class="mxr r" data-x onclick="clearTest()">${MXI.trash}מחיקת כל תרומות הבדיקה</button>`:''}`)}
 function mxTst(){const t=$('#dtst');t.value=t.value==='1'?'0':'1';t.dispatchEvent(new Event('change'))}
-{const _d=pages.c_donations;const w=async()=>{await _d();if(!MX())return;const tb=$('#content .toolbar');if(!tb||$('.mxchips'))return;
+{const _d=pages.c_donations;const w=async()=>{await _d();if(!MX())return;const tb=$('#content .toolbar');if(!tb||$('.mxflt'))return;
   tb.insertAdjacentHTML('beforeend',`<button type="button" class="mxmore" onclick="mxDonMenu()" aria-label="עוד פעולות">${MXI.dots}</button>`);
-  tb.insertAdjacentHTML('afterend',`<div class="mxchips">${[['','הכול'],['paid','שולם'],['abandoned','לא סיימו'],['active','בתהליך'],['failed','נכשל']].map((x,i)=>`<button type="button" data-k="${x[0]}" class="${i?'':'on'}">${x[1]}</button>`).join('')}</div>`);
-  $$('.mxchips button').forEach(b=>b.onclick=()=>{$('#ds').value=b.dataset.k;$$('.mxchips:not(.mxk) button').forEach(x=>x.classList.toggle('on',x===b));$('#ds').dispatchEvent(new Event('change'))});
-  $('.mxchips').insertAdjacentHTML('afterend',`<div class="mxchips mxk" aria-label="סינון לפי סוג ואופן תשלום">${[['','','','כל הסוגים'],['monthly','','','הוראת קבע'],['','','recharge','לחייב מחדש'],['once','','','חד-פעמית'],['','card','','אשראי'],['','cash','','מזומן'],['','transfer','','העברה'],['','check','','צ׳ק'],['','standing','','הו״ק בנקאית'],['inst','','','תשלומים']].map((x,i)=>`<button type="button" data-fk="${x[0]}" data-fh="${x[1]}" data-ff="${x[2]}" class="${i?'':'on'}">${x[3]}</button>`).join('')}</div>`);
-  $$('.mxk button').forEach(b=>b.onclick=()=>{$('#dkind').value=b.dataset.fk;$('#dhow').value=b.dataset.fh;$('#dflag').value=b.dataset.ff;$$('.mxk button').forEach(x=>x.classList.toggle('on',x===b));$('#dkind').dispatchEvent(new Event('change'))});
+  const KO=[['','','','כל הסוגים'],['monthly','','','הוראת קבע'],['','','recharge','לחייב מחדש'],['once','','','חד-פעמית'],['inst','','','תשלומים'],['','card','','אשראי'],['','cash','','מזומן'],['','transfer','','העברה'],['','check','','צ׳ק'],['','standing','','הו״ק בנקאית']];
+  tb.insertAdjacentHTML('afterend',`<div class="mxflt"><label><span>סטטוס</span><select id="mxS">${[['','הכול'],['paid','שולם'],['abandoned','לא סיימו'],['active','בתהליך'],['failed','נכשל']].map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label><label><span>סוג ותשלום</span><select id="mxK">${KO.map((x,i)=>`<option value="${i}">${x[3]}</option>`).join('')}</select></label></div>`);
+  const syncF=()=>{$$('.mxflt label').forEach(l=>l.classList.toggle('on',!!l.querySelector('select').value&&l.querySelector('select').value!=='0'))};
+  $('#mxS').value=$('#ds').value||'';{const i=KO.findIndex(x=>x[0]===($('#dkind').value||'')&&x[1]===($('#dhow').value||'')&&x[2]===($('#dflag').value||''));$('#mxK').value=String(Math.max(0,i))}syncF();
+  $('#mxS').onchange=e=>{$('#ds').value=e.target.value;syncF();$('#ds').dispatchEvent(new Event('change'))};
+  $('#mxK').onchange=e=>{const x=KO[+e.target.value];$('#dkind').value=x[0];$('#dhow').value=x[1];$('#dflag').value=x[2];syncF();$('#dkind').dispatchEvent(new Event('change'))};
   $('#content').insertAdjacentHTML('beforeend',`<button type="button" id="mxFab" onclick="addDon()">${MXI.plus}תרומה ידנית</button>`);
   if(MXADD){MXADD=0;addDon()}};pages.c_donations=w}
 /* ambassadors on a phone: rows, details in a sheet */
