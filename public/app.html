@@ -1401,6 +1401,29 @@ html[dir=ltr] .evx-fr iframe{transform-origin:top left}
 .evg .evbgc{border:0;padding:0;background:none}
 .evg-del{display:flex;justify-content:flex-start;padding-top:6px}.evg-del .b{width:auto;color:#b91c1c;background:none;border-color:transparent}
 @media(max-width:980px){.evx{grid-template-columns:minmax(0,1fr)}.evx-pv{position:static;order:0}.evhd .evkpi{grid-template-columns:1fr 1fr}.evhd .evkpi>div:nth-child(3){border-inline-start:0}.evhd .evkpi>div:nth-child(n+3){border-top:1px solid var(--line)}}
+
+/* ===== mailing composer (15/12) ===== */
+.mtips{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 14px}.mtips>span{font-size:13px;color:var(--mut);font-weight:600}
+.mtips .mtip{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;min-height:0;animation:none}.mtips .mtip b{font-size:13.5px}.mtips .mtip i{font-style:normal;font-weight:800;font-size:12px;background:rgba(255,255,255,.7);border-radius:99px;padding:1px 8px}
+.mtips .mtip small,.mtips .mtip em,.mtips .mtip .tn{display:none}
+.mx{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:18px;align-items:start}
+.mx-l{display:grid;gap:12px}.mx-r{position:sticky;top:12px}
+.mxs{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px}
+.mxs h3{margin:0;display:flex;align-items:center;gap:10px;font-size:16px}.mxs h3 i{font-style:normal;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;flex:none}.mxs h3 .b{margin-inline-start:auto;width:auto}
+.mxs label{margin:0}
+.mxsegs{display:flex!important;flex-wrap:wrap;gap:6px!important}
+.mxsegs .dseg{display:inline-flex;align-items:center;gap:8px;padding:8px 12px!important;border-radius:999px;min-height:0;background:#fff;border:1px solid var(--line);box-shadow:none}
+.mxsegs .dseg b{font-size:13.5px;font-weight:600}.mxsegs .dseg small{font-size:12px;font-weight:700;color:var(--mut);background:var(--bg);border-radius:99px;padding:1px 8px}
+.mxsegs .dseg .sgb{display:none}.mxsegs .dseg::before,.mxsegs .dseg::after{display:none!important}
+.mxsegs .dseg.on{background:var(--ink);border-color:var(--ink);color:#fff}.mxsegs .dseg.on small{background:rgba(255,255,255,.18);color:#fff}
+.mxsegs .dseg:disabled{opacity:.45}
+.mxs-n{margin:0;font-size:13.5px;color:var(--mut)}.mxs-n b{color:var(--ink)}
+.mxs-h{margin:0;font-size:12.5px;color:var(--mut);line-height:1.55}
+.mxsend{display:flex;gap:8px;flex-wrap:wrap}.mxsend .b{width:auto}.mxsend .b.p{flex:1 1 220px}
+.mxmore summary{cursor:pointer;font-size:13px;color:var(--mut);font-weight:600}.mxmore p{font-size:13px;color:var(--mut);line-height:1.6;margin:8px 0}
+.mxpv{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px}.mxpv-h{display:flex;align-items:center;justify-content:space-between}.mxpv-h .b{width:auto}
+.mxpv iframe{width:100%;height:min(640px,70vh);border:1px solid var(--line);border-radius:10px;background:#f5f4f1}
+@media(max-width:980px){.mx{grid-template-columns:minmax(0,1fr)}.mx-r{position:static}.mxpv iframe{height:480px}}
 </style>
 </head>
 <body>
@@ -2015,25 +2038,24 @@ const DTONE={all:'violet',once:'cyan',repeat:'green',lapsed:'violet',top:'gold',
 async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBody');
   const q=new URLSearchParams((location.hash.split('?')[1]||''));if(q.get('seg')&&DMSG[q.get('seg')]){DML.seg=q.get('seg');DML.touched=false;DML.custom=false;history.replaceState(null,'','#/mail')}
   const setTpl=()=>{if(DML.touched||DML.custom)return;[DML.subject,DML.text]=DMSG[DML.seg]};setTpl();const maxN=Math.max(1,...a.segments.map(g=>g.n));
-  B.innerHTML=`${(a.tips||[]).length?`<section class="tips${DML.seen?'':' first'}"><h3>מה כדאי לשלוח עכשיו</h3><div class="tipg">${a.tips.map((t,i)=>`<button type="button" class="tip ${t.tone}" data-i="${i}" style="--d:${i*70}ms"><span class="tn">${t.n}</span><b>${esc(t.title)}</b><small>${esc(t.why)}</small><em>לכתיבת ההודעה</em></button>`).join('')}</div></section>`:''}<div class="dmg">
-   <div class="card"><h3>למי כותבים</h3><p class="small muted" style="margin:-4px 0 10px">הקבוצות מחושבות מהתרומות עצמן ומתעדכנות לבד.</p>
-     <div class="dsegs">${a.segments.map(g=>`<button type="button" class="dseg ${DTONE[g.k]||''}${g.k===DML.seg?' on':''}" data-k="${g.k}"${g.n?'':' disabled'}><i class="sgb" style="width:${Math.round(g.n/maxN*100)}%"></i><b>${esc(g.label)}</b><small>${g.n?`${g.n} תורמים · ${g.mail} עם מייל · ${g.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}</small></button>`).join('')}</div>
-     ${a.optouts?`<p class="small muted" style="margin:10px 0 0">${a.optouts} תורמים ביקשו לא לקבל הודעות, והם לא נספרים ולא יקבלו.</p>`:''}</div>
-   <div class="card"><h3>ההודעה</h3>
-     <p class="small muted" style="margin:-4px 0 10px">לכל קבוצה מוצע נוסח שמתאים לה. מה שבסוגריים מרובעים מחכה למילים שלכם. <b>{שם}</b>, <b>{סכום}</b> ו-<b>{עמותה}</b> מתחלפים לבד לכל תורם.</p>
+  const sg=a.segments.find(g=>g.k===DML.seg)||{};
+  B.innerHTML=`${(a.tips||[]).length?`<div class="mtips"><span>הצעות לעכשיו</span>${a.tips.map((t,i)=>`<button type="button" class="tip mtip ${t.tone}" data-i="${i}" title="${esc(t.why)}"><b>${esc(t.title)}</b><i>${t.n}</i></button>`).join('')}</div>`:''}
+  <div class="mx">
+   <div class="mx-l">
+    <section class="mxs"><h3><i>1</i>למי שולחים</h3>
+     <div class="dsegs mxsegs">${a.segments.map(g=>`<button type="button" class="dseg ${DTONE[g.k]||''}${g.k===DML.seg?' on':''}" data-k="${g.k}"${g.n?'':' disabled'}><b>${esc(g.label)}</b><small>${g.n}</small></button>`).join('')}</div>
+     <p class="mxs-n">${sg.n?`<b>${sg.n} תורמים</b> · ${sg.mail} עם מייל · ${sg.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}${a.optouts?` · ${a.optouts} ביקשו לא לקבל הודעות ולא יקבלו`:''}</p></section>
+    <section class="mxs"><h3><i>2</i>מה כותבים <button class="b s" id="dmReset" type="button">נוסח מוצע</button></h3>
      <label>נושא<input id="dmS" maxlength="140" value="${esc(DML.subject)}"></label>
-     <label>תוכן<textarea id="dmT" rows="11" maxlength="3000">${esc(DML.text)}</textarea></label>
-     <div class="acts" style="margin-top:6px"><button class="b s" id="dmReset">חזרה לנוסח המוצע</button></div>
-     <div class="dsend">
-       <button class="b p" id="dmSend"${a.mailOn?'':' disabled'}>שליחה במייל</button>
-       <button class="b" id="dmTest"${a.mailOn?'':' disabled'}>שליחת בדיקה אליי</button>
-       <button class="b" id="dmWa">וואטסאפ מהטלפון שלכם</button></div>
-     <p class="small muted" style="margin:8px 0 0">וואטסאפ מהטלפון שלכם: מקבלים רשימה של התורמים, וכל לחיצה פותחת שיחה עם תורם אחד כשההודעה כבר כתובה אליו בשמו. אתם רק לוחצים "שלח". זה יוצא מהמספר שלכם ולא עולה כסף.</p>
-     ${a.mailOn?'':'<p class="small muted" style="margin:8px 0 0">שליחת מיילים עדיין לא הופעלה במערכת. וואטסאפ עובד כבר עכשיו.</p>'}
-     <p class="small muted" style="margin:8px 0 0">בכל מייל יש קישור הסרה, ומי שלחץ עליו לא יקבל יותר הודעות.</p>
-     <div class="dpaid"><div><b>שליחה אוטומטית לכולם בוואטסאפ או ב-SMS</b><span>ההודעה יוצאת לכל הקבוצה בבת אחת, בלי ללחוץ על כל תורם. זה שירות בתשלום נפרד, לפי כמות ההודעות.</span></div><a class="b s" id="dmPaid" target="_blank" rel="noopener" href="#">דברו איתנו</a></div>
-     <div id="dmOut"></div></div>
-   <div class="card mprev"><h3>כך זה ייראה אצל התורם <span><a class="b s" href="#/mail/design">עיצוב ההודעות</a></span></h3><div class="mpsub" id="dmPS"></div><iframe id="dmPrev" title="תצוגה מקדימה של ההודעה" sandbox=""></iframe></div>
+     <label>תוכן<textarea id="dmT" rows="12" maxlength="3000">${esc(DML.text)}</textarea></label>
+     <p class="mxs-h"><b>{שם}</b> · <b>{סכום}</b> · <b>{עמותה}</b> מתחלפים לבד לכל תורם. מה שבסוגריים מרובעים מחכה למילים שלכם.</p></section>
+    <section class="mxs"><h3><i>3</i>שליחה</h3>
+     <div class="dsend mxsend"><button class="b p" id="dmSend"${a.mailOn&&sg.mail?'':' disabled'}>שליחה במייל ל-${sg.mail||0} תורמים</button><button class="b" id="dmTest"${a.mailOn?'':' disabled'}>בדיקה אליי</button><button class="b" id="dmWa">וואטסאפ מהטלפון שלכם</button></div>
+     ${a.mailOn?'':'<p class="mxs-h">שליחת מיילים עדיין לא הופעלה במערכת. וואטסאפ מהטלפון עובד כבר עכשיו.</p>'}
+     <details class="mxmore"><summary>איך עובד וואטסאפ מהטלפון, ושליחה אוטומטית</summary><p>מקבלים רשימה של התורמים, וכל לחיצה פותחת שיחה עם תורם אחד כשההודעה כבר כתובה אליו בשמו. זה יוצא מהמספר שלכם ולא עולה כסף. בכל מייל יש קישור הסרה.</p><div class="dpaid"><div><b>שליחה אוטומטית לכולם בוואטסאפ או ב-SMS</b><span>ההודעה יוצאת לכל הקבוצה בבת אחת. שירות בתשלום לפי כמות.</span></div><a class="b s" id="dmPaid" target="_blank" rel="noopener" href="#">דברו איתנו</a></div></details>
+     <div id="dmOut"></div></section>
+   </div>
+   <div class="mx-r"><div class="mprev mxpv"><div class="mxpv-h"><b>כך זה ייראה אצל התורם</b><a class="b s" href="#/mail/design">עיצוב</a></div><div class="mpsub" id="dmPS"></div><iframe id="dmPrev" title="תצוגה מקדימה של ההודעה" sandbox=""></iframe></div></div>
   </div>`;
   {const h=$('#hbtn'),l=$('#dmPaid');if(l){if(h&&h.href&&!h.href.endsWith('#'))l.href=h.href.split('?')[0]+'?text='+encodeURIComponent('שלום, נשמח לשמוע על שליחה אוטומטית בוואטסאפ או ב-SMS לתורמים שלנו');else l.href='mailto:hello@giveil.com'}}
   const keep=()=>{DML.subject=$('#dmS').value;DML.text=$('#dmT').value};
