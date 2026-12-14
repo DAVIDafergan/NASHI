@@ -116,7 +116,7 @@ nav .btn{min-height:40px;padding:0 18px;font-size:14px}
 .strip .wrap{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;align-items:center;font-weight:700;font-size:13px;color:var(--mut)}
 .strip span{border:0;background:var(--soft);border-radius:999px;padding:7px 14px;color:var(--ink);font-weight:500}
 .strip span:first-child{border:0;background:none;color:var(--mut)}
-.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:36px}.cgnav{display:none;align-items:center;justify-content:center;gap:14px;margin-top:6px}.cgnav button{width:44px;height:44px;border-radius:50%;border:1px solid rgba(0,0,0,.12);background:#fff;color:#1a1a1a;font:inherit;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 12px -8px rgba(0,0,0,.4)}.cgnav button:disabled{opacity:.35;box-shadow:none}.cgnav button:active{transform:scale(.95)}.cgnav span{font-size:13.5px;font-weight:600;min-width:64px;text-align:center;font-variant-numeric:tabular-nums;color:#555}
+.cg{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:36px}
 .cgc{border:1px solid var(--line);border-radius:16px;background:var(--cardS);overflow:hidden;box-shadow:var(--sh);transition:.2s;display:block}
 .cgc:hover{transform:translateY(-2px);box-shadow:var(--shl)}
 .cgc .im{aspect-ratio:4/3;background:linear-gradient(135deg,#ece9ff,#e0fbff 60%,#eefff0) center/cover no-repeat;position:relative}
@@ -357,8 +357,7 @@ html[dir=ltr] .rb-track{animation-name:rbMoveL}@keyframes rbMoveL{to{transform:t
 @media(max-width:700px){
  section{padding-block:44px!important}
  /* phone: the campaigns are one row that slides sideways, each card snapping into place */
- .cg{display:flex!important;gap:12px!important;margin-top:22px!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;margin-inline:calc((100% - 100vw)/2);padding:4px 16px 12px;scroll-padding-inline:16px}
- .cgnav{display:flex!important}
+ .cg{display:flex!important;gap:12px!important;margin-top:22px!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none;margin-inline:calc((100% - 100vw)/2);padding:4px 16px 12px;scroll-padding-inline:16px}
  .cg::-webkit-scrollbar{display:none}
  .cg>*{flex:0 0 78%;max-width:320px;scroll-snap-align:start;min-width:0}
  .cgc{border-radius:14px}.cgc .im{aspect-ratio:16/10}
@@ -589,7 +588,6 @@ footer .wrap.fbar{justify-content:flex-start}
 <section id="live" style="padding-top:clamp(40px,6vw,80px)"><div class="wrap">
   <div data-r style="display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap"><img class="o3 o3-live" src="/img3d/phone.webp" alt="" width="608" height="705" loading="lazy" decoding="async"><div><span class="lbl">קמפיינים על הפלטפורמה</span><h2 style="margin-top:12px">גלו קמפיינים</h2></div></div>
   <div class="cg" id="cg"></div>
-  <div class="cgnav" id="cgnav" hidden><button type="button" id="cgP" aria-label="הקמפיין הקודם">›</button><span id="cgN" aria-live="polite"></span><button type="button" id="cgX" aria-label="הקמפיין הבא">‹</button></div>
 </div></section>
 
 <section id="features"><div class="wrap">
@@ -772,16 +770,11 @@ document.getElementById('theme').onclick=()=>{const d=document.documentElement.d
 // the footer columns are plain columns on a wide screen and an accordion on a phone
 const fcols=()=>{const w=innerWidth>620;document.querySelectorAll('.fcol').forEach(d=>{d.open=w})};fcols();addEventListener('resize',fcols);fetch('/api/public/campaigns').then(r=>r.json()).then(l=>{const g=document.getElementById('cg');if(!l.length){document.getElementById('live').hidden=true;return}const f=n=>Math.round(n).toLocaleString('he-IL');const card=c=>{const cur=c.currency==='USD'?'$':'₪';const w=Math.min(100,c.pct);return `<a class="cgc${c.ended?' done':''}" href="/c/${c.slug}"><div class="im" style="${c.cover?`background-image:url('${c.cover.replace(/['"()\\]/g,'')}')`:''}">${c.demo?'<span>קמפיין לדוגמה</span>':''}${c.live?'<span class="lv">● באוויר</span>':''}${c.ended?'<span class="en">🏁 הסתיים</span>':''}</div><div class="bd"><h3>${esc(c.title)}</h3><div class="bar"><i style="width:${w}%"></i></div><div class="m"><span><b>${cur}${f(c.total)}</b> מתוך ${cur}${f(c.goal)}</span><span>${Math.round(c.pct)}%</span></div></div></a>`};
 g.innerHTML=l.map(card).join('');
-/* phone strip: always opens on the newest campaign, with arrows and a counter */
-(()=>{const nav=document.getElementById('cgnav'),P=document.getElementById('cgP'),X=document.getElementById('cgX'),N=document.getElementById('cgN'),k=[...g.children];if(k.length<2)return;nav.hidden=false;
-const rtl=()=>getComputedStyle(g).direction==='rtl';if(!rtl()){P.textContent='‹';X.textContent='›'}
+/* phone strip: always opens on the newest campaign; free smooth sideways scrolling */
+(()=>{if(g.children.length<2)return;const rtl=()=>getComputedStyle(g).direction==='rtl';
 const off=el=>{const a=el.getBoundingClientRect(),r=g.getBoundingClientRect();return rtl()?a.right-(r.right-16):a.left-(r.left+16)};
-const cur=()=>{let b=0,m=1e9;k.forEach((el,i)=>{const d=Math.abs(off(el));if(d<m){m=d;b=i}});const end=Math.abs(g.scrollLeft)+g.clientWidth>=g.scrollWidth-4;return end&&b<k.length-1&&off(k[k.length-1])*(rtl()?-1:1)<g.clientWidth?Math.max(b,k.length-1):b};
-const go=(i,smooth)=>{i=Math.max(0,Math.min(k.length-1,i));const d=off(k[i]);if(Math.abs(d)>1)g.scrollBy({left:d,behavior:smooth?'smooth':'auto'})};
-const paint=()=>{const i=cur();N.textContent=rtl()?(i+1)+' מתוך '+k.length:(i+1)+' / '+k.length;P.disabled=i===0;X.disabled=i===k.length-1};
 let touched=false;['touchstart','pointerdown','wheel'].forEach(e=>g.addEventListener(e,()=>{touched=true},{passive:true}));
-const home=()=>{if(!touched&&g.scrollWidth>g.clientWidth+4){go(0,false);paint()}};home();requestAnimationFrame(home);setTimeout(home,400);addEventListener('load',home);addEventListener('pageshow',home);
-let t;g.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(paint,60)},{passive:true});P.onclick=()=>{touched=true;go(cur()-1,true)};X.onclick=()=>{touched=true;go(cur()+1,true)};paint()})();
+const home=()=>{if(!touched&&g.scrollWidth>g.clientWidth+4){const d=off(g.firstElementChild);if(Math.abs(d)>1)g.scrollBy({left:d,behavior:'auto'})}};home();requestAnimationFrame(home);setTimeout(home,400);addEventListener('load',home);addEventListener('pageshow',home)})();
 }).catch(()=>{document.getElementById('live').hidden=true});document.getElementById('y').textContent=new Date().getFullYear();const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.1});document.querySelectorAll('[data-r]').forEach(el=>io.observe(el));</script>
 <script src="/a11y.js?v=5" defer></script>
 <script>
