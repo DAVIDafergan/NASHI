@@ -1947,7 +1947,11 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
       const hk = db.prepare("SELECT * FROM donations WHERE provider='nedarim' AND monthly=1 AND test=0 AND ref IN (?,?) ORDER BY id DESC").get('HK' + kid, kid);
       if (hk) { res.send('OK'); console.log('nedarim keva update', hk.id, JSON.stringify(seen)); try { kevaUpdate(hk, b); } catch (e) { console.error('nedarim keva update', e.message); } return; }
     }
-    console.log('nedarim callback: no matching donation', JSON.stringify(seen)); return res.status(404).send('no donation');
+    console.log('nedarim callback: no matching donation', JSON.stringify(seen));
+    // The institution's Webhook also reports charges that did not start on our pages (and repeats ours without Param). Nedarim treats any
+    // answer other than 2xx as a failure and e-mails the institution, so a notice from their own addresses is always acknowledged.
+    if (NED_IPS.has(ipOfReq(req))) return res.send('OK');
+    return res.status(404).send('no donation');
   }
   res.send('OK'); // answer Nedarim immediately; the work below is idempotent
   console.log('nedarim callback in', d.id, d.status, JSON.stringify(seen));
