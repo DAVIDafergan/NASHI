@@ -1698,6 +1698,8 @@ async function gwSettle(d, c, input, raw = '') {
   const note = n => n && db.prepare('UPDATE donations SET note=? WHERE id=?').run(String(n).slice(0, 300), d.id);
   if (r.state === 'failed') { db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); note(r.note); return false; }
   if (r.state !== 'paid') { note(r.note); if (r.ref && !d.ref) db.prepare("UPDATE donations SET ref=? WHERE id=? AND status='pending'").run(String(r.ref).slice(0, 80), d.id); return false; }
+  // one charge at the provider is one donation here: a transaction number that already counted another donation is not counted again
+  if (r.ref && db.prepare("SELECT 1 FROM donations WHERE provider=? AND ref=? AND id!=? AND status='paid'").get(d.provider, String(r.ref), d.id)) { note('⚠ מספר העסקה ' + String(r.ref).slice(0, 30) + ' כבר נספר בתרומה אחרת – לא נספר שוב. בדקו בדוח של הספק.'); return false; }
   const per = d.monthly && d.installments > 1 ? d.amount / d.installments : d.amount;
   // The provider is the source of truth for money. When it reports a different sum than we recorded, a
   // confirmed report (its own server answering us, or its webhook on this account's private address)
