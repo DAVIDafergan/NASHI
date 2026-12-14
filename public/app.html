@@ -1438,6 +1438,36 @@ html[dir=ltr] .evx-fr iframe{transform-origin:top left}
 .tmhelp{margin-top:12px}.tmhelp summary{cursor:pointer;font-size:13px;color:var(--mut);font-weight:600}.tmhelp p{font-size:13px;color:var(--mut);line-height:1.6;max-width:70ch}
 @media(max-width:860px){.tmh{grid-template-columns:1fr 1fr}.tmh>div:nth-child(3){border-inline-start:0}.tmh>div:nth-child(n+3){border-top:1px solid var(--line)}
  .tmr{grid-template-columns:1fr auto;gap:8px 12px}.tmr-p{grid-column:1/-1;order:3}.tmr-a{grid-column:1/-1;order:4;justify-content:flex-start}}
+
+/* ===== GiveIL admin language (15/12): brand blue from the logo, a navy control-room sidebar, cool page, money in green ===== */
+:root{--p:#2f54eb;--p2:#1f3fd0;--ink:#0f172a;--mut:#5b6478;--line:#e3e7ef;--line2:#d5dbe6;--bg:#f3f5f9;--ok:#0b9a6b;--warn:#c27a00;--bad:#d33a3a;--navy:#0d1a34;--navy2:#16284d}
+body{background:var(--bg);color:var(--ink)}
+.b.p{background:var(--p);border-color:var(--p);color:#fff;box-shadow:0 8px 18px -12px rgba(47,84,235,.9)}.b.p:hover{background:var(--p2);border-color:var(--p2)}
+.dchip.on,.seg a.on,.evtabs a.on{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)!important;box-shadow:0 0 0 3px rgba(47,84,235,.15)!important}
+:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.amt,.tmr-v b,.evkpi b,.tmh b,.stat .v{font-variant-numeric:tabular-nums}
+@media(min-width:901px){
+  #shell{--line:#e3e7ef;--bg:#f3f5f9;background:var(--bg)}
+  #shell .top{background:rgba(243,245,249,.88)!important;border-bottom-color:var(--line)}
+  #shell .top h1{color:var(--ink)}
+  #shell .b{border-color:var(--line2);border-radius:9px}
+  #shell .b.p{background:var(--p);border-color:var(--p);color:#fff}#shell .b.p:hover{background:var(--p2);border-color:var(--p2)}
+  #shell .card{border-color:var(--line);border-radius:14px}
+  #shell aside{background:linear-gradient(180deg,var(--navy),#0a1428);color:#b9c3d8;border-inline-end:0}
+  #shell aside .logo{color:#fff}#shell aside .logo b{color:#6ea8ff}#shell aside .logo small{color:#7d8aa6}
+  #shell aside .sec{color:#6f7d99}
+  #shell aside a{color:#c3cce0}
+  #shell aside a:hover{background:rgba(255,255,255,.06);color:#fff}
+  #shell aside a.on{background:rgba(110,168,255,.14);color:#fff;font-weight:600}
+  #shell aside a.on::before{background:#6ea8ff}
+  #shell aside a svg{opacity:.85}
+  #shell aside .camp{color:#fff}
+  #shell aside select.csw{background:var(--navy2);color:#e6ecf8;border-color:#243a66}
+  #shell aside .foot{border-top-color:rgba(255,255,255,.08)}#shell aside .u b{color:#fff}#shell aside .u small,#shell aside .u span{color:#8d9ab5}#shell aside .u .av{background:var(--p)}
+  #shell aside #backNav{border-color:rgba(255,255,255,.14)!important;color:#fff}
+  #shell aside .bd,#shell aside i.bd{background:rgba(255,255,255,.12);color:#fff}
+}
 </style>
 </head>
 <body>
