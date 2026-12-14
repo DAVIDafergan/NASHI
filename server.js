@@ -2021,20 +2021,25 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
 });
 // A monthly charge of a standing order, or a refusal of one, as Nedarim sends it to the institution's Webhook address
 const plainMsg = v => String(v || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+const RECHARGE = (why, never) => `⚠ צריך לחייב מחדש – ${never ? 'החיוב הראשון של הוראת הקבע נדחה' : 'חיוב של הוראת הקבע נדחה'} בנדרים: ${String(why || 'סירוב').slice(0, 120).replace(/[.\s]+$/, '')}. התרומה נשארת בספירה; יש לפנות לתורם לעדכון אמצעי תשלום.`;
 function kevaUpdate(d, b) {
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); const refresh = () => { try { emit(c.id, 'refresh', { stats: stats(c, d.test), teams: teamStats(c, d.test) }); } catch { } };
   if (/^error$/i.test(String(b.Status || '').trim())) {
     const why = plainMsg(b.Message) || 'סירוב'; learnAmex(c, why);
     // never charged = no successful charge was ever recorded on this donation (whatever road counted it)
     const never = d.status === 'paid' && !/חויבה בהצלחה/.test(d.note || '') && String(b.IsFirstKevaTry ?? '1') !== '0';
-    if (never) { db.prepare("UPDATE donations SET status='failed', verified=0, note=? WHERE id=?").run(`✗ הוראת הקבע לא חויבה: ${why}. התרומה ירדה מהספירה. אם הכרטיס יעודכן בנדרים והחיוב יעבור, היא תחזור לבד.`, d.id); refresh(); }
-    else if (d.status === 'paid') db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(`⚠ הוראת הקבע בנדרים נתקלה בסירוב: ${why}. החיוב לא עבר – בדקו בנדרים פלוס.`, d.id);
+    // The organisation's decision: a refused standing order stays on the count, clearly marked that it must be charged again.
+    if (d.status === 'paid') db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(RECHARGE(why, never), d.id);
     return;
   }
   if (!String(b.TransactionId || '').trim()) return; // the "order was set up" notice of the institution Webhook: nothing was charged
   if (d.status === 'failed' && /^✗ הוראת הקבע/.test(d.note || '')) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); refresh(); }
   if (d.status === 'paid' || d.status === 'failed') db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (עסקה ${String(b.TransactionId).slice(0, 12)}${b.TransactionTime ? ', ' + String(b.TransactionTime).slice(0, 16) : ''}) ✓`, d.id);
 }
+try {
+  const back = db.prepare("SELECT id,campaign_id,note,test FROM donations WHERE provider='nedarim' AND monthly=1 AND status='failed' AND note LIKE '✗ הוראת הקבע לא חויבה%'").all();
+  for (const d of back) { const why = String(d.note).replace(/^✗ הוראת הקבע לא חויבה:\s*/, '').replace(/\.? התרומה ירדה מהספירה[\s\S]*$/, '').trim(); db.prepare("UPDATE donations SET status='paid', verified=0, note=?, paid_at=COALESCE(paid_at, datetime('now')) WHERE id=?").run(RECHARGE(why, true), d.id); console.log('standing order restored to the count, marked for a new charge', d.id); }
+} catch (e) { console.error('restore refused standing orders', e.message); }
 // Nedarim's list of standing orders, kept for four minutes: the report is limited to 20 calls an hour
 const KEVA_CACHE = new Map(); const KEVA_TTL = Math.max(200, +process.env.KEVA_TTL_MS || 240000);
 async function kevaList(c, cfg) { const hit = KEVA_CACHE.get(c.id); if (hit && Date.now() - hit.at < KEVA_TTL) return hit.k; const k = await providers.nedarim.fetchKeva({ cfg }); KEVA_CACHE.set(c.id, { at: Date.now(), k }); return k; }
@@ -2095,12 +2100,10 @@ async function reconcileNedarim(c) {
           const never = !(+x.Success > 0);
           if (d.status === 'failed') { if (!err && !off) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id); console.log('nedarim keva restored', d.id, d.ref); } continue; }
           if (err) learnAmex(c, err);
-          if (err && never) { // set up, never charged, and the card was refused: it was never a donation
-            hkBad++; db.prepare("UPDATE donations SET status='failed', verified=0, note=? WHERE id=?").run(`✗ הוראת הקבע לא חויבה: ${err.slice(0, 120)}. התרומה ירדה מהספירה. אם הכרטיס יעודכן בנדרים והחיוב יעבור, היא תחזור לבד.`, d.id);
-            try { emit(c.id, 'refresh', { stats: stats(c, d.test), teams: teamStats(c, d.test) }); } catch { }
-            console.log('nedarim keva failed first charge', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Enabled: x.Enabled, Success: x.Success, NextDate: x.NextDate })); continue;
+          if (err && never) { // set up, never charged, and the card was refused: stays counted, marked for a new charge
+            hkBad++; const w = RECHARGE(err, true); if (d.note !== w) { db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(w, d.id); console.log('nedarim keva needs a new charge', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Success: x.Success, NextDate: x.NextDate })); } continue;
           }
-          if (!err && !off && +x.Success > 0 && /^⏳ הוראת קבע הוקמה/.test(d.note || '')) { db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (${x.Success} חיובים עד כה) ✓`, d.id); continue; }
+          if (!err && !off && +x.Success > 0 && /^(⏳ הוראת קבע הוקמה|⚠ צריך לחייב מחדש)/.test(d.note || '')) { db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (${x.Success} חיובים עד כה) ✓`, d.id); continue; }
           const warn = err || off ? `⚠ הוראת הקבע בנדרים ${off ? 'אינה פעילה' : 'נתקלה בסירוב'}${err ? ': ' + err.slice(0, 120) : ''}. החיוב לא עבר – בדקו בנדרים פלוס.` : '';
           if (warn) { hkBad++; if (d.note !== warn) { db.prepare('UPDATE donations SET note=?, verified=0 WHERE id=?').run(warn, d.id); console.log('nedarim keva problem', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Enabled: x.Enabled, Success: x.Success, Itra: x.Itra, NextDate: x.NextDate })); } }
           else if (/^⚠ הוראת הקבע בנדרים/.test(d.note || '')) db.prepare('UPDATE donations SET note=?, verified=1 WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id);
