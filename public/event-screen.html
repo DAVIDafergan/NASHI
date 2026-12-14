@@ -1199,7 +1199,7 @@ function applySettings(s0){
   document.body.dataset.layout=s.layout;document.body.dataset.skin=s.skin==='gala'?'gala':((s.skin==='shtar'||royal)?'shtar':'');document.body.dataset.tone=royal?'dark':'';document.body.dataset.fill=(grand||s.skin==='gala')?'1':'';fitFrame();initSkin(s);document.body.dataset.popup=s.popupStyle;
   $('title').textContent=s.title;$('subtitle').textContent=s.subtitle;$('subtitle').hidden=!s.subtitle;
   const lg=$('logo');if(s.logo){lg.src=s.logo;lg.hidden=false}else lg.hidden=true;
-  const bg=$('bg');bg.innerHTML='';bg.classList.toggle('nomedia',!(s.bgImage||s.bgVideo));
+  const bg=$('bg');bg.innerHTML='';bg.classList.toggle('nomedia',!(s.bgImage||s.bgVideo));document.body.dataset.bgc=s.bgColor?'1':'';document.body.style.setProperty('--bgc',s.bgColor||'transparent');
   if(s.bgVideo){const v=document.createElement('video');v.src=s.bgVideo;v.autoplay=v.muted=v.loop=v.playsInline=true;bg.appendChild(v)}else if(s.bgImage){const im=document.createElement('img');im.src=s.bgImage;bg.appendChild(im)}
   {const sm=$('skMedia');if(sm){sm.innerHTML='';const has=!!(s.bgImage||s.bgVideo);document.body.dataset.media=has?'1':'';if(has){if(s.bgVideo){const v=document.createElement('video');v.src=s.bgVideo;v.autoplay=v.muted=v.loop=v.playsInline=true;sm.appendChild(v)}else{const im=document.createElement('img');im.src=s.bgImage;sm.appendChild(im)}}
     const pl=$('plaque');pl.classList.toggle('logo',!!s.logo);pl.style.setProperty('--logo',s.logo?`url(${s.logo})`:'none')}}
@@ -1489,6 +1489,13 @@ body[data-skin="gala"]:not([data-gv="hasidi"]) .g-center .feat,body[data-skin="g
 /* no logo: the words move up into the arch instead of leaving a hole */
 body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:24cqh!important}
 @container (max-aspect-ratio: 1/1){ body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:calc(var(--ch)*.26)!important} }
+/* ===== a plain background colour chosen in the design tab (replaces the style's own backdrop, keeps a soft depth) ===== */
+body[data-bgc="1"] .bg{background:var(--bgc)!important}
+body[data-bgc="1"] .bg::after{display:none!important}
+body[data-bgc="1"] #frame{background:var(--bgc)!important}
+body[data-bgc="1"] #frame::before{display:block!important;content:""!important;position:absolute;inset:0;background:radial-gradient(ellipse at 50% 38%,rgba(255,255,255,.09),transparent 58%,rgba(0,0,0,.3) 100%)!important}
+body[data-bgc="1"] #frame::after{display:none!important}
+body[data-bgc="1"] .sk-rays,body[data-bgc="1"] .sk-media{display:none!important}
 /* ===== gala: controls that follow the design tab ===== */
 body[data-skin="gala"] .g-center .ttl .gsub{display:block;font-style:normal;font-weight:600;font-size:2.5cqh;line-height:1.2;color:#f3e3b4;opacity:.92;margin-top:.3cqh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 body[data-skin="gala"][data-ga="1"] .g-center .ttl b{color:var(--gacc)!important;-webkit-text-fill-color:var(--gacc)!important;text-shadow:0 .2cqh .5cqh rgba(0,0,0,.55)!important}
