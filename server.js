@@ -1947,11 +1947,22 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
       const hk = db.prepare("SELECT * FROM donations WHERE provider='nedarim' AND monthly=1 AND test=0 AND ref IN (?,?) ORDER BY id DESC").get('HK' + kid, kid);
       if (hk) { res.send('OK'); console.log('nedarim keva update', hk.id, JSON.stringify(seen)); try { kevaUpdate(hk, b); } catch (e) { console.error('nedarim keva update', e.message); } return; }
     }
-    console.log('nedarim callback: no matching donation', JSON.stringify(seen));
-    // The institution's Webhook also reports charges that did not start on our pages (and repeats ours without Param). Nedarim treats any
-    // answer other than 2xx as a failure and e-mails the institution, so a notice from their own addresses is always acknowledged.
-    if (NED_IPS.has(ipOfReq(req))) return res.send('OK');
-    return res.status(404).send('no donation');
+    // The institution Webhook "a standing order was set up": no Param, so it is tied to a waiting donation of that institution
+    // by phone and monthly sum (a second road, in case the notice from the payment frame itself was lost).
+    if (kid && NED_IPS.has(ipOfReq(req)) && !String(b.TransactionId || '').trim() && !/^error$/i.test(String(b.Status || '').trim())) {
+      const ph = String(b.Phone || '').replace(/\D/g, '').slice(-9), per = Math.round(+b.Amount || 0), mosad = String(b.MosadNumber || b.Mosad || '').trim();
+      if (ph.length === 9 && per > 0 && mosad) for (const w of db.prepare("SELECT * FROM donations WHERE provider='nedarim' AND monthly=1 AND test=0 AND status='pending' AND created > datetime('now','-2 hours') ORDER BY id DESC").all()) {
+        const wc = db.prepare('SELECT * FROM campaigns WHERE id=?').get(w.campaign_id); if (!wc || String(PV_(wc.provider).mosadId || '').trim() !== mosad) continue;
+        if (String(w.phone || '').replace(/\D/g, '').slice(-9) !== ph || Math.abs(Math.round(w.amount / Math.max(1, w.installments || 1)) - per) > 1) continue;
+        res.send('OK'); markPaid(w.id, { ref: 'HK' + kid, meta: { verified: 0, hk: true, byWebhook: 1 }, amount: w.amount });
+        db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(`⏳ הוראת קבע הוקמה בנדרים (מזהה ${kid})${b.NextDate ? ', חיוב ראשון: ' + String(b.NextDate).slice(0, 20) : ''}. התקבל בעדכון המוסד; חברת האשראי עוד לא אישרה חיוב. אם החיוב הראשון ייכשל, התרומה תרד מהספירה לבד.`, w.id);
+        console.log('nedarim keva setup matched by institution notice', w.id, kid); return;
+      }
+    }
+    // Anything else that is not ours (a charge made elsewhere, a test send from Nedarim's settings screen) is acknowledged and left alone:
+    // Nedarim treats an answer other than 2xx as a failed delivery and e-mails the institution.
+    console.log('nedarim notice: not ours, acknowledged', JSON.stringify({ ...seen, sender: NED_IPS.has(ipOfReq(req)) ? 'nedarim' : ipOfReq(req) || 'unknown', signed: !!req.headers['x-nedarim-signature'] }));
+    return res.send('OK');
   }
   res.send('OK'); // answer Nedarim immediately; the work below is idempotent
   console.log('nedarim callback in', d.id, d.status, JSON.stringify(seen));
