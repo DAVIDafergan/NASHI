@@ -140,7 +140,7 @@ nav .btn{min-height:40px;padding:0 18px;font-size:14px}
 @media(max-width:860px){.feat{grid-template-columns:1fr}}
 /* steps */
 .dark{background:var(--ink);color:#f5f5f4;border-radius:28px;margin:0 16px;position:relative;overflow:hidden}
-.dark::before{content:"";position:absolute;inset:-30%;background:var(--grad);opacity:.18;filter:blur(90px)}
+.dark::before{content:"";position:absolute;inset:0;pointer-events:none;background:var(--grad);opacity:.18}
 .dark>*{position:relative}
 .dark .sub{color:#aeb2c2}.dark .lbl{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.15)}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px;counter-reset:s}
