@@ -1921,26 +1921,30 @@ app.post('/api/admin/billing/test', auth, adm, limit(10, 60000), async (_, res) 
 // re-read the transaction from Nedarim's own history before counting it. Anything short of that is logged, not counted.
 app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   const b = { ...req.query, ...req.body }; const r = providers.nedarim.callback(b);
+  // what arrived, without personal or card details, so a callback that is not counted can be explained afterwards
+  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId, donation: r.donationId };
   const d = r.donationId ? db.prepare('SELECT * FROM donations WHERE id=? AND token=?').get(r.donationId, String(r.token || '')) : null;
-  if (!d) return res.status(404).send('no donation');
+  if (!d) { console.log('nedarim callback: no matching donation', JSON.stringify(seen)); return res.status(404).send('no donation'); }
   res.send('OK'); // answer Nedarim immediately; the work below is idempotent
+  console.log('nedarim callback in', d.id, d.status, JSON.stringify(seen));
   if (d.status === 'paid') return;
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); const cfg = PV_(c.provider);
-  const log = (note, extra = {}) => db.prepare("UPDATE donations SET note=?, meta=? WHERE id=?").run(note, JSON.stringify({ ...r.meta, ...extra, at: new Date().toISOString() }).slice(0, 4000), d.id);
+  const log = (note, extra = {}) => { console.log('nedarim callback not counted', d.id, note); return db.prepare("UPDATE donations SET note=?, meta=? WHERE id=?").run(note, JSON.stringify({ ...r.meta, ...extra, at: new Date().toISOString() }).slice(0, 4000), d.id); };
   if (!r.paid) { db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); return log('נדרים: העסקה נדחתה (' + String(b.Status || '') + ')'); }
-  if (!r.ref) return log('⚠ התקבל אישור ללא מספר עסקה – לא נספר. בדקו בנדרים.');
+  const isHK = !!d.monthly || /^hk$/i.test(String(b.PaymentType || b.TransactionType || '')) || (!!b.KevaId && !b.TransactionId);
+  if (!r.ref && isHK) r.ref = String(b.HKId || b.HkId || b.KevaID || b.MasavId || b.ID || b.Id || '');
+  if (!r.ref && !isHK) return log('⚠ התקבל אישור ללא מספר עסקה – לא נספר. בדקו בנדרים.');
   if (r.mosad && cfg.mosadId && r.mosad !== String(cfg.mosadId)) return log('⚠ מספר מוסד לא תואם – לא נספר.');
   const perPay = d.installments > 1 ? d.amount / d.installments : d.amount; // Nedarim may report the per-installment amount
   const amtOk = !r.amount || Math.abs(r.amount - d.amount) <= 1 || Math.abs(r.amount - perPay) <= 1;
   if (!amtOk) return log(`⚠ סכום לא תואם (נדרים: ${r.amount}, בקשה: ${d.amount}) – לא נספר.`);
-  const isHK = !!d.monthly || String(b.PaymentType || '').toUpperCase() === 'HK' || (!!b.KevaId && !b.TransactionId);
   db.prepare('UPDATE donations SET ref=? WHERE id=? AND ref=\'\'').run(r.ref, d.id);
   console.log('nedarim callback', d.id, JSON.stringify({ Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Mosad: b.Mosad, PaymentType: b.PaymentType }));
   // STRICT: a one-time charge is counted only after we read it back from Nedarim's own history (ApiPassword).
   if (!cfg.apiPassword) return log('⏳ ממתין לאימות: חסר ApiPassword בהגדרות הסליקה. הוסיפו אותו ולחצו "סנכרון מול נדרים" – התרומה תאומת ותיספר.');
   if (isHK) {
     markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, hk: true }, amount: d.amount });
-    return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת קבע נרשמה בנדרים (מזהה ${r.ref}). החיובים החודשיים מתבצעים ומנוהלים בנדרים פלוס.`, d.id);
+    return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(r.ref ? `הוראת קבע נרשמה בנדרים (מזהה ${r.ref}). החיובים החודשיים מתבצעים ומנוהלים בנדרים פלוס.` : 'הוראת קבע אושרה בנדרים, אבל נדרים לא שלחו את מזהה ההוראה. כדאי לוודא אותה ברשימת הוראות הקבע בנדרים פלוס.', d.id);
   }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
