@@ -1919,10 +1919,11 @@ app.post('/api/admin/billing/test', auth, adm, limit(10, 60000), async (_, res) 
 // Nedarim Plus → our server. Trust model: the donation is matched by id+token, the amount must equal what the
 // donor asked for, Mosad (if sent) must be ours, a TransactionId is required, and when ApiPassword is set we
 // re-read the transaction from Nedarim's own history before counting it. Anything short of that is logged, not counted.
+const AMEX_RE = /אמריקן|אמקס|אמאקס|amex|american\s*express/i;
 app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   const b = { ...req.query, ...req.body }; const r = providers.nedarim.callback(b);
   // what arrived, without personal or card details, so a callback that is not counted can be explained afterwards
-  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId, donation: r.donationId };
+  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId || b.MosadNumber, Message: String(b.Message || '').slice(0, 200), donation: r.donationId };
   const d = r.donationId ? db.prepare('SELECT * FROM donations WHERE id=? AND token=?').get(r.donationId, String(r.token || '')) : null;
   if (!d) { console.log('nedarim callback: no matching donation', JSON.stringify(seen)); return res.status(404).send('no donation'); }
   res.send('OK'); // answer Nedarim immediately; the work below is idempotent
@@ -1930,7 +1931,12 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   if (d.status === 'paid') return;
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); const cfg = PV_(c.provider);
   const log = (note, extra = {}) => { console.log('nedarim callback not counted', d.id, note); return db.prepare("UPDATE donations SET note=?, meta=? WHERE id=?").run(note, JSON.stringify({ ...r.meta, ...extra, at: new Date().toISOString() }).slice(0, 4000), d.id); };
-  if (!r.paid) { db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); return log('נדרים: העסקה נדחתה (' + String(b.Status || '') + ')'); }
+  if (!r.paid) {
+    db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); const why = String(b.Message || '').trim().slice(0, 200);
+    // a card brand the organisation's terminal refuses: from now on the donors of this campaign are told before they type the card
+    if (AMEX_RE.test(why)) { const cs = J(c.settings); if (cs.noAmex === undefined) db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify({ ...cs, noAmex: true }), c.id); }
+    return log('נדרים: העסקה נדחתה' + (why ? ' – ' + why : ' (' + String(b.Status || '') + ')'));
+  }
   const isHK = !!d.monthly || /^hk$/i.test(String(b.PaymentType || b.TransactionType || '')) || (!!b.KevaId && !b.TransactionId);
   if (!r.ref && isHK) r.ref = String(b.HKId || b.HkId || b.KevaID || b.MasavId || b.ID || b.Id || '');
   if (!r.ref && !isHK) return log('⚠ התקבל אישור ללא מספר עסקה – לא נספר. בדקו בנדרים.');
