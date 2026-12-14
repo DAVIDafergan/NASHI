@@ -1122,7 +1122,7 @@ body[data-skin="gala"] .gc .p span{max-height:5cqh!important;max-width:60%!impor
   <canvas id="gDust"></canvas><div class="g-frame"></div>
   <div class="g-top"><div class="g-logo" id="gLogo"></div><div class="g-plaque"><small id="gLabel">עד כה התחייבו</small><b id="gTotal">0</b></div><div class="g-meter"><i id="gBar"></i></div></div>
   <div class="g-grid"><div class="g-col" id="gR"></div><div class="g-center" id="gC"></div><div class="g-col" id="gL"></div></div>
-  <div class="g-qr" id="gQr" hidden><img id="gQrImg" alt=""><b id="gQrT"></b></div><div class="g-qr" id="gQr" hidden><img id="gQrImg" alt=""><b id="gQrT"></b></div><div class="g-qr" id="gQr" hidden><img id="gQrImg" alt=""><b id="gQrT"></b></div><div class="g-foot"><div class="ticker" id="gTicker"></div></div>
+  <div class="g-qr" id="gQr" hidden><img id="gQrImg" alt=""><b id="gQrT"><i></i><span>סרקו</span><span>לתרומה</span><i></i></b></div><div class="g-foot"><div class="ticker" id="gTicker"></div></div>
 </div>
 <div class="stage">
   <header>
@@ -1209,7 +1209,7 @@ function applySettings(s0){
   $('clock').style.display=s.showClock?'':'none';
   $('listTitle').textContent=s.latestFirst?'התורמים האחרונים':'התורמים המובילים';
   const q=$('qr');if(s.showQr&&s.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);$('qrText').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
-  $('idle').textContent=s.idleMsg||'';{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=''}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=''}}}{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u;$('gQrT').textContent=''}}}
+  $('idle').textContent=s.idleMsg||'';{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u}}}
 }
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let shownTotal=0,anim=0;
@@ -1505,14 +1505,17 @@ body[data-skin="gala"]:not([data-gv="hasidi"]) .g-center{padding-top:calc(18cqh 
 body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:24cqh!important}
 @container (max-aspect-ratio: 1/1){ body[data-skin="gala"]:not([data-gv="hasidi"]) .gala:not(:has(#gLogo img)) .g-center{padding-top:calc(var(--ch)*.26)!important} }
 /* QR to the campaign page: a gold-framed plate that closes the side column */
-.g-qr{flex:none;display:flex;align-items:center;gap:1.6cqh;margin:.4cqh 1.2cqw 0;padding:1.1cqh 1.4cqh;border-radius:1.8cqh;background:linear-gradient(160deg,#17124a,#0a0828 70%);border:.3cqh solid #e3b94f;box-shadow:inset 0 0 0 .25cqh rgba(10,8,40,.9),inset 0 0 0 .4cqh rgba(240,210,122,.45),0 .8cqh 1.8cqh rgba(0,0,0,.5)}
+.g-qr{flex:none;align-self:center;display:flex;align-items:center;gap:1.8cqh;margin:.4cqh auto 0;padding:1.2cqh 1.9cqh 1.2cqh 1.2cqh;border-radius:1.8cqh;background:linear-gradient(160deg,#17124a,#0a0828 70%);border:.3cqh solid #e3b94f;box-shadow:inset 0 0 0 .25cqh rgba(10,8,40,.9),inset 0 0 0 .4cqh rgba(240,210,122,.45),0 .8cqh 1.8cqh rgba(0,0,0,.5);max-width:calc(100% - 1.2cqw)}
+[dir=rtl] .g-qr,.g-qr{padding-inline:1.9cqh 1.2cqh}
 .g-qr[hidden]{display:none}
-.g-qr img{flex:none;width:11.5cqh;height:11.5cqh;display:block;background:#fffaf0;border-radius:1cqh;padding:.7cqh;box-sizing:border-box}
-.g-qr b{flex:1;min-width:0;text-align:center;font-family:var(--fT,var(--fN,var(--gf))),"Heebo",serif;font-weight:700;font-size:3.1cqh;line-height:1.15;color:#ffe9a0;text-shadow:0 .25cqh .6cqh rgba(0,0,0,.6)}
-.g-qr b small{display:block;font-family:"Heebo",sans-serif;font-weight:500;font-size:1.7cqh;color:#d9cfae;margin-top:.5cqh;text-shadow:none}
-@container (min-aspect-ratio: 5/2){ .g-qr{margin-inline:25%;padding:1.4cqh 2cqh} .g-qr img{width:15cqh;height:15cqh} .g-qr b{font-size:4.4cqh} .g-qr b small{font-size:2.4cqh} }
-@container (max-aspect-ratio: 1/1){ .g-qr{margin-inline:.6cqw;gap:1.6cqw;padding:.6cqh 1.4cqw} .g-qr img{width:6.6cqh;height:6.6cqh;padding:.4cqh} .g-qr b{font-size:3.2cqw} .g-qr b small{font-size:1.9cqw} }
-.g-qr b:empty{display:none}.g-qr{align-self:center;margin-inline:auto!important;padding:1.1cqh!important}
+.g-qr img{flex:none;order:2;width:11.5cqh;height:11.5cqh;display:block;background:#fffaf0;border-radius:1cqh;padding:.7cqh;box-sizing:border-box}
+.g-qr b{order:1;flex:none;display:grid;justify-items:center;gap:.35cqh;font-family:var(--fT,var(--fN,var(--gf))),"Heebo",serif;font-weight:800;line-height:1.02;text-align:center;white-space:nowrap}
+.g-qr b span{font-size:3.5cqh;background:linear-gradient(180deg,#fff4c4 8%,#f0d27a 48%,#c9962f 96%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 .22cqh .3cqh rgba(0,0,0,.55))}
+.g-qr b span:first-of-type{font-size:2.5cqh;font-weight:600;letter-spacing:.12em}
+.g-qr b i{display:block;width:100%;height:.9cqh;background:linear-gradient(90deg,transparent,#e3b94f 30%,#e3b94f 70%,transparent) center/100% .16cqh no-repeat;position:relative}
+.g-qr b i::after{content:"";position:absolute;left:50%;top:50%;width:.8cqh;height:.8cqh;background:#f0d27a;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 .22cqh #0d0a30}
+@container (min-aspect-ratio: 5/2){ .g-qr{padding:1.4cqh 2.4cqh} .g-qr img{width:15cqh;height:15cqh} .g-qr b span{font-size:4.8cqh} .g-qr b span:first-of-type{font-size:3.3cqh} }
+@container (max-aspect-ratio: 1/1){ .g-qr{gap:1.8cqw;padding:.6cqh 1.6cqw} .g-qr img{width:6.6cqh;height:6.6cqh;padding:.4cqh} .g-qr b span{font-size:3.4cqw} .g-qr b span:first-of-type{font-size:2.4cqw} .g-qr b i{height:.9cqw} }
 /* own background (image or video) replaces the velvet, the gold frames stay on top */
 body[data-skin="gala"][data-media="1"]:not([data-gv="hasidi"]) .bg{display:block!important;position:absolute;inset:0;z-index:1}
 body[data-skin="gala"][data-media="1"]:not([data-gv="hasidi"]) #frame::before{display:none}
