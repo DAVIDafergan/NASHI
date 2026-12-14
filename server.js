@@ -1931,15 +1931,19 @@ const AMEX_RE = /אמריקן|אמקס|אמאקס|amex|american\s*express/i;
 // Nedarim Plus API document: callbacks leave from these two addresses only
 const NED_IPS = new Set(['18.196.146.117', '18.194.219.73']);
 // the address the hosting edge saw (X-Real-IP is written by the edge itself); both it and the proxy chain must agree
-const ipOfReq = req => { const a = String(req.ip || '').replace(/^::ffff:/, ''), real = String(req.headers['x-real-ip'] || '').trim().replace(/^::ffff:/, ''); return real && real !== a ? '' : a; };
+const ipOfReq = req => { const real = String(req.headers['x-real-ip'] || '').trim().replace(/^::ffff:/, ''); return real || String(req.ip || '').replace(/^::ffff:/, ''); };
 // GetHistoryJson / GetKevaJson are limited by Nedarim to 20 calls an hour; we stop ourselves at 16 so a busy evening never gets the institution blocked
 const NED_CALLS = new Map();
 const nedBudget = (cfg, action) => { const k = String(cfg.mosadId) + ':' + action, now = Date.now(), a = (NED_CALLS.get(k) || []).filter(t => now - t < 3600e3); if (a.length >= 16) { NED_CALLS.set(k, a); return false; } a.push(now); NED_CALLS.set(k, a); return true; };
 for (const [fn, action] of [['fetchHistory', 'GetHistoryJson'], ['fetchKeva', 'GetKevaJson']]) { const orig = providers.nedarim[fn]; providers.nedarim[fn] = async a => { if (!nedBudget(a.cfg, action)) throw new Error('מכסת הפניות לנדרים לשעה זו נוצלה, ננסה שוב מאוחר יותר'); return orig(a); }; }
 app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   const b = { ...req.query, ...req.body }; const r = providers.nedarim.callback(b);
+  // The institution Webhook ("transaction updates" / "standing order set up") has no Status field at all: it is sent on success only,
+  // and it carries Param1/Param2 of charges that started on our pages. A notice without Status is therefore a success when it names
+  // a transaction or a standing order - never a refusal (refusals always say Status: Error).
+  if (b.Status === undefined && b.status === undefined) r.paid = !!(String(b.TransactionId || '').trim() || String(b.KevaId || '').trim());
   // what arrived, without personal or card details, so a callback that is not counted can be explained afterwards
-  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId || b.MosadNumber, Message: String(b.Message || '').slice(0, 200), ID: b.ID, NextDate: b.NextDate, Month: b.Month, hasAuth: !!String(b.AuthorisationNumber || '').trim(), hasConfirmation: !!String(b.Confirmation || '').trim(), Brand: b.CompagnyCard, ErrorCode: b.ErrorCode, BackMessage: b.BackMessage, fromNedarim: NED_IPS.has(ipOfReq(req)), donation: r.donationId };
+  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId || b.MosadNumber, Message: String(b.Message || '').slice(0, 200), ID: b.ID, NextDate: b.NextDate, Month: b.Month, hasAuth: !!String(b.AuthorisationNumber || '').trim(), hasConfirmation: !!String(b.Confirmation || '').trim(), Brand: b.CompagnyCard, ErrorCode: b.ErrorCode, BackMessage: b.BackMessage, fromNedarim: NED_IPS.has(ipOfReq(req)), via: { real: String(req.headers['x-real-ip'] || ''), ip: String(req.ip || ''), xff: String(req.headers['x-forwarded-for'] || '').slice(0, 120) }, donation: r.donationId };
   const d = r.donationId ? db.prepare('SELECT * FROM donations WHERE id=? AND token=?').get(r.donationId, String(r.token || '')) : null;
   if (!d) {
     const kid = String(b.KevaId || '').replace(/\D/g, '');
