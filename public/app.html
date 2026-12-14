@@ -1367,6 +1367,40 @@ body.mx[data-pg=overview] #content{display:flex;flex-direction:column}body.mx[da
 @media(max-width:700px){.aurh{flex-wrap:wrap}.aurh>div{flex:1 1 55%}.aurh>.b{flex:1 1 100%;margin-top:6px}}
 .pmy{color:#15803d;font-weight:700}.pmn{color:#a8a29e}.pmp{font-size:13.5px;line-height:1.65;color:var(--mut);margin:12px 0 0}
 @media(max-width:600px){.pmh,.pmr{grid-template-columns:1.2fr 1fr 1fr;font-size:13px;gap:6px}.pzm{padding:16px}}
+
+/* ===== event control room (15/12) ===== */
+.evhd{display:grid;gap:14px;margin-bottom:14px}
+.evhd-n{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.evhd-n input{width:auto;flex:0 1 260px;font-weight:700;font-size:16px}.evhd-n input[type=date]{flex:0 0 160px;font-weight:400;font-size:14px}
+.evhd .evkpi{display:grid;grid-template-columns:1.4fr repeat(3,1fr);gap:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.evhd .evkpi>div{padding:14px 18px;display:grid;gap:2px;border-inline-start:1px solid var(--line)}.evhd .evkpi>div:first-child{border:0}
+.evhd .evkpi span{font-size:12.5px;color:var(--mut);font-weight:600}.evhd .evkpi b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}.evhd .evkpi .big b{font-size:30px;color:var(--ok)}.evhd .evkpi small{font-size:12px;color:var(--mut)}
+.evx{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:18px;align-items:start}
+.evx-pv{position:sticky;top:12px;order:2;display:grid;gap:10px}
+.evx-fr{position:relative;width:100%;aspect-ratio:16/9;background:#0b0f1a;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px -18px rgba(16,24,40,.6)}
+.evx-fr iframe{position:absolute;top:0;inset-inline-start:0;border:0;transform-origin:top right;pointer-events:none;background:#000}
+html[dir=ltr] .evx-fr iframe{transform-origin:top left}
+.evx-pva{display:flex;gap:8px;flex-wrap:wrap}.evx-pva .b{flex:1 1 auto;width:auto;justify-content:center}
+.evx-tip{margin:0;font-size:12.5px;color:var(--mut);line-height:1.5}
+.evx-set{display:grid;gap:8px;order:1}
+.evg{background:#fff;border:1px solid var(--line);border-radius:14px}
+.evg>summary,.evg>header{display:flex;align-items:baseline;gap:12px;padding:14px 16px;cursor:pointer;list-style:none}
+.evg>summary::-webkit-details-marker{display:none}
+.evg>summary b,.evg>header b{font-size:15px;flex:none}
+.evg>summary span,.evg>header span{color:var(--mut);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.evg>summary::after{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg);margin-inline-start:auto;align-self:center;transition:transform .15s}
+.evg[open]>summary::after{transform:rotate(-135deg)}
+.evg[open]>summary{border-bottom:1px solid var(--line)}
+.evg-b{display:grid;gap:12px;padding:14px 16px 16px}.evg-b>label{margin:0}
+.evg-2{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}.evg-2 input[type=color]{width:64px;height:44px;padding:4px}
+.evg-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.evg-row .b{width:auto}
+.evg-st{padding-bottom:12px}.evg-st>header{cursor:default}
+.evg-st .evsty{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;padding:0 16px}
+.evg-st .evs{padding:6px;border-radius:12px;gap:4px}.evg-st .evs b{font-size:13px}.evg-st .evs-f{border-radius:8px}
+.evg-st .evs small,.evg-st .evs .evs-l,.evg-st .evs i{display:none}
+.evg-st .evs.on{outline:2px solid var(--p);outline-offset:0}
+.evg .evbgc{border:0;padding:0;background:none}
+.evg-del{display:flex;justify-content:flex-start;padding-top:6px}.evg-del .b{width:auto;color:#b91c1c;background:none;border-color:transparent}
+@media(max-width:980px){.evx{grid-template-columns:minmax(0,1fr)}.evx-pv{position:static;order:0}.evhd .evkpi{grid-template-columns:1fr 1fr}.evhd .evkpi>div:nth-child(3){border-inline-start:0}.evhd .evkpi>div:nth-child(n+3){border-top:1px solid var(--line)}}
 </style>
 </head>
 <body>
@@ -2780,12 +2814,11 @@ pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id==
     $$('[data-ev]').forEach(a=>a.onclick=ev=>{ev.preventDefault();EVS.id=+a.dataset.ev;EVS.sub='screen';pages.c_event();scrollTo(0,0)});return}
   const e=EVS.e=await evApi('/'+EVS.id);const s=e.settings;
   const pl=e.pledges.filter(p=>p.status!=='cancelled');const plSum=pl.reduce((a,p)=>a+p.amount,0);const paidSum=pl.filter(p=>p.status==='paid').reduce((a,p)=>a+p.amount,0);
-  setTop(e.name,'',`<a class="b" href="/api/campaigns/${C.id}/events/${e.id}/pledges.xlsx">ייצוא לאקסל</a><button class="b" id="evDup">שכפול</button><a class="b p" href="${evUrl(e)}" target="_blank">פתיחת המסך ↗</a>`,`<a href="#" id="evBack">כל האירועים</a> · ${esc(C.title)}`);
-  const tabs=[['screen','מסך ועיצוב'],['pledges',`🙋 מתחייבים <i class="bd">${pl.length}</i>`],['send','שליחת הודעות'],['live','שליטה בזמן האירוע']];
+  setTop(e.name,'',`<a class="b" href="/api/campaigns/${C.id}/events/${e.id}/pledges.xlsx">אקסל</a><button class="b" id="evDup">שכפול</button><a class="b p" href="${evUrl(e)}" target="_blank">פתיחת המסך</a>`,`<a href="#" id="evBack">כל האירועים</a> · ${esc(C.title)}`);
+  const tabs=[['screen','המסך'],['pledges',`מתחייבים <i class="bd">${pl.length}</i>`],['live','שליטה חיה'],['send','הודעות']];
   $('#content').innerHTML=`
-  <div class="card evtop"><div class="evt-m"><div class="evt-n"><input id="evName" value="${esc(e.name)}" aria-label="שם האירוע"><input id="evAt" type="date" value="${esc(e.at||'')}" aria-label="תאריך"><span class="evlive ${e.screens?'on':''}">${e.screens?`● ${e.screens} מסכים מחוברים`:'○ אין מסך מחובר'}</span></div>
-    <div class="evkpi"><div><span>על המסך</span><b>${cur}${fmt(e.total)}</b></div><div><span>התחייבויות</span><b>${cur}${fmt(plSum)}</b><small>${pl.length}</small></div><div><span>מתוכן שולם</span><b>${cur}${fmt(paidSum)}</b><small>${plSum?Math.round(paidSum/plSum*100):0}%</small></div><div><span>תרומות מהאתר באירוע</span><b>${cur}${fmt(e.liveSum)}</b><small>${e.liveCount}</small></div></div></div>
-    <div class="evt-a"><div class="copy"><span>${evUrl(e)}</span><button class="b s" onclick="navigator.clipboard.writeText('${evUrl(e)}');toast('הקישור למסך הועתק')">העתק</button></div><div class="row"><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(evUrl(e))}">QR למסך</a></div><small class="muted">פותחים את הקישור בטלוויזיה, במקרן או במחשב שמחובר למסך, ולוחצים פעם אחת על המסך כדי להפעיל צליל.</small></div></div>
+  <div class="evhd"><div class="evhd-n"><input id="evName" value="${esc(e.name)}" aria-label="שם האירוע"><input id="evAt" type="date" value="${esc(e.at||'')}" aria-label="תאריך"><span class="evlive ${e.screens?'on':''}">${e.screens?`● ${e.screens} מסכים מחוברים`:'○ אין מסך מחובר'}</span></div>
+    <div class="evkpi"><div class="big"><span>על המסך</span><b>${cur}${fmt(e.total)}</b></div><div><span>התחייבויות</span><b>${cur}${fmt(plSum)}</b><small>${pl.length} מתחייבים</small></div><div><span>מתוכן שולם</span><b>${cur}${fmt(paidSum)}</b><small>${plSum?Math.round(paidSum/plSum*100):0}%</small></div><div><span>מהאתר בזמן האירוע</span><b>${cur}${fmt(e.liveSum)}</b><small>${e.liveCount} תרומות</small></div></div></div>
   <div class="seg mv evtabs">${tabs.map(([k,l])=>`<a href="#" data-s="${k}" class="${k===EVS.sub?'on':''}">${l}</a>`).join('')}</div>
   <div id="evBody"></div>`;
   $('#evBack').onclick=ev=>{ev.preventDefault();EVS.id=null;pages.c_event()};
@@ -2794,44 +2827,55 @@ pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id==
   $('#evName').onchange=async()=>{await evApi('/'+e.id,{method:'PUT',body:{name:$('#evName').value}});$('#pgTitle').firstChild.textContent=$('#evName').value;toast('נשמר')};
   $('#evAt').onchange=async()=>{await evApi('/'+e.id,{method:'PUT',body:{at:$('#evAt').value}});toast('נשמר')};
   evSub()};
-const evSave=async(b,msg='נשמר – המסך מתעדכן')=>{await evApi('/'+EVS.e.id,{method:'PUT',body:b});Object.assign(EVS.e.settings,b);toast(msg)};
+const evSave=async(b,msg='נשמר – המסך מתעדכן')=>{await evApi('/'+EVS.e.id,{method:'PUT',body:b});Object.assign(EVS.e.settings,b);toast(msg);if(window._evPvReload&&$('#evPv'))window._evPvReload()};
 function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evBody');
   if(EVS.sub==='screen'){const st=EVSTY.some(x=>x[0]===s.style)?s.style:'stage';
-    B.innerHTML=`<div class="card"><h3>בחרו עיצוב למסך</h3><p class="small muted">כל עיצוב מוצג עם הלוגו והפרטים של הקמפיין. לחיצה על עיצוב מחליפה אותו מיד גם במסך שכבר פתוח באירוע.</p>
-      <div class="evsty">${EVSTY.map(([k,t,d])=>`<button class="evs ${k===st?'on':''}" data-st="${k}"><div class="evs-f"><img src="/ev/prev/${k}.webp" alt="" loading="lazy"></div><b>${t}</b><small>${d}</small><a class="evs-l" href="/e/${e.key}?style=${k}&preview=1" target="_blank" onclick="event.stopPropagation()">תצוגה עם הנתונים שלכם ↗</a>${k===st?'<i>✓ נבחר</i>':''}</button>`).join('')}</div></div>
-    <div class="grid g2" style="margin-top:14px">
-      <div class="card"><h3>מדיה למסך</h3><div class="grid">
-        <label>רקע<select id="evBg"><option value="style">הרקע של העיצוב (מומלץ)</option><option value="campaign">התמונה הראשית של הקמפיין</option><option value="own">תמונה או וידאו רק למסכים</option><option value="color">צבע אחיד שאני בוחר</option></select></label>
-        <div id="evBgCol" class="evbgc"><b>צבע הרקע של המסך</b><div class="small muted">בוחרים צבע אחד, או שני צבעים שמשתלבים זה בזה, והמסך מתעדכן מיד עם הבחירה. המסגרות, הכיתוב והסכומים נשארים. מסך שנפתח לפני העדכון האחרון של המערכת צריך רענון אחד (F5) כדי להתחיל להציג צבע.</div>
+    const stN=(EVSTY.find(x=>x[0]===st)||EVSTY[0])[1],bgN={style:'הרקע של העיצוב',campaign:'תמונת הקמפיין',own:'מדיה משלכם',color:s.bgColor2?'שני צבעים':'צבע אחיד'}[s.bg||'style'],resN=(EVASP.find(x=>x[0]===evResParse(s.res).a)||EVASP[0])[1].replace(/\s*\(.*\)/,'');
+    const on=(v,t,f)=>v?t:f,goalV=+s.goal||+C.goal||0;
+    B.innerHTML=`<div class="evx">
+      <div class="evx-pv"><div class="evx-fr" id="evFr"><iframe id="evPv" title="תצוגה חיה של המסך" src="/e/${e.key}?preview=1" tabindex="-1"></iframe></div>
+        <div class="evx-pva"><a class="b p" href="${evUrl(e)}" target="_blank">פתיחת המסך</a><button class="b" type="button" onclick="navigator.clipboard.writeText('${evUrl(e)}');toast('הקישור למסך הועתק')">העתקת קישור</button><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(evUrl(e))}">QR</a></div>
+        <p class="evx-tip">פותחים את הקישור במחשב שמחובר למסך ולוחצים עליו פעם אחת להפעלת צליל. כל שינוי כאן מגיע למסך תוך שניות.</p></div>
+      <div class="evx-set">
+        <section class="evg evg-st"><header><b>עיצוב</b><span>${stN}</span></header>
+          <div class="evsty">${EVSTY.map(([k,t,d])=>`<button class="evs ${k===st?'on':''}" data-st="${k}" title="${esc(d)}"><div class="evs-f"><img src="/ev/prev/${k}.webp" alt="" loading="lazy"></div><b>${t}</b></button>`).join('')}</div></section>
+        <details class="evg"><summary><b>טקסטים על המסך</b><span>${esc(s.title||C.title)}</span></summary><div class="evg-b">
+          <label>כותרת<input id="evTitle" value="${esc(s.title||'')}" placeholder="${esc(C.title)}"></label>
+          <label>כותרת משנה<input id="evSub" value="${esc(s.subtitle??'')}" placeholder="${esc(C.subtitle||'')}"></label>
+          <label>פס רץ בתחתית<input id="evTick" value="${esc(s.ticker||'')}" placeholder="תודה לכל התורמים! · ${esc(C.title)}"></label>
+          <div class="evg-2"><label style="flex:1">פונט<select id="evFont">${EVFONT.map(([v,l])=>`<option value="${v}" ${(s.font||'')===v?'selected':''}>${l}</option>`).join('')}</select></label><label>צבע הדגשה<input id="evAcc" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:(C.color||'#7c5cff'))}" style="width:64px;height:44px;padding:4px"></label></div></div></details>
+        <details class="evg"><summary><b>רקע</b><span>${bgN}</span></summary><div class="evg-b">
+          <label>רקע<select id="evBg"><option value="style">הרקע של העיצוב (מומלץ)</option><option value="campaign">התמונה הראשית של הקמפיין</option><option value="own">תמונה או וידאו רק למסכים</option><option value="color">צבע אחיד שאני בוחר</option></select></label>
+          <div id="evBgCol" class="evbgc">
           <div class="evbgc-r"><label>צבע ראשון<input id="evBgC" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(s.bgColor||'')?s.bgColor:'#0b1d3a')}"></label><label class="ck" style="margin:0"><input type="checkbox" id="evBg2On" ${s.bgColor2?'checked':''}><span>לשלב צבע שני</span></label><label id="evBgC2L" ${s.bgColor2?'':'hidden'}>צבע שני<input id="evBgC2" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(s.bgColor2||'')?s.bgColor2:'#3b0a0a')}"></label><div class="evbgc-pv" id="evBgPv" aria-hidden="true"></div></div>
           <div class="evbgc-q">${[['#0b1d3a',''],['#000000',''],['#3b0a0a',''],['#0a2a1c',''],['#0b1d3a','#3b0a5a'],['#3b0a0a','#0b1d3a'],['#000000','#3a2a00'],['#0a2a1c','#0b1d3a']].map(([a,b])=>`<button type="button" data-bgc="${a}" data-bgc2="${b}" aria-label="${b?'שילוב '+a+' ו-'+b:a}" style="background:${b?`linear-gradient(135deg,${a},${b})`:a}"></button>`).join('')}</div>
           <div class="row" style="gap:8px;flex-wrap:wrap;margin:0"><button type="button" class="b p" id="evBgGo">החלת הצבע על המסך</button>${s.bg==='color'?`<button type="button" class="b s" id="evBgOff">חזרה לרקע של העיצוב</button><span class="small" style="color:#15803d;align-self:center">● צבע הרקע פעיל עכשיו</span>`:''}</div></div>
-        <div id="evBgOwn" ${s.bg==='own'?'':'hidden'}><label>תמונה או וידאו לרקע<div class="up"><input type="file" accept="image/*,video/*" id="evBgF">${s.bgVideo?'🎬 וידאו הועלה – לחצו להחלפה':s.bgImage?`<img src="${esc(s.bgImage)}">`:'לחצו להעלאה (מומלץ 1920×1080)'}</div></label></div>
-        <label>לוגו על המסך<div class="up"><input type="file" accept="image/*" id="evLogoF">${s.logo?`<img src="${esc(s.logo)}">`:C.logo?`<img src="${esc(C.logo)}"><small>הלוגו של הקמפיין · לחצו להחלפה למסכים בלבד</small>`:'לחצו להעלאת לוגו (PNG שקוף עדיף)'}</div></label>
+          <div id="evBgOwn" ${s.bg==='own'?'':'hidden'}><label>תמונה או וידאו לרקע<div class="up"><input type="file" accept="image/*,video/*" id="evBgF">${s.bgVideo?'🎬 וידאו הועלה – לחצו להחלפה':s.bgImage?`<img src="${esc(s.bgImage)}">`:'לחצו להעלאה (מומלץ 1920×1080)'}</div></label></div></div></details>
+        <details class="evg"><summary><b>לוגו</b><span>${on(s.logoShow!==false,(EVLS.find(x=>Math.abs(x[0]-(+s.logoScale||1))<.05)||EVLS[1])[1],'מוסתר')}</span></summary><div class="evg-b">
+          <label>לוגו על המסך<div class="up"><input type="file" accept="image/*" id="evLogoF">${s.logo?`<img src="${esc(s.logo)}">`:C.logo?`<img src="${esc(C.logo)}"><small>הלוגו של הקמפיין · לחצו להחלפה למסכים בלבד</small>`:'לחצו להעלאת לוגו (PNG שקוף עדיף)'}</div></label>
         ${s.logo?`<button class="b s" id="evLogoX" style="justify-self:start">חזרה ללוגו של הקמפיין</button>`:''}
         <div><div class="small muted" style="margin-bottom:8px">גודל הלוגו</div><div class="dchips" id="evLs">${EVLS.map(([v,l])=>`<button type="button" class="dchip ${Math.abs((+s.logoScale||1)-v)<.05?'on':''}" data-v="${v}">${l}</button>`).join('')}</div></div>
-        <label class="ck"><input type="checkbox" id="evLgOn" ${s.logoShow===false?'':'checked'}> להציג לוגו על המסך</label>
-      </div></div>
-      <div class="card"><h3>גודל מסך וטקסטים</h3><div class="grid">
-        <label>כותרת על המסך<input id="evTitle" value="${esc(s.title||'')}" placeholder="${esc(C.title)}"></label>
-        <label>כותרת משנה<input id="evSub" value="${esc(s.subtitle??'')}" placeholder="${esc(C.subtitle||'')}"></label>
-        <label>פס רץ בתחתית<input id="evTick" value="${esc(s.ticker||'')}" placeholder="תודה לכל התורמים! · ${esc(C.title)}"></label>
-        ${(()=>{const R=evResParse(s.res);return `<div class="row"><label style="flex:1">צורת המסך<select id="evAsp">${EVASP.map(([v,l])=>`<option value="${v}" ${R.a===v?'selected':''}>${l}</option>`).join('')}</select></label><label style="flex:1" id="evQL" ${R.a==='auto'||R.a==='custom'?'hidden':''}>רזולוציה<select id="evQ">${EVQ.map(([v,l])=>`<option value="${v}" ${R.q===v?'selected':''}>${l}</option>`).join('')}</select></label><label id="evResC" style="flex:1" ${R.a==='custom'?'':'hidden'}>רוחב×גובה בפיקסלים<input id="evResV" dir="ltr" placeholder="1920x1080" value="${esc(R.c||'')}"></label></div><div class="small muted" id="evResN">${R.a==='auto'?'המסך ימלא כל תצוגה שבה הוא נפתח.':'המסך ייבנה בגודל '+esc((s.res||'').replace('x',' × '))+' פיקסלים, ויותאם לתצוגה בלי לחתוך.'}</div>`})()}
-        <div class="row"><label style="flex:1">פונט<select id="evFont">${EVFONT.map(([v,l])=>`<option value="${v}" ${(s.font||'')===v?'selected':''}>${l}</option>`).join('')}</select></label><label style="flex:none">צבע<input id="evAcc" type="color" value="${esc(/^#[0-9a-f]{6}$/i.test(s.accent||'')?s.accent:(C.color||'#7c5cff'))}" style="width:64px;height:44px;padding:4px"></label></div>
-        <div class="row"><label style="flex:1">יעד על המסך (${cur})<input id="evGoal" type="number" value="${s.goal||''}" placeholder="${fmt(C.goal)}"></label><label style="flex:1">צליל לתרומה<select id="evSnd">${Object.entries(EVSND).map(([k,l])=>`<option value="${k}" ${(s.sound||'chime')===k?'selected':''}>${l}</option>`).join('')}</select></label></div>
-        <label>תרומה גדולה מעל (${cur}) – מקבלת אפקט מיוחד<input id="evBig" type="number" value="${s.bigThreshold||1000}"></label>
-        <label class="ck"><input type="checkbox" id="evAmt" ${s.showAmount!==false?'checked':''}><span>להציג סכומים על המסך</span></label>
-        <label class="ck"><input type="checkbox" id="evConf" ${s.confetti!==false?'checked':''}><span>קונפטי על כל תרומה</span></label>
-        <label class="ck"><input type="checkbox" id="evQr" ${s.showQr!==false?'checked':''}><span>קוד QR לתרומה על המסך</span></label>
-      </div></div>
-      <div class="card" style="grid-column:1/-1"><h3>חיבור לקמפיין</h3><div class="grid">
-        <label class="ck"><input type="checkbox" id="evLive" ${s.live!==false?'checked':''}><span><b>להציג על המסך תרומות שנכנסות לקמפיין בזמן האירוע</b><small class="muted" style="display:block">כל מי שתורם בדף הקמפיין קופץ על המסך בזמן אמת. נספרות רק תרומות מרגע פתיחת האירוע.</small></span></label>
-        <label class="ck"><input type="checkbox" id="evAdd" ${s.addCampaign?'checked':''}><span><b>להוסיף לסכום על המסך את כל מה שכבר גויס בקמפיין</b><small class="muted" style="display:block">כבוי: המסך מציג רק את מה שהתחייבו ותרמו באירוע.</small></span></label>
-        <div class="row"><button class="b s" id="evReset">לספור תרומות מהאתר מעכשיו</button><span class="small muted">נספרות תרומות מ-${esc(dt(e.live_from))}</span></div>
-        <div class="hint">ההתחייבויות מופיעות רק על המסך ולא מתווספות לסכום שבדף הקמפיין.</div>
-      </div></div>
-    </div>
-    <div class="row" style="margin-top:14px;justify-content:space-between"><span></span><button class="b" style="color:#b91c1c" id="evDel">מחיקת האירוע</button></div>`;
+        <label class="ck"><input type="checkbox" id="evLgOn" ${s.logoShow===false?'':'checked'}> להציג לוגו על המסך</label></div></details>
+        <details class="evg"><summary><b>יעד וסכומים</b><span>${goalV?'יעד '+cur+fmt(goalV):'בלי יעד'} · ${on(s.showAmount!==false,'סכומים גלויים','בלי סכומים')}</span></summary><div class="evg-b">
+          <label>יעד על המסך (${cur})<input id="evGoal" type="number" value="${s.goal||''}" placeholder="${fmt(C.goal)}"></label>
+          <label>תרומה גדולה מעל (${cur})<input id="evBig" type="number" value="${s.bigThreshold||1000}"></label>
+          <label class="ck"><input type="checkbox" id="evAmt" ${s.showAmount!==false?'checked':''}><span>להציג סכומים של תורמים</span></label></div></details>
+        <details class="evg"><summary><b>צליל ואפקטים</b><span>${EVSND[s.sound||'chime']} · ${on(s.confetti!==false,'קונפטי','בלי קונפטי')} · ${on(s.showQr!==false,'QR','בלי QR')}</span></summary><div class="evg-b">
+          <label>צליל לתרומה<select id="evSnd">${Object.entries(EVSND).map(([k,l])=>`<option value="${k}" ${(s.sound||'chime')===k?'selected':''}>${l}</option>`).join('')}</select></label>
+          <label class="ck"><input type="checkbox" id="evConf" ${s.confetti!==false?'checked':''}><span>קונפטי על כל תרומה</span></label>
+          <label class="ck"><input type="checkbox" id="evQr" ${s.showQr!==false?'checked':''}><span>קוד QR לתרומה על המסך</span></label></div></details>
+        <details class="evg"><summary><b>גודל המסך</b><span>${esc(resN)}</span></summary><div class="evg-b">
+          ${(()=>{const R=evResParse(s.res);return `<div class="row"><label style="flex:1">צורת המסך<select id="evAsp">${EVASP.map(([v,l])=>`<option value="${v}" ${R.a===v?'selected':''}>${l}</option>`).join('')}</select></label><label style="flex:1" id="evQL" ${R.a==='auto'||R.a==='custom'?'hidden':''}>רזולוציה<select id="evQ">${EVQ.map(([v,l])=>`<option value="${v}" ${R.q===v?'selected':''}>${l}</option>`).join('')}</select></label><label id="evResC" style="flex:1" ${R.a==='custom'?'':'hidden'}>רוחב×גובה בפיקסלים<input id="evResV" dir="ltr" placeholder="1920x1080" value="${esc(R.c||'')}"></label></div><div class="small muted" id="evResN">${R.a==='auto'?'המסך ימלא כל תצוגה שבה הוא נפתח.':'המסך ייבנה בגודל '+esc((s.res||'').replace('x',' × '))+' פיקסלים, ויותאם לתצוגה בלי לחתוך.'}</div>`})()}</div></details>
+        <details class="evg"><summary><b>תרומות מהאתר</b><span>${on(s.live!==false,'קופצות על המסך','לא מוצגות')}${s.addCampaign?' · כולל כל הקמפיין':''}</span></summary><div class="evg-b">
+          <label class="ck"><input type="checkbox" id="evLive" ${s.live!==false?'checked':''}><span>להקפיץ על המסך תרומות שנכנסות לקמפיין בזמן האירוע</span></label>
+          <label class="ck"><input type="checkbox" id="evAdd" ${s.addCampaign?'checked':''}><span>להוסיף לסכום את כל מה שכבר גויס בקמפיין</span></label>
+          <div class="evg-row"><button class="b s" id="evReset">לספור מעכשיו</button><span class="small muted">נספרות תרומות מ-${esc(dt(e.live_from))}</span></div></div></details>
+        <div class="evg-del"><button class="b" id="evDel">מחיקת האירוע</button></div>
+      </div></div>`;
+    {const fr=$('#evFr'),pv=$('#evPv');const fit=()=>{if(!fr||!pv)return;const R=evResParse(EVS.e.settings.res),r=R.a==='auto'?'1920x1080':(R.c||evResMake(R.a,R.q)),[w,h]=r.split('x').map(Number),W=fr.clientWidth;pv.style.width=w+'px';pv.style.height=h+'px';pv.style.transform=`scale(${W/w})`;fr.style.height=Math.round(W*h/w)+'px'};fit();
+      if(window._evRo)window._evRo.disconnect();window._evRo=new ResizeObserver(fit);window._evRo.observe(fr);
+      window._evPvReload=()=>{clearTimeout(window._evPvT);window._evPvT=setTimeout(()=>{const f=$('#evPv');if(f){fit();f.src=f.src.split('#')[0]}},350)}}
+    $$('.evg').forEach((d,i)=>{d.ontoggle=()=>{try{const o=JSON.parse(localStorage.getItem('gv_evg')||'{}');o[i]=d.open;localStorage.setItem('gv_evg',JSON.stringify(o))}catch{}};try{const o=JSON.parse(localStorage.getItem('gv_evg')||'{}');if(o[i])d.open=true}catch{}});
     $$('.evs').forEach(b=>b.onclick=async()=>{await evSave({style:b.dataset.st},'העיצוב הוחלף');evSub()});
     $('#evBg').value=s.bg||'style';$('#evBg').onchange=async()=>{const v=$('#evBg').value;if(v==='color')return bgApply();await evSave({bg:v});evSub()};
     const bgVal=()=>({bg:'color',bgColor:$('#evBgC').value,bgColor2:$('#evBg2On').checked?$('#evBgC2').value:''}),bgPv=()=>{const v=bgVal();$('#evBgPv').style.background=v.bgColor2?`linear-gradient(135deg,${v.bgColor},${v.bgColor2})`:v.bgColor;$('#evBgC2L').hidden=!$('#evBg2On').checked};
