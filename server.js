@@ -2244,24 +2244,35 @@ app.post('/api/admin/msg/test', auth, adm, limit(8, 600000), async (req, res) =>
 app.get('/api/msg-channels', auth, (_, res) => { const m = getKV('msg'); res.json({ sms: !!(m.sms && m.sms.type), wa: !!(m.wa && m.wa.type) }); });
 app.get('/api/me/sms', auth, (req, res) => { const u = db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id); const c = J(u.sms); res.json({ ...c, token: c.token ? '••••' : '' }); });
 app.put('/api/me/sms', auth, (req, res) => { const b = req.body || {}; const cur = J(db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id).sms); const next = { type: b.type || '', sid: b.sid || '', token: b.token && b.token !== '••••' ? b.token : cur.token || '', from: b.from || '', url: b.url || '', method: b.method || 'GET', intl: !!b.intl }; db.prepare('UPDATE users SET sms=? WHERE id=?').run(JSON.stringify(next), req.user.id); res.json({ ok: true }); });
+const MSG_TESTS = new Map(); const msgTestGate = uid => { const now = Date.now(), a = (MSG_TESTS.get(uid) || []).filter(t => now - t < 600000); if (a.length >= 8) return false; a.push(now); MSG_TESTS.set(uid, a); return true; };
 app.get('/api/campaigns/:id/recipients', auth, own, (req, res) => res.json(recipients(req.c, req.query.audience, req.query.channel === 'email', { ids: req.query.ids }).map(r => ({ ...r, text: fill(req.query.text || '', r, req.c, base(req)) }))));
 app.get('/api/campaigns/:id/messages', auth, own, (req, res) => res.json(db.prepare('SELECT * FROM messages WHERE campaign_id=? ORDER BY id DESC LIMIT 50').all(req.c.id)));
 app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
   const b = req.body || {}; const text = String(b.text || '').trim().slice(0, 600); if (!text && b.channel !== 'email') return bad(res, 'טקסט');
+  // a test goes to the sender only, written to the first person on the list (or a sample), so he sees exactly what they will get
+  const test = !!b.test, SAMPLE = { name: 'ישראל ישראלי', amount: 180, link: '/c/' + req.c.slug };
+  if (test && !msgTestGate(req.user.id)) return bad(res, 'נשלחו הרבה בדיקות ברצף, נסו שוב בעוד כמה דקות', 429);
   if (b.channel === 'email') {
     if (!chOn(req.c, 'email')) return bad(res, mail.enabled() ? 'שליחת מיילים לא פתוחה לקמפיין הזה – פנו אלינו' : 'שליחת מייל עדיין לא מופעלת במערכת');
-    const list = recipients(req.c, b.audience, true, { ids: b.ids }); if (!list.length) return bad(res, 'אין נמענים עם אימייל'); if (list.length > 2000) return bad(res, 'עד 2000 נמענים בשליחה אחת');
+    const list = recipients(req.c, b.audience, true, { ids: b.ids });
+    const remind = ['unfinished', 'selected', 'pending'].includes(b.audience) && text;
+    const mkMail = r => remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`) } : renderMail(req.c, b.kind || 'update', r, base(req));
+    if (test) { if (!mail.enabled()) return bad(res, 'שליחת מייל עדיין לא מופעלת במערכת'); const r = { ...(list[0] || SAMPLE) }, { subject, html } = mkMail(r); const o = await mail.send({ to: req.user.email, subject: '[בדיקה] ' + subject, html }); return res.json({ ok: o.ok, test: true, to: req.user.email, as: r.name || '' }); }
+    if (!list.length) return bad(res, 'אין נמענים עם אימייל'); if (list.length > 2000) return bad(res, 'עד 2000 נמענים בשליחה אחת');
     { const ms = mailState(req.c); if (list.length > ms.left) return bad(res, `הקמפיין הגיע לתקרת המיילים (${ms.cap.toLocaleString('he-IL')} לקמפיין, נשארו ${ms.left.toLocaleString('he-IL')}). פנו אלינו להגדלה`); }
     const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(?,?,?,?,?,?)').run(req.c.id, req.user.id, 'email', b.audience || 'donors', text, list.length);
     ev(req, 'message.send', { cid: req.c.id, msg: `אימייל ל-${list.length} נמענים · ${req.c.title}` });
     res.json({ ok: true, queued: list.length });
     let sent = 0, failed = 0; const owner = db.prepare('SELECT email FROM users WHERE id=?').get(req.user.id) || {};
-    const remind = ['unfinished', 'selected', 'pending'].includes(b.audience) && text;
-    for (const r of list) { try { const { subject, html } = remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`) } : renderMail(req.c, b.kind || 'update', r, base(req)); const o = await mailFor(req.c, { to: r.email, subject, html, replyTo: owner.email }); if (o.ok) { sent++; if (remind) markReminded(req.c, [r]); } else failed++; } catch { failed++; } await new Promise(x => setTimeout(x, 120)); }
+    for (const r of list) { try { const { subject, html } = mkMail(r); const o = await mailFor(req.c, { to: r.email, subject, html, replyTo: owner.email }); if (o.ok) { sent++; if (remind) markReminded(req.c, [r]); } else failed++; } catch { failed++; } await new Promise(x => setTimeout(x, 120)); }
     return db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   }
-  const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length) return bad(res, 'אין נמענים');
+  const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length && !test) return bad(res, 'אין נמענים');
   const ch = b.channel === 'wa' ? 'wa' : 'sms'; const cfg = (getKV('msg')[ch]) || {}; if (!chAllowed(req.c, ch)) return bad(res, (ch === 'wa' ? 'וואטסאפ אוטומטי' : 'SMS') + ' לא פתוח לקמפיין הזה – פנו אלינו להפעלה'); if (!cfg.type) return bad(res, ch === 'wa' ? 'שליחת וואטסאפ אוטומטית עדיין לא הופעלה במערכת' : 'שליחת SMS עדיין לא הופעלה במערכת');
+  if (test) { const ph = String(b.testPhone || '').replace(/\D/g, ''); if (ph.length < 9 || ph.length > 13) return bad(res, 'נא להזין מספר טלפון לבדיקה');
+    const r = list[0] || SAMPLE, t = fill(text, r, req.c, base(req));
+    try { if (ch === 'sms') await smsFor(req.c, ph, t); else { await sendSms(cfg, ph, t); countMsg(req.c.id, 'wa', 1, 1); } return res.json({ ok: true, test: true, to: ph, as: r.name || '', units: ch === 'sms' ? smsUnits(t) : 1 }); }
+    catch (e) { return res.json({ ok: false, test: true, error: String(e.message || '').slice(0, 160) }); } }
   if (list.length > 5000) return bad(res, 'עד 5000 נמענים בשליחה אחת');
   if (ch === 'sms') { const need = list.reduce((a, r) => a + smsUnits(fill(text, r, req.c, base(req))), 0), st = smsState(req.c); if (need > st.left) return bad(res, `השליחה צריכה ${need.toLocaleString('he-IL')} הודעות SMS ובחבילה נשארו ${st.left.toLocaleString('he-IL')}. אפשר לקצר את הנוסח או להוסיף חבילה`, 402); }
   const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(?,?,?,?,?,?)').run(req.c.id, req.user.id, ch, b.audience || 'donors', text, list.length);
