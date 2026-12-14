@@ -1497,6 +1497,41 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)!impor
 #dStrip .mba .b:not(.p){background:none;border:0;box-shadow:none;padding:0;min-height:0;height:auto;color:var(--p);font-weight:600;font-size:13.5px}
 @media(max-width:900px){.mxtip{flex-wrap:wrap;gap:2px 8px}.mxtip span{width:100%}.mxtip em{margin-inline-start:0}
  #dStrip .mbs{padding:10px 14px}#dStrip .mbg{flex-direction:column}}
+
+/* ---- organisation donors (15/12): one strip of numbers, one toolbar, rows with columns ---- */
+#dBody>.ov{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0;background:#fff;border:1px solid var(--line);border-radius:14px;margin:0 0 14px;overflow:hidden}
+#dBody>.ov .card.stat{border:0;border-radius:0;box-shadow:none;background:none;padding:14px 18px;border-inline-start:1px solid var(--line);margin:0;min-height:0}
+#dBody>.ov .card.stat:first-child{border-inline-start:0}
+#dBody>.ov .card.stat b{font-size:22px;font-variant-numeric:tabular-nums}#dBody>.ov .card.stat span{font-size:12.5px}
+.dnc{padding:0!important;overflow:hidden}
+.dnbar{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dnq{flex:1 1 260px;position:relative;margin:0}
+.dnq svg{position:absolute;right:13px;top:50%;width:17px;height:17px;margin-top:-8.5px;fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round}
+.dnq input,.dnq input[type=search]{width:100%;padding:0 42px 0 14px!important;height:46px;border:1px solid var(--line2);border-radius:12px;font:inherit;font-size:15px;background:#fff}
+.dnsel{margin:0;flex:0 1 380px;grid-template-columns:1fr 1fr}
+.dnsel label{padding:5px 12px 4px}.dnsel select{font-size:14px}.dnsel label::after{bottom:15px}
+.dnx{font-size:13.5px;white-space:nowrap}
+.dncount{padding:10px 18px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.dnh,.dnr{display:grid;grid-template-columns:40px minmax(0,1.6fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,.9fr) 110px;gap:14px;align-items:center;padding:0 18px}
+.dnh{font-size:12px;color:var(--mut);font-weight:600;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.dnh span:last-child,.dnr .tt{text-align:left}
+.dnr{width:100%;min-height:64px;padding-top:10px;padding-bottom:10px;background:none;border:0;border-bottom:1px solid #f0f2f6;font:inherit;color:var(--ink);text-align:start;cursor:pointer;border-radius:0;box-shadow:none}
+.dnr:hover{background:#f7f9fc}.dnr:last-child{border-bottom:0}
+.dnr .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#1e293b}
+.dnr .nm{min-width:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dnr .nm b{font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.dnr .dt{font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#f1f5f9;color:#475569}.dnr .dt.g{background:#dcfce7;color:#166534}
+.dnr .nm .m{display:none;width:100%;font-size:12.5px;color:var(--mut)}
+.dnr .ct{display:grid;gap:2px;font-size:13px;color:#475569;text-align:right;min-width:0}.dnr .ct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dnr .ct .no{color:var(--line2)}
+.dnr .gf,.dnr .ls{display:grid;gap:2px;font-size:13.5px;min-width:0}.dnr small{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dnr .tt{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.dnempty{padding:34px 18px;text-align:center}
+@media(max-width:900px){
+ #dBody>.ov{grid-template-columns:repeat(2,1fr)}#dBody>.ov .card.stat{padding:10px 14px}#dBody>.ov .card.stat b{font-size:19px}
+ #dBody>.ov .card.stat:nth-child(odd){border-inline-start:0}#dBody>.ov .card.stat:nth-child(n+3){border-top:1px solid var(--line)}.dnov .card.stat:nth-child(5){display:none}
+ .dnbar{padding:12px}.dnsel{flex:1 1 100%}.dnx{margin-inline-start:auto}
+ .dnh{display:none}.dnr{grid-template-columns:40px minmax(0,1fr) auto;padding:10px 14px;gap:12px}
+ .dnr .ct,.dnr .gf,.dnr .ls{display:none}.dnr .nm .m{display:block}
+ .dncount{padding:10px 14px}}
 </style>
 </head>
 <body>
@@ -2057,22 +2092,44 @@ pages.donors=async()=>{
   F.innerHTML=`<div class="anav" style="margin-top:0">${DTABS.map(([k,l])=>`<a href="#/donors/${k}" class="${k===tab?'on':''}">${l}</a>`).join('')}</div><div id="dBody"></div>`;
   await ({list:donTabList,orders:donTabOrders})[tab](d);
 };
-function donTabList(d){$('#dBody').innerHTML=`<div class="ov" style="margin-bottom:14px">
+function donTabList(d){const rep=d.donors.filter(x=>x.gifts>1).length;
+  $('#dBody').innerHTML=`<div class="ov dnov">
     <div class="card stat"><b>${fmt(d.donors.length)}</b><span>תורמים</span></div>
     <div class="card stat"><b>₪${fmt(Math.round(d.total))}</b><span>סך התרומות</span></div>
     <div class="card stat"><b>${fmt(d.monthly)}</b><span>בהוראת קבע</span></div>
+    <div class="card stat"><b>${fmt(rep)}</b><span>תרמו יותר מפעם אחת</span></div>
     <div class="card stat"><b>${fmt(d.lapsed)}</b><span>לא תרמו שנה</span></div></div>
-   <div class="card">
-    <div class="dfil"><input id="dq" type="search" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(DON.q)}">
-      <select id="dsort" aria-label="מיון"><option value="total">הכי הרבה תרמו</option><option value="last_at">תרמו לאחרונה</option><option value="gifts">הכי הרבה פעמים</option><option value="name">לפי שם</option></select></div>
-    <div class="dchips">${[['','הכל'],['monthly','הוראת קבע'],['lapsed','לא תרמו שנה'],['repeat','תרמו יותר מפעם אחת']].map(([k,n])=>`<button type="button" class="dchip${DON.f===k?' on':''}" onclick="donFil('${k}')">${n}</button>`).join('')}</div>
+   <div class="card dnc">
+    <div class="dnbar"><label class="dnq"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="dq" type="search" placeholder="חיפוש לפי שם, טלפון או מייל" value="${esc(DON.q)}" aria-label="חיפוש תורם"></label>
+      <div class="mxflt dnsel"><label><span>הצגה</span><select id="dfl"><option value="">כל התורמים</option><option value="monthly">בהוראת קבע</option><option value="repeat">תרמו יותר מפעם אחת</option><option value="lapsed">לא תרמו שנה</option></select></label><label><span>מיון</span><select id="dsort"><option value="total">הכי הרבה תרמו</option><option value="last_at">תרמו לאחרונה</option><option value="gifts">הכי הרבה פעמים</option><option value="name">לפי שם</option></select></label></div>
+      <a class="mxlink dnx" href="/api/donors.csv">ייצוא לאקסל</a></div>
     <div id="dlist"></div>
-    <div class="acts" style="margin-top:14px"><a class="b" href="/api/donors.csv">ייצוא לאקסל</a></div>
    </div>`;
-  $('#dsort').value=DON.sort;
+  $('#dsort').value=DON.sort;$('#dfl').value=DON.f;
+  const syncF=()=>$$('.dnsel label').forEach(l=>{const v=l.querySelector('select');l.classList.toggle('on',v.id==='dfl'&&!!v.value)});syncF();
   $('#dq').oninput=e=>{DON.q=e.target.value;donList()};
   $('#dsort').onchange=e=>{DON.sort=e.target.value;donList()};
+  $('#dfl').onchange=e=>{DON.f=e.target.value;syncF();donList()};
   donList()}
+function donFil(k){DON.f=k;const s=$('#dfl');if(s){s.value=k;s.dispatchEvent(new Event('change'))}else donList()}
+const dnAgo=s=>{if(!s)return '';const t=new Date(String(s).slice(0,10)+'T12:00:00'),n=Math.round((Date.now()-t)/864e5);if(n<=0)return 'היום';if(n===1)return 'אתמול';if(n<31)return `לפני ${n} ימים`;const m=Math.round(n/30.4);if(m<12)return m===1?'לפני חודש':m===2?'לפני חודשיים':`לפני ${m} חודשים`;const y=Math.floor(n/365);return y===1?'לפני שנה':y===2?'לפני שנתיים':`לפני ${y} שנים`};
+const DNC=['#e0e7ff','#dcfce7','#fef3c7','#fce7f3','#e0f2fe','#ede9fe','#ffedd5'];
+function donList(){const el=$('#dlist');if(!el)return;
+  const q=DON.q.trim().toLowerCase();
+  let r=DON.rows.filter(x=>DON.f==='monthly'?x.monthly>0:DON.f==='lapsed'?x.lapsed:DON.f==='repeat'?x.gifts>1:true)
+    .filter(x=>!q||[x.name,x.phone,x.email].some(v=>String(v||'').toLowerCase().includes(q)));
+  r=r.sort((a,b)=>DON.sort==='name'?String(a.name||'').localeCompare(String(b.name||''),'he'):DON.sort==='last_at'?String(b.last_at||'').localeCompare(String(a.last_at||'')):(b[DON.sort]||0)-(a[DON.sort]||0));
+  const ini=n=>{const w=String(n||'').trim().split(/\s+/).filter(Boolean);return w.length?(w[0][0]+(w[1]?w[1][0]:'')):'?'};
+  const col=k=>{let h=0;for(const c of String(k))h=(h*31+c.charCodeAt(0))|0;return DNC[Math.abs(h)%DNC.length]};
+  const filtered=r.length!==DON.rows.length;
+  el.innerHTML=`<div class="dncount">${filtered?`${fmt(r.length)} מתוך ${fmt(DON.rows.length)} תורמים`:`${fmt(r.length)} תורמים`}${filtered&&r.length?` · ₪${fmt(Math.round(r.reduce((a,x)=>a+(+x.total||0),0)))}`:''}</div>`+(r.length?`<div class="dnh" aria-hidden="true"><span></span><span>תורם</span><span>פרטי קשר</span><span>תרומות</span><span>תרומה אחרונה</span><span>סך הכול</span></div>`+r.map(x=>{const camps=(x.titles||[]).length;
+    return `<button type="button" class="dnr" onclick="donOpen('${encodeURIComponent(x.k)}')">
+    <span class="av" style="background:${col(x.k)}">${esc(ini(x.name))}</span>
+    <span class="nm"><b>${esc(x.name||'ללא שם')}</b>${x.monthly>0?'<i class="dt g">הוראת קבע</i>':''}${x.lapsed?'<i class="dt">לא תרם שנה</i>':''}<small class="m">${x.gifts===1?'תרומה אחת':x.gifts+' תרומות'} · ${dnAgo(x.last_at)}</small></span>
+    <span class="ct" dir="ltr">${x.phone?`<span>${esc(x.phone)}</span>`:''}${x.email?`<span>${esc(x.email)}</span>`:''}${!x.phone&&!x.email?'<span class="no">—</span>':''}</span>
+    <span class="gf">${x.gifts===1?'תרומה אחת':x.gifts+' תרומות'}<small>${camps>1?camps+' קמפיינים':esc((x.titles||[])[0]||'')}</small></span>
+    <span class="ls">${dnAgo(x.last_at)}<small>${dmy(x.last_at)}</small></span>
+    <span class="tt">₪${fmt(Math.round(x.total))}</span></button>`}).join(''):`<div class="mxempty dnempty"><b>לא נמצאו תורמים</b>${q||DON.f?'נסו חיפוש אחר, או "כל התורמים" בתפריט ההצגה.':'כשיגיעו תרומות לקמפיינים של העמותה, התורמים יופיעו כאן.'}</div>`)}
 // ---- standing orders: what is due to come in, and which orders are about to run out ----
 const dmy=s=>s?String(s).slice(0,10).split('-').reverse().join('.'):'';
 async function donTabOrders(){const o=await api('/dbook/standing');const B=$('#dBody');
@@ -2155,19 +2212,6 @@ const donorsLocked=()=>`<div class="card" style="text-align:center;padding:34px 
   <h3 style="margin:0 0 6px">הניהול השנתי כלול במנוי השנתי</h3>
   <p class="muted" style="max-width:54ch;margin:0 auto 16px;line-height:1.75">מה נפתח עם המנוי: כל התורמים של העמותה במקום אחד עם ההיסטוריה של כל אחד, הוראות הקבע עם מה שצפוי להיכנס החודש ומה עומד להסתיים, דיוור לקבוצות של תורמים עם נוסח מוכן לכל קבוצה, הודעות שיוצאות לבד בזמן הנכון, וחיבורי סליקה שמורים לכל הקמפיינים.</p>
   <div class="acts" style="justify-content:center"><a class="b p" href="#/account?t=bill">למעבר למנוי השנתי</a></div></div>`;
-function donFil(k){DON.f=k;$$('.dchip').forEach(b=>b.classList.toggle('on',b.textContent.trim()===({'':'הכל',monthly:'הוראת קבע',lapsed:'לא תרמו שנה',repeat:'תרמו יותר מפעם אחת'})[k]));donList()}
-function donList(){const el=$('#dlist');if(!el)return;
-  const q=DON.q.trim().toLowerCase();
-  let r=DON.rows.filter(x=>DON.f==='monthly'?x.monthly>0:DON.f==='lapsed'?x.lapsed:DON.f==='repeat'?x.gifts>1:true)
-    .filter(x=>!q||[x.name,x.phone,x.email].some(v=>String(v||'').toLowerCase().includes(q)));
-  r=r.sort((a,b)=>DON.sort==='name'?String(a.name||'').localeCompare(String(b.name||''),'he'):DON.sort==='last_at'?String(b.last_at||'').localeCompare(String(a.last_at||'')):(b[DON.sort]||0)-(a[DON.sort]||0));
-  el.innerHTML=r.length?r.map(x=>`<div class="drow" onclick="donOpen('${encodeURIComponent(x.k)}')">
-    <div class="dnm"><b>${esc(x.name||'ללא שם')}</b>${x.monthly>0?' <i class="tag paid">הוראת קבע</i>':''}${x.lapsed?' <i class="tag">לא תרם שנה</i>':''}
-      <div class="small muted" dir="ltr" style="text-align:start">${esc(x.phone||'')}${x.phone&&x.email?' · ':''}${esc(x.email||'')}</div></div>
-    <div class="dmt"><b>₪${fmt(Math.round(x.total))}</b><span class="small muted">${x.gifts} תרומות · ${(x.last_at||'').slice(0,10)}</span></div></div>`).join('')
-   :'<div class="empty">לא נמצאו תורמים</div>';
-  el.insertAdjacentHTML('afterbegin',`<div class="small muted" style="margin:10px 0 8px">${fmt(r.length)} מתוך ${fmt(DON.rows.length)}</div>`);
-}
 async function donOpen(k){const x=DON.rows.find(y=>encodeURIComponent(y.k)===k);if(!x)return;
   modal(`<div class="dch"><span class="dcav">${esc(String(x.name||'?').trim()[0]||'?')}</span><div><h3 style="margin:0">${esc(x.name||'ללא שם')}</h3><div class="small muted">תרם לראשונה ${dmy((x.first_at||'').slice(0,10))} · לאחרונה ${dmy((x.last_at||'').slice(0,10))}</div></div></div>
     <div class="dcst"><div><b>₪${fmt(Math.round(x.total))}</b><span>סך הכל</span></div><div><b>${x.gifts}</b><span>תרומות</span></div><div><b>₪${fmt(Math.round(x.biggest))}</b><span>הגדולה ביותר</span></div></div>

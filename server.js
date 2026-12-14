@@ -1579,6 +1579,21 @@ app.post('/api/c/:slug/join', limit(40, 600000), (req, res) => {
   emit(c.id, 'refresh', { stats: stats(c, isTest(c)), teams: teamStats(c, isTest(c)) }); logEvent('team.join', { cid: c.id, ip: req.ip, msg: `${name} הצטרף/ה כשגריר/ה · ${c.title}` });
   res.json({ ok: true, slug, area: `/c/${c.slug}/${slug}` });
 });
+// everything raised on the platform: every campaign on the air or finished, not the sample and not test campaigns (counted the same way the campaign pages count)
+let RAISED = { t: 0, v: null };
+app.get('/api/public/raised', (_, res) => {
+  if (!RAISED.v || Date.now() - RAISED.t > 15000) {
+    const ILS = c => (c.currency === 'USD' ? 3.6 : c.currency === 'EUR' ? 3.9 : c.currency === 'GBP' ? 4.6 : 1);
+    let total = 0, count = 0, camps = 0;
+    for (const c of db.prepare("SELECT * FROM campaigns WHERE status IN ('live','ended')").all()) {
+      if (J(c.settings).demo) continue;
+      const st = stats(c, isTest(c)); const v = (+st.total || 0) * ILS(c);
+      if (v > 0) camps++; total += v; count += +st.count || 0;
+    }
+    RAISED = { t: Date.now(), v: { total: Math.round(total), donations: count, campaigns: camps } };
+  }
+  res.set('Cache-Control', 'public, max-age=10'); res.json(RAISED.v);
+});
 app.get('/api/public/campaigns', (_, res) => {
   const rows = db.prepare("SELECT * FROM campaigns WHERE status IN ('live','ended') OR (status='test' AND settings LIKE '%\"demo\":true%') ORDER BY status='live' DESC, id DESC LIMIT 90").all().map(c => ({ c, e: isEnded(c), demo: !!J(c.settings).demo })).sort((a, b) => a.e - b.e);
   // on the air first, the one that raised the most leading; then the ones that finished; the sample always closes the row
