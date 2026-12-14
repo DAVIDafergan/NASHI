@@ -1928,10 +1928,18 @@ app.post('/api/admin/billing/test', auth, adm, limit(10, 60000), async (_, res) 
 // donor asked for, Mosad (if sent) must be ours, a TransactionId is required, and when ApiPassword is set we
 // re-read the transaction from Nedarim's own history before counting it. Anything short of that is logged, not counted.
 const AMEX_RE = /אמריקן|אמקס|אמאקס|amex|american\s*express/i;
+// Nedarim Plus API document: callbacks leave from these two addresses only
+const NED_IPS = new Set(['18.196.146.117', '18.194.219.73']);
+// the address the hosting edge saw (X-Real-IP is written by the edge itself); both it and the proxy chain must agree
+const ipOfReq = req => { const a = String(req.ip || '').replace(/^::ffff:/, ''), real = String(req.headers['x-real-ip'] || '').trim().replace(/^::ffff:/, ''); return real && real !== a ? '' : a; };
+// GetHistoryJson / GetKevaJson are limited by Nedarim to 20 calls an hour; we stop ourselves at 16 so a busy evening never gets the institution blocked
+const NED_CALLS = new Map();
+const nedBudget = (cfg, action) => { const k = String(cfg.mosadId) + ':' + action, now = Date.now(), a = (NED_CALLS.get(k) || []).filter(t => now - t < 3600e3); if (a.length >= 16) { NED_CALLS.set(k, a); return false; } a.push(now); NED_CALLS.set(k, a); return true; };
+for (const [fn, action] of [['fetchHistory', 'GetHistoryJson'], ['fetchKeva', 'GetKevaJson']]) { const orig = providers.nedarim[fn]; providers.nedarim[fn] = async a => { if (!nedBudget(a.cfg, action)) throw new Error('מכסת הפניות לנדרים לשעה זו נוצלה, ננסה שוב מאוחר יותר'); return orig(a); }; }
 app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   const b = { ...req.query, ...req.body }; const r = providers.nedarim.callback(b);
   // what arrived, without personal or card details, so a callback that is not counted can be explained afterwards
-  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId || b.MosadNumber, Message: String(b.Message || '').slice(0, 200), ID: b.ID, NextDate: b.NextDate, Month: b.Month, hasAuth: !!String(b.AuthorisationNumber || b.Confirmation || '').trim(), donation: r.donationId };
+  const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId || b.MosadNumber, Message: String(b.Message || '').slice(0, 200), ID: b.ID, NextDate: b.NextDate, Month: b.Month, hasAuth: !!String(b.AuthorisationNumber || '').trim(), hasConfirmation: !!String(b.Confirmation || '').trim(), Brand: b.CompagnyCard, ErrorCode: b.ErrorCode, BackMessage: b.BackMessage, fromNedarim: NED_IPS.has(ipOfReq(req)), donation: r.donationId };
   const d = r.donationId ? db.prepare('SELECT * FROM donations WHERE id=? AND token=?').get(r.donationId, String(r.token || '')) : null;
   if (!d) { console.log('nedarim callback: no matching donation', JSON.stringify(seen)); return res.status(404).send('no donation'); }
   res.send('OK'); // answer Nedarim immediately; the work below is idempotent
@@ -1939,6 +1947,7 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   if (d.status === 'paid') return;
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); const cfg = PV_(c.provider);
   const log = (note, extra = {}) => { console.log('nedarim callback not counted', d.id, note); return db.prepare("UPDATE donations SET note=?, meta=? WHERE id=?").run(note, JSON.stringify({ ...r.meta, ...extra, at: new Date().toISOString() }).slice(0, 4000), d.id); };
+  if (!r.paid && String(b.BackMessage || '').trim()) return; // NEED CAPTCHA / NEED PHONE …: the donor is still in the middle, per Nedarim's document
   if (!r.paid) {
     db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); const why = String(b.Message || '').trim().slice(0, 200);
     // a card brand the organisation's terminal refuses: from now on the donors of this campaign are told before they type the card
@@ -1957,8 +1966,17 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   // STRICT: a one-time charge is counted only after we read it back from Nedarim's own history (ApiPassword).
   if (!cfg.apiPassword) return log('⏳ ממתין לאימות: חסר ApiPassword בהגדרות הסליקה. הוסיפו אותו ולחצו "סנכרון מול נדרים" – התרומה תאומת ותיספר.');
   if (isHK) {
-    markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, hk: true }, amount: d.amount });
-    return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(r.ref ? `הוראת קבע הוקמה בנדרים (מזהה ${r.ref})${b.NextDate ? ', החיוב הבא: ' + String(b.NextDate).slice(0, 20) : ''}. החיובים החודשיים מתבצעים בנדרים פלוס; אם חיוב ייכשל, תופיע כאן אזהרה.` : 'הוראת קבע אושרה בנדרים, אבל נדרים לא שלחו את מזהה ההוראה. כדאי לוודא אותה ברשימת הוראות הקבע בנדרים פלוס.', d.id);
+    // Setting up a standing order is not a charge. AuthorisationNumber full = the card company approved the order (good for the first month at least);
+    // empty = nothing was checked with the card company yet, and only the first charge (within about 3 hours) will tell.
+    const auth = !!String(b.AuthorisationNumber || '').trim(), next = b.NextDate ? ', חיוב ראשון: ' + String(b.NextDate).slice(0, 20) : '';
+    markPaid(d.id, { ref: r.ref ? 'HK' + String(r.ref).replace(/^HK/, '') : '', meta: { ...r.meta, verified: auth ? 1 : 0, hk: true, auth }, amount: d.amount });
+    return db.prepare('UPDATE donations SET verified=?, note=? WHERE id=?').run(auth ? 1 : 0, auth
+      ? `הוראת קבע הוקמה בנדרים ואושרה מול חברת האשראי (מזהה ${r.ref})${next}. אם חיוב ייכשל, תופיע כאן אזהרה.`
+      : `⏳ הוראת קבע הוקמה בנדרים (מזהה ${r.ref || '?'})${next}, אבל חברת האשראי עוד לא אישרה את הכרטיס. אם החיוב הראשון ייכשל, התרומה תרד מהספירה לבד ותסומן כנכשלה.`, d.id);
+  }
+  if (NED_IPS.has(ipOfReq(req)) && String(b.Confirmation || '').trim()) {
+    markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, byAddress: 1 }, amount: d.amount });
+    return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('אושר בעדכון ישיר משרת נדרים ✓', d.id);
   }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
@@ -1973,9 +1991,9 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   }
   return log('⏳ ממתין לאימות מול נדרים (שגיאת תקשורת: ' + String(r.meta._verifyError || '').slice(0, 80) + '). נבדוק שוב אוטומטית כל 5 דקות.');
 });
-// Nedarim's list of standing orders, kept for a minute so a busy evening does not ask for it again and again
-const KEVA_CACHE = new Map();
-async function kevaList(c, cfg) { const hit = KEVA_CACHE.get(c.id); if (hit && Date.now() - hit.at < 60000) return hit.k; const k = await providers.nedarim.fetchKeva({ cfg }); KEVA_CACHE.set(c.id, { at: Date.now(), k }); return k; }
+// Nedarim's list of standing orders, kept for four minutes: the report is limited to 20 calls an hour
+const KEVA_CACHE = new Map(); const KEVA_TTL = Math.max(200, +process.env.KEVA_TTL_MS || 240000);
+async function kevaList(c, cfg) { const hit = KEVA_CACHE.get(c.id); if (hit && Date.now() - hit.at < KEVA_TTL) return hit.k; const k = await providers.nedarim.fetchKeva({ cfg }); KEVA_CACHE.set(c.id, { at: Date.now(), k }); return k; }
 // Reconcile: pull Nedarim history and match it against our donations (missed callbacks, unverified rows)
 async function reconcileNedarim(c) {
   const cfg = PV_(c.provider); if (cfg.type !== 'nedarim' || !cfg.apiPassword) throw new Error('סנכרון דורש נדרים פלוס עם ApiPassword');
@@ -1999,7 +2017,7 @@ async function reconcileNedarim(c) {
     // same phone, same monthly sum, registered within two days of the attempt, and not already used by another donation.
     let hk = 0;
     const pend = db.prepare("SELECT * FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND status='pending' AND created > datetime('now','-14 days')").all(c.id);
-    const live = db.prepare("SELECT id,ref,note,amount,installments FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND status='paid' AND ref!='' AND created > datetime('now','-70 days')").all(c.id);
+    const live = db.prepare("SELECT id,ref,note,amount,installments,status,test FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND ref!='' AND (status='paid' OR (status='failed' AND note LIKE '✗ הוראת הקבע%')) AND created > datetime('now','-70 days')").all(c.id);
     let hkBad = 0;
     if (pend.length || live.length) {
       try {
@@ -2026,6 +2044,14 @@ async function reconcileNedarim(c) {
         for (const d of live) {
           const x = byId.get(String(d.ref).replace(/^HK/, '')); if (!x) continue;
           const err = String(x.ErrorText || '').trim(), off = x.Enabled === false || /^(0|false|לא|no)$/i.test(String(x.Enabled ?? '').trim());
+          const never = !(+x.Success > 0);
+          if (d.status === 'failed') { if (!err && !off) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id); console.log('nedarim keva restored', d.id, d.ref); } continue; }
+          if (err && never) { // set up, never charged, and the card was refused: it was never a donation
+            hkBad++; db.prepare("UPDATE donations SET status='failed', verified=0, note=? WHERE id=?").run(`✗ הוראת הקבע לא חויבה: ${err.slice(0, 120)}. התרומה ירדה מהספירה. אם הכרטיס יעודכן בנדרים והחיוב יעבור, היא תחזור לבד.`, d.id);
+            try { emit(c.id, 'refresh', { stats: stats(c, d.test), teams: teamStats(c, d.test) }); } catch { }
+            console.log('nedarim keva failed first charge', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Enabled: x.Enabled, Success: x.Success, NextDate: x.NextDate })); continue;
+          }
+          if (!err && !off && +x.Success > 0 && /^⏳ הוראת קבע הוקמה/.test(d.note || '')) { db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (${x.Success} חיובים עד כה) ✓`, d.id); continue; }
           const warn = err || off ? `⚠ הוראת הקבע בנדרים ${off ? 'אינה פעילה' : 'נתקלה בסירוב'}${err ? ': ' + err.slice(0, 120) : ''}. החיוב לא עבר – בדקו בנדרים פלוס.` : '';
           if (warn) { hkBad++; if (d.note !== warn) { db.prepare('UPDATE donations SET note=?, verified=0 WHERE id=?').run(warn, d.id); console.log('nedarim keva problem', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Enabled: x.Enabled, Success: x.Success, Itra: x.Itra, NextDate: x.NextDate })); } }
           else if (/^⚠ הוראת הקבע בנדרים/.test(d.note || '')) db.prepare('UPDATE donations SET note=?, verified=1 WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id);
