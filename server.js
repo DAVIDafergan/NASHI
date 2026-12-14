@@ -1577,11 +1577,13 @@ app.post('/api/c/:slug/join', limit(40, 600000), (req, res) => {
 });
 app.get('/api/public/campaigns', (_, res) => {
   const rows = db.prepare("SELECT * FROM campaigns WHERE status IN ('live','ended') OR (status='test' AND settings LIKE '%\"demo\":true%') ORDER BY status='live' DESC, id DESC LIMIT 90").all().map(c => ({ c, e: isEnded(c), demo: !!J(c.settings).demo })).sort((a, b) => a.e - b.e);
-  // every campaign that is on the air, then the ones that finished, and the sample always closes the row
+  // on the air first, the one that raised the most leading; then the ones that finished; the sample always closes the row
+  const ILS = c => (c.currency === 'USD' ? 3.6 : c.currency === 'EUR' ? 3.9 : c.currency === 'GBP' ? 4.6 : 1);
+  for (const x of rows) { x.st = stats(x.c, isTest(x.c)); x.w = (+x.st.total || 0) * ILS(x.c); }
+  const byTotal = (a, b) => b.w - a.w || b.c.id - a.c.id;
   const real = rows.filter(x => !x.demo), demo = rows.filter(x => x.demo).slice(0, 1);
-  const on = real.filter(x => !x.e).slice(0, 60), off = real.filter(x => x.e).slice(0, 12);
-  rows.length = 0; rows.push(...[...on, ...off, ...demo].map(x => x.c));
-  res.json(rows.map(c => { const st = stats(c, isTest(c)); const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
+  const on = real.filter(x => !x.e).sort(byTotal).slice(0, 60), off = real.filter(x => x.e).sort(byTotal).slice(0, 12);
+  res.json([...on, ...off, ...demo].map(({ c, st }) => { const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
 });
 app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug, c.title, c.settings FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return bad(res, 'not found', 404); res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider }); });
 
