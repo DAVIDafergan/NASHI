@@ -1648,7 +1648,9 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const donation = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
   try {
     const out = await P.start({ base: base(req), donation, campaign: c, cfg, method });
-    if (method !== 'card') db.prepare('UPDATE donations SET meta=? WHERE id=?').run(JSON.stringify({ method }), donation.id);
+    // the donor chose to cover the card fee: the sum is already in the amount, and kept here so the organisation knows
+    const fee = Math.round(+b.fee || 0), feeOk = fee > 0 && fee <= Math.ceil(amount * 0.11) + 1;
+    if (method !== 'card' || feeOk) db.prepare('UPDATE donations SET meta=? WHERE id=?').run(JSON.stringify({ ...(method !== 'card' ? { method } : {}), ...(feeOk ? { fee } : {}) }), donation.id);
     if (out.ref) db.prepare('UPDATE donations SET ref=? WHERE id=?').run(String(out.ref), donation.id);
     res.json({ ...out, donationId: donation.id, token, returnUrl: `${base(req)}/pay/return/${token}` });
   } catch (e) { db.prepare("UPDATE donations SET status='failed', meta=? WHERE id=?").run(JSON.stringify({ error: e.message }), donation.id); logEvent('payment.error', { level: 'error', cid: c.id, ip: req.ip, msg: `${c.title} · ${type}: ${e.message}`.slice(0, 300) }); bad(res, 'שגיאה בחיבור לספק הסליקה: ' + e.message, 502); }
