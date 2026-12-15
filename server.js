@@ -132,6 +132,7 @@ const SUB_RULES = [
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/teams(\.xlsx|\/\d+)?$/, 'teams'],
   ['GET|POST', /^\/api\/campaigns\/\d+\/(recipients|messages|messages\/log|mail-preview|mail-test)$/, 'messages'], ['GET', /^\/api\/msg-channels$/, 'messages'],
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/events(\/\d+(\/(pledges(\.xlsx|\/\d+(\/show)?)?|screen|duplicate))?)?$/, 'donations'],
+  ['GET', /^\/api\/me\/bell$/, ''], ['POST', /^\/api\/me\/bell\/seen$/, ''],
   ['POST', /^\/api\/assist$/, ''], ['POST', /^\/api\/me\/password$/, ''], ['POST', /^\/api\/me\/logout-all$/, ''], ['PUT', /^\/api\/me$/, ''], ['POST', /^\/api\/upload$/, '']
 ];
 const subAllowed = (u, method, p) => { const r = SUB_RULES.find(([m, re]) => m.split('|').includes(method) && re.test(p)); if (!r) return false; return !r[2] || r[2].split('|').some(k => u.sub[k]); };
@@ -2718,6 +2719,78 @@ app.get('/og/c/:slug.jpg', async (req, res) => {
   catch (e) { console.error('og', e.message); res.sendFile(pub('og.jpg')); }
 });
 { const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub, senderOk, notify: { ready: c => ({ wa: chOn(c, 'wa'), sms: chOn(c, 'sms'), email: chOn(c, 'email') }), wa: (c, ph, text) => optedOut(c.user_id, { phone: ph }) ? false : waSend(c, ph, text + tailOut(c.user_id, { phone: ph }), 'התחייבות באירוע'), sms: async (c, ph, text) => { if (optedOut(c.user_id, { phone: ph })) return false; try { await smsFor(c, String(ph).replace(/[^\d+]/g, ''), text + tailOut(c.user_id, { phone: ph })); return true; } catch { return false; } }, mail: async (c, to, subject, text) => { if (optedOut(c.user_id, { email: to })) return false; try { const o = await mailFor(c, { to, subject, html: mail.layout(subject, `<p style="white-space:pre-line">${mail.esc(text)}</p>`, adFooter(c.user_id, { email: to })) }); return !!(o && o.ok); } catch { return false; } } } }); evHook = ev.forward; }
+
+// ---- the bell: what each organisation should know, and what it should do now, in one place ----
+try { db.exec("CREATE TABLE IF NOT EXISTS sys_msgs(id INTEGER PRIMARY KEY AUTOINCREMENT, org INTEGER DEFAULT 0, title TEXT NOT NULL, body TEXT DEFAULT '', link TEXT DEFAULT '', level TEXT DEFAULT 'info', by_name TEXT DEFAULT '', mailed INTEGER DEFAULT 0, created TEXT DEFAULT (datetime('now')))"); } catch { }
+try { db.exec("ALTER TABLE users ADD COLUMN bell_seen TEXT DEFAULT ''"); } catch { }
+const bellAt = s => { s = String(s || ''); if (!s) return ''; return s.includes('T') ? s : s.replace(' ', 'T') + 'Z'; };
+const bellCur = c => (c && c.currency === 'USD' ? '$' : c && c.currency === 'EUR' ? '€' : c && c.currency === 'GBP' ? '£' : '₪');
+const bellN = n => Math.round(+n || 0).toLocaleString('he-IL');
+const bellLink = l => { l = String(l || '').trim(); return /^#\/[\w\-/?=&.]*$/.test(l) || /^https:\/\/[^\s"'<>]{4,300}$/.test(l) ? l : ''; };
+function bellFor(u) {
+  const oid = u.oid || u.id, sub = u.sub, owner = !sub;
+  let camps = db.prepare('SELECT id,title,status,settings,currency,end_at FROM campaigns WHERE user_id=?').all(oid);
+  if (sub && sub.camps !== 'all') camps = camps.filter(c => sub.camps.includes(c.id));
+  const byId = Object.fromEntries(camps.map(c => [c.id, c])), ids = camps.map(c => c.id), Q = ids.map(() => '?').join(',') || 'NULL';
+  const items = [], urgent = [];
+  if (ids.length && (owner || sub.donations)) {
+    for (const d of db.prepare(`SELECT id,campaign_id,amount,name,anonymous,monthly,installments,paid_at FROM donations WHERE campaign_id IN (${Q}) AND status='paid' AND test=0 AND paid_at>=datetime('now','-21 days') ORDER BY paid_at DESC LIMIT 25`).all(...ids)) {
+      const c = byId[d.campaign_id], cur = bellCur(c), per = d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : 0;
+      items.push({ k: 'pay', id: 'd' + d.id, at: bellAt(d.paid_at), title: per ? `הוראת קבע חדשה: ${cur}${bellN(per)} לחודש` : `תרומה חדשה: ${cur}${bellN(d.amount)}`, sub: `${d.anonymous || !d.name ? 'תורם/ת אנונימי/ת' : d.name} · ${c.title}`, link: `#/c/${c.id}/donations` });
+    }
+    // refused by the card company or the clearing provider (not someone who simply left the page)
+    for (const d of db.prepare(`SELECT id,campaign_id,amount,name,meta,note,created FROM donations WHERE campaign_id IN (${Q}) AND status='failed' AND test=0 AND created>=datetime('now','-14 days') AND (IFNULL(note,'')<>'' OR meta LIKE '%error%' OR meta LIKE '%why%') ORDER BY id DESC LIMIT 15`).all(...ids)) {
+      const c = byId[d.campaign_id], m = J(d.meta), why = String(m.error || m.why || d.note || '').replace(/^[✗⚠\s]+/, '').slice(0, 110);
+      items.push({ k: 'fail', id: 'f' + d.id, at: bellAt(d.created), title: `סירוב: ${bellCur(c)}${bellN(d.amount)} · ${d.name || 'ללא שם'}`, sub: `${why || 'התשלום לא עבר'} · ${c.title}`, link: `#/c/${c.id}/donations` });
+    }
+    for (const r of db.prepare(`SELECT campaign_id cid, COUNT(*) n FROM donations WHERE campaign_id IN (${Q}) AND status='paid' AND test=0 AND note LIKE '%צריך לחייב מחדש%' GROUP BY campaign_id`).all(...ids))
+      urgent.push({ k: 'recharge', title: r.n === 1 ? 'הוראת קבע אחת צריך לחייב מחדש' : `${r.n} הוראות קבע צריך לחייב מחדש`, sub: `הכרטיס סורב בחיוב. ${byId[r.cid].title}`, link: `#/c/${r.cid}/donations`, cta: 'לתרומות' });
+  }
+  if (ids.length && (owner || sub.teams)) for (const t of db.prepare(`SELECT id,campaign_id,name,created FROM teams WHERE campaign_id IN (${Q}) AND IFNULL(created,'')>=datetime('now','-14 days') ORDER BY id DESC LIMIT 10`).all(...ids))
+    items.push({ k: 'amb', id: 't' + t.id, at: bellAt(t.created), title: `שגריר/ה חדש/ה: ${t.name}`, sub: byId[t.campaign_id].title, link: `#/c/${t.campaign_id}/teams` });
+  for (const m of db.prepare("SELECT * FROM sys_msgs WHERE (org=0 OR org=?) AND created>=datetime('now','-60 days') ORDER BY id DESC LIMIT 10").all(oid))
+    items.push({ k: 'sys', id: 's' + m.id, at: bellAt(m.created), level: m.level, title: m.title, sub: m.body, link: m.link, from: 'צוות GiveIL' });
+  const now = Date.now();
+  for (const c of camps) {
+    if (c.status === 'live' && c.end_at) { const h = (Date.parse(String(c.end_at).replace(' ', 'T')) - now) / 36e5; if (h > 0 && h <= 48) urgent.push({ k: 'ending', level: 'info', title: `${c.title} מסתיים בעוד ${Math.max(1, Math.round(h))} שעות`, sub: 'זה הזמן לתזכורת אחרונה לתורמים ולשגרירים', link: `#/c/${c.id}/overview`, cta: 'לקמפיין' }); }
+    if (owner && c.status === 'live' && J(c.settings).noAmex === undefined) urgent.push({ k: 'amex', title: 'לסמן אם מתקבל אמריקן אקספרס', sub: `${c.title}: תורם עם אמריקן אקספרס יידע מראש אם הכרטיס לא יתקבל`, link: `#/c/${c.id}/payment`, cta: 'להגדרות הסליקה' });
+  }
+  if (owner) {
+    const auto = Object.values(dautoCfg(oid)).some(x => x && x.on) || camps.some(c => { const a = J(c.settings).auto || {}; return a.sms || a.ambWelcomeSms || a.ambDonSms; }) || !!db.prepare(`SELECT 1 FROM fr_events WHERE campaign_id IN (${Q}) AND settings LIKE '%"autoMsg":true%'`).get(...ids);
+    if (auto && !senderOk(oid)) urgent.push({ k: 'terms', title: 'הודעות אוטומטיות מחכות לאישור שלכם', sub: 'כדי שימשיכו לצאת, צריך לאשר פעם אחת את התחייבות העמותה כשולחת הודעות', link: '#/mail', cta: 'לאישור', act: 'terms' });
+    const o = db.prepare('SELECT plan,plan_until FROM users WHERE id=?').get(oid) || {};
+    if (o.plan_until) { const d = Math.round((Date.parse(o.plan_until) - Date.parse(new Date().toISOString().slice(0, 10))) / 864e5); if (d >= 0 && d <= 14) urgent.push({ k: 'plan', level: d <= 3 ? '' : 'info', title: d === 0 ? 'המנוי מסתיים היום' : `המנוי מסתיים בעוד ${d} ימים`, sub: 'אחרי שהמנוי מסתיים, הקמפיינים יורדים מהאוויר', link: '#/account', cta: 'לחידוש' }); }
+    const ct = db.prepare('SELECT status,review_note FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(oid);
+    if (ct && ct.status === 'rejected') urgent.push({ k: 'contract', title: 'ההסכם נדחה ויש לחתום מחדש', sub: ct.review_note ? String(ct.review_note).slice(0, 120) : 'אפשר לחתום שוב בחשבון', link: '#/account', cta: 'לחשבון' });
+    try { const st = orgSms(oid), left = (+st.monthLeft || 0) + (+st.packLeft || 0); if (st.open && left < 30) urgent.push({ k: 'sms', level: 'info', title: left ? `נשארו ${left} הודעות SMS` : 'נגמרו הודעות ה-SMS', sub: 'הודעות SMS אוטומטיות יעצרו כשהחבילה נגמרת', link: '#/mail', cta: 'להוספת חבילה' }); } catch { }
+  }
+  items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  const seen = (db.prepare('SELECT bell_seen FROM users WHERE id=?').get(u.id) || {}).bell_seen || '';
+  const list = items.slice(0, 40).map(x => ({ ...x, unread: !seen || x.at > seen }));
+  return { items: list, urgent, unread: list.filter(x => x.unread).length, seen };
+}
+app.get('/api/me/bell', auth, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(bellFor(req.user)); });
+app.post('/api/me/bell/seen', auth, (req, res) => { db.prepare('UPDATE users SET bell_seen=? WHERE id=?').run(new Date().toISOString(), req.user.id); res.json({ ok: true }); });
+// the platform owner writes to one organisation or to all of them; it shows in their bell, and by mail if asked
+app.get('/api/admin/bell', auth, admOnly, (req, res) => res.json({
+  sent: db.prepare('SELECT m.*, u.org_name, u.org FROM sys_msgs m LEFT JOIN users u ON u.id=m.org ORDER BY m.id DESC LIMIT 60').all().map(m => ({ ...m, to: m.org ? (m.org_name || m.org_name || m.org || '#' + m.org) : 'כל העמותות' })),
+  orgs: db.prepare("SELECT id, COALESCE(NULLIF(org_name,''),NULLIF(org,''),name) n FROM users WHERE parent_id IS NULL AND role<>'admin' AND blocked=0 ORDER BY n").all() }));
+app.post('/api/admin/bell', auth, admOnly, (req, res) => {
+  const b = req.body || {}, title = String(b.title || '').trim().slice(0, 120), body = String(b.body || '').trim().slice(0, 1000), link = bellLink(b.link), org = Math.max(0, +b.org || 0), level = b.level === 'urgent' ? 'urgent' : 'info';
+  if (title.length < 3) return bad(res, 'נא לכתוב כותרת'); if (b.link && !link) return bad(res, 'הקישור צריך להתחיל ב-https:// או ב-#/');
+  if (org && !db.prepare('SELECT 1 FROM users WHERE id=? AND parent_id IS NULL').get(org)) return bad(res, 'העמותה לא נמצאה');
+  const me = db.prepare('SELECT name FROM users WHERE id=?').get(req.user.id) || {};
+  const r = db.prepare('INSERT INTO sys_msgs(org,title,body,link,level,by_name,mailed) VALUES(?,?,?,?,?,?,?)').run(org, title, body, link, level, me.name || '', b.mail && mail.enabled() ? 1 : 0);
+  ev(req, 'admin.bell', { msg: `הודעה ל${org ? 'עמותה #' + org : 'כל העמותות'}: ${title}` });
+  res.json({ ok: true, id: r.lastInsertRowid });
+  if (b.mail && mail.enabled()) (async () => {
+    const to = org ? db.prepare('SELECT email FROM users WHERE id=? AND blocked=0').all(org) : db.prepare("SELECT email FROM users WHERE parent_id IS NULL AND role<>'admin' AND blocked=0").all();
+    const url = link && link.startsWith('#') ? `${CANON}/app${link}` : link;
+    const html = mail.layout(title, `${body ? `<p style="white-space:pre-line">${mail.esc(body)}</p>` : ''}${url ? `<p><a href="${mail.esc(url)}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">לפרטים</a></p>` : ''}`, 'הודעה מצוות GiveIL לעמותות שמשתמשות בפלטפורמה.');
+    for (const u of to) { if (!u.email) continue; try { await mail.send({ to: u.email, subject: (level === 'urgent' ? 'חשוב: ' : '') + title, html }); } catch { } await new Promise(z => setTimeout(z, 150)); }
+  })().catch(() => { });
+});
+app.delete('/api/admin/bell/:id', auth, admOnly, (req, res) => { db.prepare('DELETE FROM sys_msgs WHERE id=?').run(+req.params.id); res.json({ ok: true }); });
 require('./lib/builder')(app, { bad, limit, BOT, logEvent });
 // ---- public organisation profile: for organisations on the yearly plan ----
 // What the organisation says about itself is shown as its own report. What we know ourselves

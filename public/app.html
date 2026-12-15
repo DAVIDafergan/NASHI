@@ -1542,6 +1542,33 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)!impor
 .plvia{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .plvia label{display:grid;gap:2px;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff;margin:0}
 .plvia label.on{border-color:var(--p);box-shadow:0 0 0 1px var(--p)}.plvia label{position:relative;overflow:hidden}.plvia input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}.plvia b{font-size:15px}.plvia small{font-size:12px;color:var(--mut)}
+
+/* the bell */
+.bellb{position:relative}.bellb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.b.s.bellt{margin-inline-start:auto;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
+#topbar .acts+.bellt,#topbar .pgstate+.bellt{margin-inline-start:10px}
+.bellb .bdg{position:absolute;top:-3px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:#e11d48;color:#fff;font:700 11px/18px var(--fb,inherit);font-style:normal;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}
+.bellb.ring svg{animation:bellRing .9s ease}@keyframes bellRing{10%,30%{transform:rotate(14deg)}20%,40%{transform:rotate(-12deg)}50%{transform:rotate(6deg)}60%{transform:none}}
+@media(prefers-reduced-motion:reduce){.bellb.ring svg{animation:none}}
+#bellP{position:fixed;z-index:900;top:64px;left:24px;width:400px;max-width:calc(100vw - 24px);max-height:min(72vh,640px);display:flex;flex-direction:column;background:#fff;border-radius:18px;box-shadow:0 24px 60px -18px rgba(15,23,42,.35),0 0 0 1px rgba(15,23,42,.08);overflow:hidden}
+#bellP[hidden]{display:none}
+.bp-h{display:flex;align-items:center;gap:10px;padding:14px 16px 10px;border-bottom:1px solid #eef0f4}.bp-h>b{font-size:17px;font-weight:800}
+.bp-tabs{display:flex;gap:4px;background:#f1f3f7;border-radius:99px;padding:3px}.bp-tabs button{border:0;background:none;font:inherit;font-size:13px;font-weight:600;padding:5px 12px;border-radius:99px;cursor:pointer;color:#475569;min-height:0}.bp-tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.bp-x{margin-inline-start:auto;border:0;background:none;font-size:16px;cursor:pointer;color:#64748b;width:32px;height:32px;border-radius:50%;min-height:0;padding:0}.bp-x:hover{background:#f1f3f7}
+.bp-b{overflow:auto;padding:6px 8px 12px}
+.bp-s{font-size:12px;font-weight:700;color:#64748b;padding:10px 8px 6px}
+.bp-u{display:flex;align-items:center;gap:10px;margin:0 0 6px;padding:10px 12px;border-radius:14px;background:#fff7ed;border:1px solid #fed7aa}.bp-u.info{background:#f8fafc;border-color:#e2e8f0}
+.bp-u>div{flex:1;min-width:0}.bp-u b{display:block;font-size:14px;line-height:1.35}.bp-u small{display:block;font-size:12.5px;color:#64748b;line-height:1.45}.bp-u .b{flex:none;white-space:nowrap}
+.bp-i{display:flex;gap:10px;align-items:flex-start;padding:10px 8px;border-radius:12px;color:var(--ink);text-decoration:none;position:relative}.bp-i:hover{background:#f6f8fb}
+.bp-i.un{background:#f0f6ff}.bp-i.un::after{content:"";position:absolute;inset-inline-end:10px;top:16px;width:8px;height:8px;border-radius:50%;background:var(--p,#2f54eb)}
+.bp-i.hot{background:#fff1f2}
+.bp-i>div{flex:1;min-width:0;padding-inline-end:14px}.bp-i b{display:block;font-size:14px;font-weight:600;line-height:1.35}.bp-i small{display:block;font-size:12.5px;color:#64748b;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bp-i small.full{white-space:pre-line}
+.bp-i em{display:block;font-style:normal;font-size:11.5px;color:#94a3b8;margin-top:2px}
+.ic{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:15px}.ic.g{background:#dcfce7;color:#15803d}.ic.r{background:#ffe4e6;color:#be123c}.ic.v{background:#ede9fe;color:#6d28d9}.ic.b{background:#e0e7ff;color:#3730a3}.ic.a{background:#fef3c7;color:#92400e}
+.bp-e{padding:26px 14px;text-align:center;color:#64748b;font-size:14px}
+body.mx #topbar .bellt{display:none}
+@media(max-width:900px){#bellP{top:60px!important;left:8px!important;right:8px!important;width:auto;max-height:calc(100vh - 140px)}}
+.abell label{display:block;margin-top:10px}.abl{display:grid;gap:8px}.abr{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.abr>div{flex:1;min-width:0}.abr small{display:block;color:#64748b;font-size:12.5px}.abr p{margin:6px 0 0;font-size:13.5px;white-space:pre-line}
 </style>
 </head>
 <body>
@@ -1667,6 +1694,31 @@ async function senderTerms(){const t=await api0('/me/sender-terms');if(t.accepte
   let done=false;const mo=new MutationObserver(()=>{if(!$('#mod').classList.contains('on')&&!done){done=true;mo.disconnect();no(new Error('terms'))}});mo.observe($('#mod'),{attributes:true,attributeFilter:['class']});
   $('#stmOk').onchange=e=>$('#stmGo').disabled=!e.target.checked;$('#stmNo').onclick=()=>closeModal();
   $('#stmGo').onclick=async()=>{try{await api0('/me/sender-terms',{method:'POST',body:{agree:true,v:t.v}});done=true;mo.disconnect();closeModal();toast('ההתחייבות אושרה ונשמרה');ok()}catch{}}})}
+
+// ---- the bell: updates, refusals, what to do now, and messages from the GiveIL team ----
+const BELL={d:null,t:0,open:false,tab:'all'};
+const bellBtn=cls=>`<button type="button" class="${cls} bellb" onclick="bellOpen(event)" aria-label="התראות"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.6 2H4.4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><i class="bdg"${BELL.d&&bellCount()?'':' hidden'}>${BELL.d?bellCount():''}</i></button>`;
+const bellCount=()=>{const d=BELL.d;if(!d)return 0;return d.unread+d.urgent.filter(x=>x.level!=='info').length};
+function bellMount(){if(!U)return;const tb=$('#topbar');if(tb&&!$('#topbar .bellb'))tb.insertAdjacentHTML('beforeend',bellBtn('b s bellt'));
+  if(!$('#bellP')){document.body.insertAdjacentHTML('beforeend','<div id="bellP" role="dialog" aria-label="התראות" hidden><div class="bp-h"><b>התראות</b><div class="bp-tabs"><button type="button" data-t="all" class="on">הכול</button><button type="button" data-t="new">לא נקראו</button></div><button type="button" class="bp-x" aria-label="סגירה" onclick="bellClose()">✕</button></div><div class="bp-b"></div></div>');
+    $$('#bellP .bp-tabs button').forEach(b=>b.onclick=()=>{BELL.tab=b.dataset.t;$$('#bellP .bp-tabs button').forEach(x=>x.classList.toggle('on',x===b));bellRender()});
+    document.addEventListener('click',e=>{if(BELL.open&&!e.target.closest('#bellP,.bellb'))bellClose()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&BELL.open)bellClose()})}
+  if(!BELL.t){BELL.t=setInterval(()=>{if(!document.hidden&&U)bellLoad()},60000);bellLoad()}}
+async function bellLoad(){try{const r=await fetch('/api/me/bell',{cache:'no-store'});if(!r.ok)return;const d=await r.json();const before=bellCount();BELL.d=d;const n=bellCount();
+  $$('.bellb .bdg').forEach(b=>{b.hidden=!n;b.textContent=n>99?'99+':n});if(n>before&&before>=0&&BELL.loaded)$$('.bellb').forEach(b=>{b.classList.remove('ring');void b.offsetWidth;b.classList.add('ring')});BELL.loaded=1;if(BELL.open)bellRender()}catch{}}
+const bellAgo=s=>{const t=Date.parse(s);if(!t)return '';const m=Math.round((Date.now()-t)/6e4);if(m<1)return 'עכשיו';if(m<60)return `לפני ${m} דק׳`;const h=Math.round(m/60);if(h<24)return `לפני ${h} שע׳`;const d=Math.round(h/24);return d===1?'אתמול':`לפני ${d} ימים`};
+const BELLK={pay:['₪','g'],fail:['!','r'],amb:['＋','v'],sys:['i','b'],recharge:['↻','r'],amex:['💳','a'],terms:['✓','a'],plan:['⏳','a'],contract:['!','r'],sms:['✉','a'],ending:['⏰','a']};
+function bellRender(){const box=$('#bellP .bp-b');const d=BELL.d;if(!box)return;if(!d){box.innerHTML='<div class="bp-e">טוען…</div>';return}
+  const L=BELL.tab==='new'?d.items.filter(x=>x.unread):d.items;
+  const u=d.urgent.length?`<div class="bp-s">לטיפול עכשיו</div>${d.urgent.map((x,i)=>`<div class="bp-u ${x.level==='info'?'info':''}"><span class="ic ${(BELLK[x.k]||['!','a'])[1]}">${(BELLK[x.k]||['!'])[0]}</span><div><b>${esc(x.title)}</b><small>${esc(x.sub||'')}</small></div>${x.link||x.act?`<a class="b s ${x.level==='info'?'':'p'}" href="${x.act?'#':esc(x.link)}" data-u="${i}">${esc(x.cta||'פתיחה')}</a>`:''}</div>`).join('')}`:'';
+  const it=L.length?`<div class="bp-s">${BELL.tab==='new'?'לא נקראו':'עדכונים אחרונים'}</div>${L.map(x=>`<a class="bp-i ${x.unread?'un':''} ${x.k==='sys'&&x.level==='urgent'?'hot':''}" href="${x.link?esc(x.link):'#'}" ${x.link&&x.link.startsWith('http')?'target="_blank" rel="noopener"':''} ${x.link?'':'data-nl="1"'}><span class="ic ${(BELLK[x.k]||['•','b'])[1]}">${(BELLK[x.k]||['•'])[0]}</span><div><b>${esc(x.title)}</b>${x.sub?`<small class="${x.k==='sys'?'full':''}">${esc(x.sub)}</small>`:''}<em>${x.from?esc(x.from)+' · ':''}${bellAgo(x.at)}</em></div></a>`).join('')}`:`<div class="bp-e">${BELL.tab==='new'?'אין עדכונים שלא קראתם':'עוד אין עדכונים. תרומות, סירובים ושגרירים חדשים יופיעו כאן.'}</div>`;
+  box.innerHTML=u+it;
+  $$('#bellP [data-u]').forEach(a=>a.onclick=async e=>{const x=d.urgent[+a.dataset.u];if(x.act==='terms'){e.preventDefault();try{await senderTerms();bellLoad()}catch{}return}bellClose()});
+  $$('#bellP .bp-i').forEach(a=>a.addEventListener('click',e=>{if(a.dataset.nl)e.preventDefault();else bellClose()}))}
+async function bellOpen(e){if(e)e.stopPropagation();if(BELL.open)return bellClose();bellMount();const p=$('#bellP');BELL.open=true;p.hidden=false;
+  const b=e&&e.currentTarget;if(b&&!MX()){const r=b.getBoundingClientRect();p.style.top=(r.bottom+8)+'px';p.style.left=Math.max(12,r.left)+'px';p.style.right='auto'}else{p.style.top='';p.style.left='';p.style.right=''}
+  bellRender();await bellLoad();setTimeout(()=>{if(!BELL.open)return;api0('/me/bell/seen',{method:'POST'}).then(()=>{if(BELL.d){BELL.d.unread=0;const n=bellCount();$$('.bellb .bdg').forEach(x=>{x.hidden=!n;x.textContent=n})}}).catch(()=>{})},1500)}
+function bellClose(){BELL.open=false;const p=$('#bellP');if(p)p.hidden=true;if(BELL.d)BELL.d.items.forEach(x=>x.unread=false)}
 const modal=(html,w)=>{$('#modC').style.width=w||'';$('#modC').innerHTML=html;$('#mod').classList.add('on')};const closeModal=()=>$('#mod').classList.remove('on');$('#mod').onclick=e=>{if(e.target.id==='mod')closeModal()};
 const dt=s=>{if(!s)return '';const d=new Date(s.includes('T')?s:s.replace(' ','T')+'Z');return d.toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
 const toLocal=s=>{if(!s)return '';const d=new Date(s);if(isNaN(d))return s.slice(0,16);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -1784,7 +1836,7 @@ function drawer(on){$('#side').classList.toggle('open',on);$('#bk').classList.to
 const TABPERM={basic:'edit',design:'edit',levels:'edit',settings:'edit',donations:'donations',teams:'teams',messages:'messages',payment:'_owner',event:'donations'};
 const tabOk=k=>!U||!U.sub||!TABPERM[k]||!!U.sub[TABPERM[k]];
 const SHORT={overview:'סקירה',basic:'פרטים',design:'עיצוב',levels:'כפתורים',settings:'הגדרות',donations:'תרומות',teams:'שגרירים',payment:'סליקה',messages:'הודעות',share:'שיתוף',event:'אירוע'};
-async function route(){{const g=$('#gwNav');if(g)g.hidden=!!(U&&U.sub)}planMark();const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
+async function route(){if(!U)return;{const g=$('#gwNav');if(g)g.hidden=!!(U&&U.sub)}planMark();const h=(location.hash||'#/').slice(2);const [a,b,c]=h.split('?')[0].split('/');CURP=a==='c'?(c||'overview'):(a||'home');setDirty(false);LASTHASH=location.hash;drawer(false);$$('aside a[data-p]').forEach(x=>x.classList.remove('on'));scrollTo(0,0);
   if(a==='c'&&b){if(!C||C.id!=+b)C=await api('/campaigns/'+b);$('#campNav').hidden=false;$('#side').classList.add('incamp');$('#campName').textContent=C.title;campSwitch();{const run=C.status==='live'||C.status==='ended',r=$('#grpRun'),b=$('#grpBuild');if(run)r.parentNode.insertBefore(r,b);else b.parentNode.insertBefore(b,r)}$$('#campNav a').forEach(x=>{x.href=`#/c/${C.id}/${x.dataset.p.split('/')[1]}`;x.classList.toggle('on',x.dataset.p==='c/'+(c||'overview'))});
     const cur=tabOk(c||'overview')?(c||'overview'):'overview';$('#ctabs').hidden=false;buildCtabs(cur);
     gxSkel();return Promise.resolve((pages['c_'+cur]||pages.c_overview)()).then(gxShow).then(()=>tourAuto(pages['c_'+cur]?cur:'overview'))}
@@ -1864,7 +1916,7 @@ function nextNudge(){if(!C)return;const cur=(location.hash.split('/')[3]||'').sp
 addEventListener('hashchange',()=>{$('#trNx')?.remove();tourEnd()});
 // sub is escaped: it is almost always a campaign's own title, and a title is written by the nonprofit.
 // A page that needs markup under the heading passes it as subHtml, having escaped its own text.
-const setTop=(t,sub='',acts='',subHtml='')=>{$('#pgTitle').innerHTML=esc(t)+(subHtml||sub?`<small>${subHtml||esc(sub)}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive();$('#pgState').innerHTML=stateStrip()};
+const setTop=(t,sub='',acts='',subHtml='')=>{bellMount();$('#pgTitle').innerHTML=esc(t)+(subHtml||sub?`<small>${subHtml||esc(sub)}</small>`:'');$('#pgActs').innerHTML=acts;$('#pgCamp').innerHTML=topLive();$('#pgState').innerHTML=stateStrip()};
 // the campaign's state and the way to publish it are on every screen, next to the preview
 function topLive(){if(!C||!C.slug)return '';const live=C.status==='live',ended=C.status==='ended';
   const pv=`<a class="b s" href="/c/${C.slug}" target="_blank">${live||ended?'צפייה בדף ↗':'תצוגה מקדימה ↗'}</a>`;
@@ -1884,7 +1936,7 @@ function stateStrip(){if(!C||!C.slug)return '';
 const pages={};
 
 // ---- home ----
-pages.home=async()=>{const hr=new Date().getHours();const hi=hr<5?'לילה טוב':hr<12?'בוקר טוב':hr<17?'צהריים טובים':hr<21?'ערב טוב':'לילה טוב';
+pages.home=async()=>{if(!U)return;const hr=new Date().getHours();const hi=hr<5?'לילה טוב':hr<12?'בוקר טוב':hr<17?'צהריים טובים':hr<21?'ערב טוב':'לילה טוב';
   setTop(`${hi}, ${(U.name||'').split(' ')[0]}`,esc(U.org_name||U.org||''),U.sub?'':`<button class="b p" onclick="newCamp()">+ קמפיין חדש</button>`);
   let v='';if(!U.sub){
   const ev=(U.mailEnabled&&!U.email_verified&&U.role!=='admin')?`<div class="card" style="margin-bottom:12px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-color:#f59e0b"><div style="flex:1"><b>✉️ אמתו את כתובת האימייל</b><div class="small muted">שלחנו קישור ל-${esc(U.email)}. בלי אימות אי אפשר להעלות קמפיין לאוויר.</div></div><button class="b" onclick="resendVerify()">שליחה מחדש</button></div>`:'';
@@ -3138,7 +3190,7 @@ function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evB
   }}
 
 // ---- superadmin: control room ----
-const ATABS=[['live','סקירה'],['todo','מחכה לי'],['users','עמותות'],['camps','קמפיינים'],['dons','תרומות'],['visits','מבקרים'],['usage','הודעות ועלויות'],['log','יומן'],['settings','הגדרות']];
+const ATABS=[['live','סקירה'],['todo','מחכה לי'],['users','עמותות'],['bell','הודעה לעמותות'],['camps','קמפיינים'],['dons','תרומות'],['visits','מבקרים'],['usage','הודעות ועלויות'],['log','יומן'],['settings','הגדרות']];
 const EVL={'user.signup':['🆕','הרשמה חדשה'],'auth.login':['🔑','התחברות'],'auth.fail':['⛔','כניסה נכשלה'],'auth.locked':['🔒','חשבון ננעל זמנית'],'auth.blocked':['🚫','ניסיון כניסה של משתמש מושעה'],'auth.password':['🔁','שינוי סיסמה'],'auth.forgot':['📨','בקשת איפוס סיסמה'],'auth.reset':['🔁','סיסמה אופסה'],'campaign.create':['✨','קמפיין חדש'],'campaign.status':['🚦','שינוי סטטוס'],'campaign.delete':['🗑','קמפיין נמחק'],'provider.change':['💳','פרטי סליקה עודכנו'],'donation.paid':['💸','תרומה'],'donation.test':['🧪','תרומת בדיקה'],'donation.import':['⬆','ייבוא תרומות'],'contract.sign':['✍️','חתימת הסכם'],'billing.claim':['🧾','דיווח על תשלום'],'team.join':['🙋','שגריר חדש'],'message.send':['✉️','שליחת הודעות'],'upload':['🖼','העלאת קובץ'],'payment.error':['⚠️','שגיאת סליקה'],'server.error':['🐞','שגיאת שרת'],'server.crash':['💥','קריסת שרת'],'server.start':['🚀','גרסה עלתה'],'security.origin':['🛡','נחסמה בקשה מאתר זר'],'security.ratelimit':['🛡','הגבלת קצב'],'security.scan':['🤖','בוט סורק פרצות'],'admin.block':['🚫','משתמש הושעה'],'admin.unblock':['✅','השעיה בוטלה'],'admin.pause':['⏸','קמפיין הושהה'],'admin.resume':['▶️','קמפיין חודש'],'admin.impersonate':['👀','כניסה כמשתמש'],'admin.payment':['💳','טיפול בתשלום'],'admin.contract':['📝','טיפול בהסכם'],'admin.provider':['🔐','טיפול בסליקה'],'admin.campaign_status':['👑','סטטוס ע״י מנהל'],'admin.reset_pw':['🔑','איפוס סיסמה ע״י מנהל'],'admin.channels':['📨','שירותי הודעות לקמפיין'],'donation.recovered':['💚','תרומה שננטשה הוצלה'],'mail.test':['📨','מייל בדיקה'],'backup':['💾','גיבוי'],'backup.error':['💾','גיבוי נכשל'],'wa.sent':['💬','וואטסאפ נשלח'],'wa.error':['💬','וואטסאפ נכשל']};
 const EVG=[['','הכול'],['donation.','תרומות'],['auth.','כניסות'],['user.','הרשמות'],['campaign.','קמפיינים'],['provider.','סליקה'],['contract.','הסכמים'],['billing.','תשלומים'],['team.','שגרירים'],['admin.','פעולות מנהל'],['security.','אבטחה'],['server.','שרת']];
 const kb=n=>n>=1e9?(n/1e9).toFixed(1)+'GB':n>=1e6?(n/1e6).toFixed(1)+'MB':Math.round(n/1e3)+'KB';
@@ -3244,6 +3296,19 @@ ADMT.usage=async()=>{const days=ADM.ud||3650;const U=await api('/admin/usage?day
   $('#usSave').onclick=async()=>{await api('/admin/pricing',{method:'PUT',body:{...P,smsCost:$('#usSc').value,mailCost:$('#usMc').value,smsPack:$('#usPk').value,smsPack2:$('#usPk2').value,smsPack3:$('#usPk3').value,smsMarkup2:$('#usMk2').value,smsMarkup3:$('#usMk3').value,subMailCap:$('#usSubM').value,smsPackQty:$('#usQty').value,smsMarkup:$('#usMk').value,subSmsQty:$('#usSub').value,mailCap:$('#usCap').value}});toast('נשמר');ADMT.usage()};
   $$('[data-ud]').forEach(b=>b.onclick=()=>{ADM.ud=+b.dataset.ud;ADMT.usage()});
   $$('[data-uadd]').forEach(b=>b.onclick=async()=>{const q=prompt('כמה הודעות SMS להוסיף ליתרת העמותה בלי תשלום?',String(P.smsPackQty));if(!q)return;await api(+b.dataset.uadd?`/admin/campaigns/${b.dataset.uadd}/sms-pack`:`/admin/users/${b.dataset.uid}/sms-pack`,{method:'POST',body:{qty:+q}});toast('נוסף');ADMT.usage()})};
+ADMT.bell=async()=>{const r=await api('/admin/bell');
+  $('#aBody').innerHTML=`<div class="card abell"><h3>הודעה לעמותות</h3><p class="small muted">מופיעה בפעמון של העמותה (או של כולן), ואם מסמנים גם במייל לבעלי החשבון.</p>
+   <div class="grid g2"><label>למי<select id="abTo"><option value="0">כל העמותות</option>${r.orgs.map(o=>`<option value="${o.id}">${esc(o.n||'#'+o.id)}</option>`).join('')}</select></label>
+   <label>סוג<select id="abLv"><option value="info">עדכון</option><option value="urgent">חשוב (מסומן באדום)</option></select></label></div>
+   <label>כותרת<input id="abT" maxlength="120" placeholder="למשל: תחזוקה מתוכננת הלילה ב-23:00"></label>
+   <label>תוכן (לא חובה)<textarea id="abB" maxlength="1000" style="min-height:90px"></textarea></label>
+   <label>קישור (לא חובה)<input id="abL" dir="ltr" placeholder="#/mail או https://…"></label>
+   <label class="ck"><input type="checkbox" id="abM"><span>לשלוח גם במייל</span></label>
+   <button class="b p" id="abGo" style="margin-top:10px">שליחה</button></div>
+  <div class="card" style="margin-top:14px"><h3>נשלחו</h3>${r.sent.length?`<div class="abl">${r.sent.map(m=>`<div class="abr"><div><b>${m.level==='urgent'?'<span class="plb x">חשוב</span> ':''}${esc(m.title)}</b><small>${esc(m.to)} · ${dt(m.created)}${m.mailed?' · נשלח גם במייל':''}</small>${m.body?`<p>${esc(m.body)}</p>`:''}</div><button class="b s" data-del="${m.id}">מחיקה</button></div>`).join('')}</div>`:'<div class="empty">עוד לא נשלחו הודעות</div>'}</div>`;
+  $('#abGo').onclick=async()=>{const to=+$('#abTo').value;const all=!to;if(all&&!confirm($('#abM').checked?'לשלוח לכל העמותות, בפעמון ובמייל?':'להציג את ההודעה בפעמון של כל העמותות?'))return;
+    await api('/admin/bell',{method:'POST',body:{org:to,level:$('#abLv').value,title:$('#abT').value,body:$('#abB').value,link:$('#abL').value,mail:$('#abM').checked}});toast('ההודעה נשלחה');ADMT.bell()};
+  $$('#aBody [data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('למחוק את ההודעה? היא תיעלם מהפעמון של העמותות.'))return;await api('/admin/bell/'+b.dataset.del,{method:'DELETE'});ADMT.bell()})};
 ADMT.todo=async()=>{$('#aBody').innerHTML='<div id="aLeads"></div><div id="admProv"></div><div id="aCt"></div><div id="aPay"></div>';admLeads().catch(()=>{});await admProvLoad();
   const cts=await api('/admin/contracts');const CTST={pending:'<span class="tag pending">⏳ ממתין לאישור</span>',approved:'<span class="tag ok">מאושר</span>',rejected:'<span class="tag" style="color:#dc2626">נדחה</span>'};const dl=(n,t)=>n?`<a class="b s" target="_blank" href="/api/doc/${esc(n)}">${t}</a>`:'';
   $('#aCt').innerHTML=`<div class="card" style="margin-top:14px"><h3>הסכמים ואימות מורשי חתימה (${cts.filter(c=>c.status==='pending').length} ממתינים)</h3><div class="hint" style="margin-bottom:10px">לפני אישור: בדקו שהשם בת.ז. תואם לחותם, שמסמך ההסכמה מציין אותו כמורשה חתימה, ושהוא מופיע כבעל תפקיד ב<a href="https://www.guidestar.org.il" target="_blank">גיידסטאר</a>. מומלץ להתקשר למספר הטלפון הרשום של העמותה (לא למספר שהמשתמש מסר).</div><div class="tblwrap"><table class="tbl"><tr><th>#</th><th>עמותה</th><th>חותם</th><th>מסמכים</th><th>סטטוס</th><th></th></tr>${cts.map(c=>`<tr><td>${c.id}</td><td><b>${esc(c.org)}</b><div class="small muted">${esc(c.org_number||'')} · <a target="_blank" href="https://www.guidestar.org.il/organization/${encodeURIComponent(c.org_number||'')}">גיידסטאר ↗</a></div></td><td><a href="javascript:admUser(${c.user_id})">${esc(c.name)}</a><div class="small muted">ת.ז. ${esc(c.id_number)} · ${esc(c.role_title||'')}<br><span dir="ltr">${esc(c.email)}</span> ${esc(c.phone||'')}<br>${dt(c.created)} · ${c.method==='manual'?'חתימה ידנית':'חתימה דיגיטלית'}</div></td><td><div class="acts"><a class="b s" target="_blank" href="/contract/${c.id}">הסכם</a>${dl(c.file,'חתום')}${dl(c.docs.id,'ת.ז.')}${dl(c.docs.auth,'הסמכה')}</div></td><td>${CTST[c.status]||''}${c.review_note?`<div class="small muted">${esc(c.review_note)}</div>`:''}</td><td><div class="acts">${c.status!=='approved'?`<button class="b s g" onclick="ctRev(${c.id},'approved')">אישור</button>`:''}${c.status!=='rejected'?`<button class="b s r" onclick="ctRev(${c.id},'rejected')">דחייה</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="6"><div class="empty">עדיין אין הסכמים</div></td></tr>'}</table></div></div>`;
@@ -3613,9 +3678,9 @@ function mxChrome(){const B=document.body;if(!$('#mxTab')||!B.classList.contains
   const a=$('#pgActs');B.classList.toggle('hasact',!!(inC&&a&&a.children.length&&CURP!=='donations'));
   const T=$('#mxTop'),N=$('#mxNote');
   if(inC){const live=C.status==='live',ended=C.status==='ended',k=live?'live':ended?'done':'test';
-    T.innerHTML=`<a class="ib" href="#/camps" aria-label="חזרה לקמפיינים">${MXI.back}</a><button type="button" class="nm" onclick="mxCamp()"><b>${esc(C.title)}</b><span class="${k}"><i></i>${live?'באוויר':ended?'הסתיים':'מצב בדיקה'}</span></button>${C.slug?`<a class="ib" href="/c/${esc(C.slug)}" target="_blank" aria-label="צפייה בדף">${MXI.eye}</a>`:''}<button type="button" class="ib" onclick="mxCamp()" aria-label="פעולות בקמפיין">${MXI.dots}</button>`;
+    T.innerHTML=`<a class="ib" href="#/camps" aria-label="חזרה לקמפיינים">${MXI.back}</a><button type="button" class="nm" onclick="mxCamp()"><b>${esc(C.title)}</b><span class="${k}"><i></i>${live?'באוויר':ended?'הסתיים':'מצב בדיקה'}</span></button>${C.slug?`<a class="ib" href="/c/${esc(C.slug)}" target="_blank" aria-label="צפייה בדף">${MXI.eye}</a>`:''}${bellBtn('ib')}<button type="button" class="ib" onclick="mxCamp()" aria-label="פעולות בקמפיין">${MXI.dots}</button>`;
     const show=!live&&!ended&&C.slug&&CURP==='overview';N.style.display=show?'':'none';N.innerHTML=show?`<span><b>מצב בדיקה.</b> הדף פתוח רק לכם, ולא נגבה כסף.</span><button type="button" onclick="goLive()">עלייה לאוויר</button>`:''}
-  else{N.style.display='none';T.innerHTML=`<a class="lg" href="#/"><img src="/logo.svg" alt=""><span dir="ltr">Give<b>IL</b></span></a><span class="sp"></span><a class="av" href="#/account" aria-label="החשבון שלי">${esc(mxIni(U&&U.name).slice(0,1))}</a>`}}
+  else{N.style.display='none';T.innerHTML=`<a class="lg" href="#/"><img src="/logo.svg" alt=""><span dir="ltr">Give<b>IL</b></span></a><span class="sp"></span>${bellBtn('ib')}<a class="av" href="#/account" aria-label="החשבון שלי">${esc(mxIni(U&&U.name).slice(0,1))}</a>`}}
 function mxCamp(){if(!C)return;const live=C.status==='live',ended=C.status==='ended';const others=(CLIST||[]).filter(c=>c.id!==C.id);
   mxSheet(`<div class="mxsh-h"><b>${esc(C.title)}</b><span>${live?'באוויר. הדף פתוח לתורמים והתרומות אמיתיות.':ended?'הקמפיין הסתיים. הדף פתוח לקריאה בלבד.':'מצב בדיקה. הדף פתוח רק לכם ולא נגבה כסף.'}</span></div>
   ${!live&&!ended?`<button class="mxr pri" data-x onclick="goLive()">עלייה לאוויר</button>`:''}
