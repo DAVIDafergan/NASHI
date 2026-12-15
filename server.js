@@ -251,7 +251,7 @@ async function certMail(c, d) {
   const t = TORAH(c); if (!t.on || !t.cert || !mail.enabled() || !d.email || d.test) return;
   const o = certData(c, d), url = (process.env.BASE_URL || '') + '/cert/' + d.token;
   const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
-  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#efe9dc;padding:22px 10px;font-family:Rubik,Arial,sans-serif">
+  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#efe9dc;padding:22px 10px;font-family:Heebo,Arial,sans-serif">
    <div style="max-width:620px;margin:0 auto">
     <p style="font-size:16px;line-height:1.7;color:#2b2419;margin:0 0 16px">שלום ${mail.esc(d.name || '')}, תודה רבה. זו תעודת הרכישה שלך — היא שלך לשמור, להדפיס ולשלוח.</p>
     ${CERT.certificate(o)}
@@ -2980,9 +2980,9 @@ function guidePage(req, a) {
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${hx(title)} | GiveIL</title><meta name="description" content="${hx(desc)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="${a ? 'article' : 'website'}"><meta property="og:title" content="${hx(title)}"><meta property="og:description" content="${hx(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${b}/og.jpg"><meta property="og:locale" content="he_IL"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/icon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;800&display=swap" rel="stylesheet">
+<link rel="icon" href="/icon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 ${ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('')}
-<style>:root{--ink:#1c1917;--mut:#6b6762;--line:#e7e5e4;--p:#5b3df5}*{box-sizing:border-box}body{margin:0;font-family:Rubik,system-ui,sans-serif;color:var(--ink);background:#fafaf9;line-height:1.75;font-size:17px}a{color:var(--p)}
+<style>:root{--ink:#1c1917;--mut:#6b6762;--line:#e7e5e4;--p:#5b3df5}*{box-sizing:border-box}body{margin:0;font-family:Heebo,system-ui,sans-serif;color:var(--ink);background:#fafaf9;line-height:1.75;font-size:17px}a{color:var(--p)}
 header{background:#fff;border-bottom:1px solid var(--line)}header .w{display:flex;align-items:center;justify-content:space-between;height:64px}.logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:20px}.logo img{width:30px}.logo b{color:#0038b8}
 .w{max-width:820px;margin:0 auto;padding:0 20px}.btn{display:inline-flex;align-items:center;min-height:42px;padding:0 18px;border-radius:999px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:15px}.btn.wa{background:#25d366}
 main{padding:28px 0 60px}.bc{font-size:13px;color:var(--mut)}.bc a{color:var(--mut)}h1{font-size:clamp(28px,4.5vw,40px);line-height:1.2;margin:14px 0 8px;letter-spacing:-.01em}.meta{font-size:13px;color:var(--mut);margin-bottom:22px}
