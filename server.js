@@ -556,6 +556,70 @@ app.get('/api/donors.csv', auth, needDonors, (req, res) => {
 
 // ---- yearly management: standing orders and writing to donors (subscription only, like the book itself) ----
 try { db.exec('CREATE TABLE IF NOT EXISTS optouts(org INTEGER NOT NULL, k TEXT NOT NULL, created TEXT DEFAULT (datetime(\'now\')), PRIMARY KEY(org,k))'); } catch { }
+
+// ---- the spam law (Communications Law §30A): consent, opt-out, labels, and the sender's undertaking ----
+// A message that asks for money, or tells people about the organisation's work, goes only to someone who
+// said yes beforehand, opens with the word "פרסומת", names who sent it, and carries a removal link that works
+// with one click. Saying yes and saying no are both kept with the time, the address and the wording, as proof.
+try {
+  db.exec("CREATE TABLE IF NOT EXISTS consents(org INTEGER NOT NULL, k TEXT NOT NULL, src TEXT DEFAULT '', created TEXT DEFAULT (datetime('now')), PRIMARY KEY(org,k))");
+  db.exec("CREATE TABLE IF NOT EXISTS consent_log(id INTEGER PRIMARY KEY AUTOINCREMENT, org INTEGER, k TEXT, act TEXT, src TEXT DEFAULT '', text TEXT DEFAULT '', ip TEXT DEFAULT '', ua TEXT DEFAULT '', ref TEXT DEFAULT '', created TEXT DEFAULT (datetime('now')))");
+  db.exec("CREATE TABLE IF NOT EXISTS unsub_links(code TEXT PRIMARY KEY, org INTEGER NOT NULL, keys TEXT NOT NULL, created TEXT DEFAULT (datetime('now')))");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS unsub_ok ON unsub_links(org, keys)");
+} catch { }
+for (const t of ['donations', 'teams']) { try { db.exec(`ALTER TABLE ${t} ADD COLUMN mkt INTEGER DEFAULT 0`); } catch { } }
+try { db.exec("ALTER TABLE users ADD COLUMN sender_terms TEXT DEFAULT ''"); } catch { }
+const phKey = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return d.length >= 9 ? 'p:' + d : ''; };
+const mlKey = m => { const e = String(m || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? 'm:' + e : ''; };
+// every way a person can be named: the phone (as typed and as a local number), the mail, and the donor key of the book
+const keysOf = r => { const raw = String((r && r.phone) || '').replace(/[-\s+]/g, ''); return [...new Set([phKey(r && r.phone), raw ? 'p:' + raw : '', mlKey(r && (r.email || r.mail)), (r && r.k) || ''].filter(Boolean))]; };
+const SPQ = { con: db.prepare('SELECT created FROM consents WHERE org=? AND k=?'), out: db.prepare('SELECT created FROM optouts WHERE org=? AND k=?'),
+  grant: db.prepare("INSERT INTO consents(org,k,src,created) VALUES(?,?,?,datetime('now')) ON CONFLICT(org,k) DO UPDATE SET src=excluded.src, created=excluded.created"),
+  unout: db.prepare('DELETE FROM optouts WHERE org=? AND k=?'), log: db.prepare('INSERT INTO consent_log(org,k,act,src,text,ip,ua,ref) VALUES(?,?,?,?,?,?,?,?)') };
+const CONSENT_TXT = org => `אני מאשר/ת לקבל מ${org || 'העמותה'} עדכונים, תזכורות ובקשות לתרומה במייל, ב-SMS ובוואטסאפ. אפשר להסיר בכל עת.`;
+function consentGrant(oid, r, src, req, ref, text) {
+  const ks = keysOf(r).filter(k => !k.startsWith('d:')); if (!oid || !ks.length) return false;
+  const ip = req ? String(req.ip || '') : '', ua = req ? String(req.get && req.get('user-agent') || '').slice(0, 200) : '';
+  for (const k of ks) { SPQ.grant.run(oid, k, src); SPQ.unout.run(oid, k); SPQ.log.run(oid, k, 'grant', src, String(text || '').slice(0, 400), ip, ua, String(ref || '')); }
+  return true;
+}
+const consentOf = (oid, r) => { let best = ''; for (const k of keysOf(r)) { const x = SPQ.con.get(oid, k); if (x && x.created > best) best = x.created; } return best; };
+// removed from this organisation, or from every organisation on GiveIL after the last time they said yes
+const optedOut = (oid, r, since = '') => { for (const k of keysOf(r)) { if (SPQ.out.get(oid, k)) return true; const g = SPQ.out.get(0, k); if (g && (!since || g.created >= since)) return true; } return false; };
+const mktOk = (oid, r) => { const c = consentOf(oid, r); return !!c && !optedOut(oid, r, c); };
+const senderOf = oid => { const u = db.prepare('SELECT org_name,org,phone,email FROM users WHERE id=?').get(oid) || {}; return { name: u.org_name || u.org || '', phone: u.phone || '', email: u.email || '' }; };
+function unsubCode(oid, r) {
+  const keys = JSON.stringify(keysOf(r).sort()); const have = db.prepare('SELECT code FROM unsub_links WHERE org=? AND keys=?').get(oid, keys); if (have) return have.code;
+  for (let i = 0; i < 5; i++) { const code = crypto.randomBytes(6).toString('base64url'); try { db.prepare('INSERT INTO unsub_links(code,org,keys) VALUES(?,?,?)').run(code, oid, keys); return code; } catch { } }
+  return '';
+}
+const unsubUrl = (oid, r) => `${CANON}/x/${unsubCode(oid, r)}`;
+const adSubject = s => (/^\s*פרסומת/.test(s) ? s : 'פרסומת: ' + s);
+const adText = (oid, r, text) => { const o = senderOf(oid); const t = String(text || '').trim(); return `${/^\s*פרסומת/.test(t) ? '' : `פרסומת מ${o.name || 'העמותה'}:\n`}${t}\nלהסרה: ${unsubUrl(oid, r)}`; };
+const tailOut = (oid, r) => `\nלהסרה מהודעות: ${unsubUrl(oid, r)}`;
+const adFooter = (oid, r, why) => { const o = senderOf(oid), e = mail.esc; return `${why ? e(why) + ' ' : ''}נשלח על ידי ${e(o.name || 'העמותה')}${o.phone ? ' · ' + e(o.phone) : ''}${o.email ? ' · ' + e(o.email) : ''}. <a href="${unsubUrl(oid, r)}" style="color:#6b6762">להסרה מרשימת התפוצה</a>`; };
+// the undertaking every organisation accepts before it sends: it is the sender, it writes only to people who agreed, and it carries the claims
+const SENDER_V = '2026-12-15';
+const SENDER_TERMS = [
+  'העמותה היא השולחת והמפרסמת של כל הודעה שיוצאת מהחשבון שלה, במייל, ב-SMS, בוואטסאפ או בכל דרך אחרת. GiveIL מספקת כלי טכני בלבד, ואינה השולחת ואינה המפרסמת.',
+  'העמותה תשלח דבר פרסומת, לרבות בקשה לתרומה, עדכון, ברכה או תזכורת, רק למי שנתן לה הסכמה מפורשת מראש, כנדרש בסעיף 30א לחוק התקשורת (בזק ושידורים), התשמ"ב-1982.',
+  'כל אדם שהעמותה מוסיפה בעצמה (שגריר, מתחייב, תורם שהוזן ידנית או ברשימה) – העמותה מצהירה שקיבלה ממנו הסכמה כזו, ושתוכל להציג אותה אם תידרש.',
+  'העמותה לא תסיר ולא תעקוף את הסימון "פרסומת", את פרטי השולח ואת קישור ההסרה שהמערכת מוסיפה, ותכבד מיד כל בקשת הסרה, גם כזו שהגיעה אליה בטלפון, במייל או בכל דרך אחרת.',
+  'העמותה נושאת באחריות המלאה והבלעדית לכל תביעה, דרישה, קנס או פיצוי (לרבות פיצוי ללא הוכחת נזק) הנובעים מהודעה שנשלחה מהחשבון שלה, ותשפה את מפעילת GiveIL מיד עם דרישה ראשונה על כל סכום, הוצאה ושכר טרחת עורך דין שייגרמו לה בשל הודעה כזו.',
+  'מפעילת GiveIL רשאית לעצור שליחה, להשעות את האפשרות לשלוח או את החשבון, ולמסור את פרטי העמותה לנמען או לרשות מוסמכת, ככל שהדין מחייב.',
+  'האישור נשמר עם שם המאשר, התאריך, השעה וכתובת ה-IP, ומחייב את העמותה מרגע האישור.'
+];
+const senderOk = oid => { try { return J((db.prepare('SELECT sender_terms FROM users WHERE id=?').get(oid) || {}).sender_terms).v === SENDER_V; } catch { return false; } };
+const needSender = (res, oid) => { if (senderOk(oid)) return false; res.status(428).json({ error: 'לפני שליחה צריך לאשר את התחייבות העמותה כשולחת הודעות', needTerms: true, v: SENDER_V, terms: SENDER_TERMS }); return true; };
+app.get('/api/me/sender-terms', auth, (req, res) => { const oid = req.user.oid || req.user.id; const t = J((db.prepare('SELECT sender_terms FROM users WHERE id=?').get(oid) || {}).sender_terms); res.json({ accepted: t.v === SENDER_V, at: t.v === SENDER_V ? t.at : '', by: t.v === SENDER_V ? t.name : '', v: SENDER_V, terms: SENDER_TERMS }); });
+app.post('/api/me/sender-terms', auth, (req, res) => {
+  const oid = req.user.oid || req.user.id; if (!(req.body && req.body.agree === true && req.body.v === SENDER_V)) return bad(res, 'צריך לסמן שקראתם ומאשרים');
+  const u = db.prepare('SELECT name,email FROM users WHERE id=?').get(req.user.id) || {};
+  const rec = { v: SENDER_V, at: new Date().toISOString(), ip: String(req.ip || ''), ua: String(req.get('user-agent') || '').slice(0, 200), by: req.user.id, name: u.name || '', mail: u.email || '' };
+  db.prepare('UPDATE users SET sender_terms=? WHERE id=?').run(JSON.stringify(rec), oid);
+  logEvent('sender.terms', { uid: req.user.id, ip: req.ip, msg: `אושרה התחייבות השולח (${SENDER_V}) · ${u.name || ''}` });
+  res.json({ ok: true, at: rec.at });
+});
 const ymIdx = d => d.getFullYear() * 12 + d.getMonth();
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');   // the calendar day, whatever the server's clock zone
 // A standing order is one donation row: the monthly sum and for how many months. The charges themselves
@@ -637,14 +701,16 @@ function donorAudience(oid) {
   const x = { topMin: sorted.length ? Math.max(sorted[Math.max(0, Math.ceil(sorted.length * 0.1) - 1)], 1) : Infinity,
     ending: new Set(standingOrders(oid).filter(o => o.soon).map(o => o.k)), d90: new Date(Date.now() - 90 * 864e5).toISOString().slice(0, 10),
     d30: new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), today: new Date().toISOString().slice(0, 10) };
-  const out = new Set(db.prepare('SELECT k FROM optouts WHERE org=?').all(oid).map(r => r.k));
-  return { rows, x, out };
+  // `out` is everyone this organisation may not write to: no consent on record, or asked to be removed
+  const out = new Set(), cnt = { optout: 0, noConsent: 0 };
+  for (const r of rows) { const c = consentOf(oid, r); if (!c) { out.add(r.k); cnt.noConsent++; } else if (optedOut(oid, r, c)) { out.add(r.k); cnt.optout++; } }
+  return { rows, x, out, cnt };
 }
 const unsubTok = (oid, k) => Buffer.from(oid + '|' + k).toString('base64url') + '.' + require('crypto').createHmac('sha256', SECRET).update('unsub|' + oid + '|' + k).digest('base64url').slice(0, 24);
 const fillDonor = (t, d, org) => String(t || '').replace(/\{שם מלא\}/g, d.name || '').replace(/\{שם\}/g, String(d.name || '').trim().split(' ')[0] || 'שלום')
   .replace(/\{סכום\}/g, '₪' + Math.round(+d.total || 0).toLocaleString('en-US')).replace(/\{עמותה\}/g, org || '');
 app.get('/api/dbook/audience', auth, needDonors, (req, res) => {
-  const { rows, x, out } = donorAudience(req.user.oid);
+  const { rows, x, out, cnt: why } = donorAudience(req.user.oid);
   // what is worth writing right now, worked out from the calendar and from the giving itself
   const cnt = k => rows.filter(d => DSEG[k][1](d, x) && !out.has(d.k)).length, tips = [], h = nextHoliday();
   if (h && cnt('all')) tips.push({ tone: 'gold', seg: 'all', n: cnt('all'), title: h.now ? `${h.name} עכשיו` : h.days === 1 ? `${h.name} מחר` : `${h.name} בעוד ${h.days} ימים`, why: 'ברכת חג ותודה לכל התורמים, בנוסח מוכן שאפשר לשנות.', subject: `${h.wish} מ{עמותה}`, text: `שלום {שם},\n\n${h.body}\n\n{עמותה}` });
@@ -653,15 +719,15 @@ app.get('/api/dbook/audience', auth, needDonors, (req, res) => {
   if (cnt('fresh')) tips.push({ tone: 'pink', seg: 'fresh', n: cnt('fresh'), title: 'ברוכים הבאים לתורמים חדשים', why: 'מי שתרם לכם לראשונה בחודש האחרון. מילה אישית עכשיו הופכת תורם חד-פעמי לשותף.', subject: '{שם}, ברוכים הבאים למשפחה של {עמותה}', text: 'שלום {שם},\n\nזו הייתה התרומה הראשונה שלך אלינו, ורצינו להגיד תודה ולהכיר.\n\n[שניים-שלושה משפטים על העמותה ומה היא עושה]\n\nשמחים שהצטרפת,\n{עמותה}' });
   if (cnt('anniv')) tips.push({ tone: 'cyan', seg: 'anniv', n: cnt('anniv'), title: 'שנה לתרומה הראשונה', why: 'תורמים שהחודש מלאה שנה או יותר מאז שתרמו לכם לראשונה. הזדמנות טבעית לחזור אליהם.', subject: '{שם}, עברה שנה', text: 'שלום {שם},\n\nהחודש לפני שנה תרמת לנו בפעם הראשונה. מאז [משפט על מה שקרה בשנה הזו].\n\nרצינו להגיד תודה שהיית שם מההתחלה.\n\n{עמותה}' });
   if (cnt('lapsed')) tips.push({ tone: 'violet', seg: 'lapsed', n: cnt('lapsed'), title: 'תורמים שלא שמענו מהם שנה', why: 'עדכון קצר על מה שהשתנה מאז התרומה האחרונה שלהם.' });
-  res.json({ mailOn: mail.enabled(), optouts: out.size, tips, segments: Object.entries(DSEG).map(([k, [label, fn]]) => { const m = rows.filter(d => fn(d, x)); const ok = m.filter(d => !out.has(d.k));
-    return { k, label, n: m.length, mail: ok.filter(d => d.email).length, phone: ok.filter(d => d.phone).length }; }),
+  res.json({ mailOn: mail.enabled(), optouts: why.optout, noConsent: why.noConsent, senderOk: senderOk(req.user.oid), tips, segments: Object.entries(DSEG).map(([k, [label, fn]]) => { const m = rows.filter(d => fn(d, x)); const ok = m.filter(d => !out.has(d.k));
+    return { k, label, all: m.length, n: ok.length, mail: ok.filter(d => d.email).length, phone: ok.filter(d => d.phone).length }; }),
     sent: db.prepare("SELECT id,audience,text,total,sent,failed,created FROM messages WHERE campaign_id IS NULL AND user_id IN (SELECT id FROM users WHERE id=? OR parent_id=?) ORDER BY id DESC LIMIT 12").all(req.user.oid, req.user.oid) });
 });
 // the people of one group, each with the message already written to them - for WhatsApp, one tap each
 app.get('/api/dbook/audience/:seg', auth, needDonors, (req, res) => {
   const seg = DSEG[req.params.seg]; if (!seg) return bad(res, 'not found', 404);
   const { rows, x, out } = donorAudience(req.user.oid); const org = (db.prepare('SELECT org_name,org FROM users WHERE id=?').get(req.user.oid) || {});
-  res.json(rows.filter(d => seg[1](d, x) && !out.has(d.k)).slice(0, 500).map(d => ({ k: d.k, name: d.name, phone: d.phone, mail: d.email, total: d.total, text: fillDonor(req.query.text, d, org.org_name || org.org) })));
+  res.json(rows.filter(d => seg[1](d, x) && !out.has(d.k)).slice(0, 500).map(d => ({ k: d.k, name: d.name, phone: d.phone, mail: d.email, total: d.total, text: adText(req.user.oid, d, fillDonor(req.query.text, d, org.org_name || org.org)) })));
 });
 app.post('/api/dbook/send', auth, needDonors, limit(6, 864e5), async (req, res) => {
   const b = req.body || {}, seg = DSEG[b.segment]; if (!seg) return bad(res, 'נא לבחור למי לשלוח');
@@ -669,15 +735,16 @@ app.post('/api/dbook/send', auth, needDonors, limit(6, 864e5), async (req, res) 
   if (subject.length < 3) return bad(res, 'נא לכתוב נושא להודעה'); if (text.length < 10) return bad(res, 'ההודעה קצרה מדי');
   if (!mail.enabled()) return bad(res, 'שליחת מיילים עדיין לא מופעלת במערכת');
   const { rows, x, out } = donorAudience(req.user.oid); const list = rows.filter(d => seg[1](d, x) && d.email && !out.has(d.k));
-  if (!list.length) return bad(res, 'בקבוצה הזו אין תורמים עם כתובת מייל'); if (list.length > 2000) return bad(res, 'עד 2,000 נמענים בשליחה אחת');
+  if (!list.length) return bad(res, 'בקבוצה הזו אין תורמים עם מייל שאישרו קבלת הודעות');
+  if (!b.test && needSender(res, req.user.oid)) return; if (list.length > 2000) return bad(res, 'עד 2,000 נמענים בשליחה אחת');
   if (!b.test) { const om = orgMail(req.user.oid); if (list.length > om.left) return bad(res, `נשארו לכם ${om.left.toLocaleString('he-IL')} מיילים בדיוור החודש (מתוך ${om.cap.toLocaleString('he-IL')}), והשליחה הזו היא ל-${list.length.toLocaleString('he-IL')} נמענים. אפשר לבחור קבוצה קטנה יותר או לפנות אלינו להגדלה`, 402); }
   const o = db.prepare('SELECT org_name,org,email FROM users WHERE id=?').get(req.user.oid) || {}, org = o.org_name || o.org || '';
-  if (b.test) { const me = req.user.email, d = list[0]; const r = await mail.send({ to: me, subject: '[בדיקה] ' + fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); return res.json({ ok: r.ok, test: true, to: me }); }
+  if (b.test) { const me = req.user.email, d = list[0]; const r = await mail.send({ to: me, subject: '[בדיקה] ' + adSubject(fillDonor(subject, d, org)), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); return res.json({ ok: r.ok, test: true, to: me }); }
   const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(NULL,?,?,?,?,?)').run(req.user.id, 'donors', b.segment, subject + '\n' + text, list.length);
   ev(req, 'donors.mail', { msg: `דיוור ל-${list.length} תורמים · ${seg[0]}` });
   res.json({ ok: true, queued: list.length });
   let sent = 0, failed = 0;
-  for (const d of list) { try { const r = await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); if (r.ok) { sent++; countMsg(-req.user.oid, 'email', 1, 1); } else failed++; } catch { failed++; } await new Promise(z => setTimeout(z, 150)); }
+  for (const d of list) { try { const r = await mail.send({ to: d.email, subject: adSubject(fillDonor(subject, d, org)), html: donorMail(text, d, org, base(req), req.user.oid), replyTo: o.email }); if (r.ok) { sent++; countMsg(-req.user.oid, 'email', 1, 1); } else failed++; } catch { failed++; } await new Promise(z => setTimeout(z, 150)); }
   db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
 });
 try { db.exec("CREATE TABLE IF NOT EXISTS dmail_design(org INTEGER PRIMARY KEY, cfg TEXT DEFAULT '{}')"); } catch { }
@@ -700,7 +767,7 @@ function donorMail(text, d, org, b, oid, design) {
 <tr><td align="center" style="background:${g.color};padding:${g.logo ? '22px 24px 18px' : '26px 24px'}">${g.logo ? `<img src="${b}${g.logo}" alt="${head}" height="56" style="display:block;margin:0 auto ${head ? '10px' : '0'};max-width:220px;height:56px;object-fit:contain">` : ''}${head ? `<div style="font-size:20px;font-weight:bold;color:${ink};line-height:1.3">${head}</div>` : ''}</td></tr>
 <tr><td style="padding:28px 26px 8px;font-size:16px;text-align:right" dir="rtl">${body}${g.btnText && g.btnUrl ? `<p style="margin:8px 0 22px;text-align:center"><a href="${e(g.btnUrl)}" style="display:inline-block;background:${g.color};color:${ink};text-decoration:none;font-weight:bold;font-size:16px;padding:14px 30px;border-radius:999px">${e(g.btnText)}</a></p>` : ''}${g.sign ? `<p style="margin:0 0 20px;line-height:1.7;white-space:pre-line;color:#44403c">${e(g.sign)}</p>` : ''}</td></tr>
 </table>
-<p style="max-width:560px;margin:14px auto 0;font-size:12px;line-height:1.6;color:#78716c;text-align:center">קיבלתם את ההודעה כי תרמתם ל${e(org || 'עמותה')}. <a href="${b}/unsub/${unsubTok(oid, d.k)}" style="color:#78716c">להסרה מרשימת התפוצה</a></p>
+<p style="max-width:560px;margin:14px auto 0;font-size:12px;line-height:1.6;color:#78716c;text-align:center">${adFooter(oid, d, `קיבלתם את ההודעה כי אישרתם לקבל עדכונים מ${org || 'העמותה'}.`)}</p>
 </td></tr></table></body></html>`;
 }
 app.get('/api/dbook/sent', auth, needDonors, (req, res) => res.json({ sent: db.prepare("SELECT m.id,m.audience,m.text,m.total,m.sent,m.failed,m.created FROM messages m JOIN users u ON u.id=m.user_id WHERE m.channel='donors' AND (u.id=? OR u.parent_id=?) ORDER BY m.id DESC LIMIT 100").all(req.user.oid, req.user.oid).map(m => ({ ...m, label: (DSEG[m.audience] || [m.audience])[0] })), auto: Object.entries(DAUTO).map(([k, v]) => ({ k, label: v[0], n: db.prepare('SELECT COUNT(*) n FROM dauto_log WHERE org=? AND kind=?').get(req.user.oid, k).n })).filter(x => x.n) }));
@@ -711,7 +778,7 @@ app.put('/api/dbook/design', auth, needDonors, (req, res) => { if (req.user.sub)
 app.post('/api/dbook/preview', auth, needDonors, limit(240, 600000), (req, res) => { const b = req.body || {};
   const o = db.prepare('SELECT org_name,org FROM users WHERE id=?').get(req.user.oid) || {}, org = o.org_name || o.org || '';
   const d = donorAudience(req.user.oid).rows[0] || { k: 'd:0', name: 'ישראל ישראלי', total: 360 };
-  res.json({ subject: fillDonor(String(b.subject || '').slice(0, 140), d, org), to: d.name || '', html: donorMail(String(b.text || '').slice(0, 3000), d, org, base(req), req.user.oid, b.design ? cleanDesign(b.design) : null) }); });
+  res.json({ subject: adSubject(fillDonor(String(b.subject || '').slice(0, 140), d, org)), to: d.name || '', html: donorMail(String(b.text || '').slice(0, 3000), d, org, base(req), req.user.oid, b.design ? cleanDesign(b.design) : null) }); });
 // one click, no login: the donor is off this nonprofit's list from now on.
 // /u/ is where uploaded pictures live, so the old address answers only a real, signed token and lets every file through.
 app.get(['/unsub/:tok', '/u/:tok'], (req, res, next) => {
@@ -719,9 +786,22 @@ app.get(['/unsub/:tok', '/u/:tok'], (req, res, next) => {
   try { const raw = Buffer.from(p, 'base64url').toString(); const i = raw.indexOf('|'); oid = +raw.slice(0, i); k = raw.slice(i + 1); } catch { }
   const page = t => res.type('html').send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><div dir=rtl style="font-family:system-ui,sans-serif;max-width:460px;margin:18vh auto;padding:0 22px;text-align:center;line-height:1.7"><h2 style="margin:0 0 8px">${t[0]}</h2><p style="color:#666;margin:0">${t[1]}</p></div>`);
   if (!oid || !k || unsubTok(oid, k) !== req.params.tok) { if (req.path.startsWith('/u/')) return next(); return page(['הקישור לא תקין', 'אפשר להשיב למייל שקיבלתם ולבקש הסרה.']); }
-  db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k);
+  db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k); SPQ.log.run(oid, k, 'revoke', 'link', '', String(req.ip || ''), '', '');
   page(['הוסרתם מרשימת התפוצה', 'לא תקבלו יותר הודעות מהעמותה הזו. תודה על התרומה.']);
 });
+const unsubPage = (res, o, code, all, done) => res.type('html').send(`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>הסרה מרשימת התפוצה</title><meta name="robots" content="noindex">
+<body style="margin:0;background:#f5f5f4;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#1c1917"><main style="max-width:470px;margin:12vh auto;padding:0 20px;text-align:center;line-height:1.7">
+<div style="width:58px;height:58px;border-radius:50%;background:#dcfce7;color:#15803d;display:grid;place-items:center;margin:0 auto 14px;font-size:28px">✓</div>
+<h1 style="font-size:23px;margin:0 0 8px">${all ? 'הוסרתם מכל העמותות ב-GiveIL' : 'הוסרתם מרשימת התפוצה'}</h1>
+<p style="margin:0 0 18px;color:#57534e">${all ? 'לא תקבלו יותר הודעות פרסומת מאף עמותה שמשתמשת ב-GiveIL.' : `לא תקבלו יותר הודעות פרסומת מ${mail.esc(o.name || 'העמותה')}, לא במייל, לא ב-SMS ולא בוואטסאפ.`}</p>
+${all ? '' : `<form method="post" action="/x/${code}/all" style="margin:0 0 22px"><button style="font:inherit;font-weight:600;background:#fff;border:1px solid #d6d3d1;border-radius:999px;padding:11px 20px;cursor:pointer">הסרה גם מכל שאר העמותות ב-GiveIL</button></form>`}
+<div style="background:#fff;border:1px solid #e7e5e4;border-radius:14px;padding:14px 16px;font-size:14px;color:#57534e;text-align:right"><b style="color:#1c1917">השולח:</b> ${mail.esc(o.name || 'העמותה')}${o.phone ? ` · <span dir="ltr">${mail.esc(o.phone)}</span>` : ''}${o.email ? ` · <span dir="ltr">${mail.esc(o.email)}</span>` : ''}<br>הבקשה נשמרה ${done || 'עכשיו'}. אם הגיעה אליכם הודעה נוספת, אפשר לפנות לשולח או אלינו בכתובת <span dir="ltr">hello${String.fromCharCode(64)}giveil.com</span>.</div>
+</main></body></html>`);
+const unsubDo = (req, all) => { const l = db.prepare('SELECT * FROM unsub_links WHERE code=?').get(String(req.params.code || '')); if (!l) return null;
+  const keys = J(l.keys) || []; for (const k of keys) { db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(all ? 0 : l.org, k); SPQ.log.run(all ? 0 : l.org, k, 'revoke', all ? 'link-all' : 'link', '', String(req.ip || ''), String(req.get('user-agent') || '').slice(0, 200), l.code); }
+  return l; };
+app.get('/x/:code', limit(120, 60000), (req, res) => { const l = unsubDo(req, false); if (!l) return res.status(404).type('html').send('<!doctype html><meta charset=utf-8><div dir=rtl style="font-family:system-ui;max-width:440px;margin:18vh auto;text-align:center;padding:0 20px"><h2>הקישור לא נמצא</h2><p style="color:#666">אפשר להשיב להודעה שקיבלתם ולבקש הסרה, והיא תטופל.</p></div>'); unsubPage(res, senderOf(l.org), l.code, false); });
+app.post('/x/:code/all', limit(60, 60000), (req, res) => { const l = unsubDo(req, true); if (!l) return res.redirect('/x/' + encodeURIComponent(req.params.code)); unsubPage(res, senderOf(l.org), l.code, true); });
 
 // ---- saved clearing connections: connect a provider once, use it in any campaign (subscription only) ----
 try { db.exec("CREATE TABLE IF NOT EXISTS gateways(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT DEFAULT '', cfg TEXT DEFAULT '{}', created TEXT DEFAULT (datetime('now')))"); } catch { }
@@ -774,6 +854,7 @@ app.get('/api/dbook/auto', auth, needDonors, (req, res) => { const cfg = dautoCf
 app.put('/api/dbook/auto', auth, needDonors, (req, res) => {
   if (req.user.sub) return bad(res, 'auth', 403);
   const b = req.body || {}, cfg = dautoCfg(req.user.oid);
+  if (Object.keys(DAUTO).some(k => b[k] && b[k].on) && needSender(res, req.user.oid)) return;
   for (const k of Object.keys(DAUTO)) if (b[k]) { const x = b[k]; const t = String(x.text || '').slice(0, 3000); if (/\[[^\]]+\]/.test(t)) return bad(res, 'בהודעה אוטומטית אי אפשר להשאיר סוגריים מרובעים שמחכים למילוי');
     cfg[k] = { on: !!x.on, subject: String(x.subject || '').slice(0, 140), text: t }; }
   db.prepare('INSERT INTO dauto_cfg(org,cfg) VALUES(?,?) ON CONFLICT(org) DO UPDATE SET cfg=excluded.cfg').run(req.user.oid, JSON.stringify(cfg)); res.json({ ok: true });
@@ -789,10 +870,10 @@ async function dautoRun() {
   for (const row of db.prepare('SELECT org,cfg FROM dauto_cfg').all()) {
     try {
       const cfg = J(row.cfg); if (!Object.values(cfg).some(x => x && x.on)) continue;
-      const u = db.prepare('SELECT * FROM users WHERE id=?').get(row.org); if (!u || u.blocked || !planActive(u)) continue;
+      const u = db.prepare('SELECT * FROM users WHERE id=?').get(row.org); if (!u || u.blocked || !planActive(u) || !senderOk(row.org)) continue;
       const { rows, out } = donorAudience(row.org), org = u.org_name || u.org || '', can = d => d.email && !out.has(d.k); let budget = 300;
       const go = async (kind, d, ref, subject, text) => { if (budget <= 0 || !can(d) || !mark.run(row.org, kind, ref).changes) return; budget--;
-        try { const r = await mail.send({ to: d.email, subject: fillDonor(subject, d, org), html: donorMail(text, d, org, CANON, row.org), replyTo: u.email }); if (r && r.ok) countMsg(-row.org, 'email', 1, 1); } catch { } await new Promise(z => setTimeout(z, 150)); };
+        try { const r = await mail.send({ to: d.email, subject: adSubject(fillDonor(subject, d, org)), html: donorMail(text, d, org, CANON, row.org), replyTo: u.email }); if (r && r.ok) countMsg(-row.org, 'email', 1, 1); } catch { } await new Promise(z => setTimeout(z, 150)); };
       const T = k => [(cfg[k] || {}).subject || DAUTO[k][2], (cfg[k] || {}).text || DAUTO[k][3]];
       if ((cfg.welcome || {}).on) for (const d of rows.filter(d => d.gifts === 1 && String(d.first_at || '').slice(0, 10) === yest)) await go('welcome', d, d.k, ...T('welcome'));
       if ((cfg.anniv || {}).on) for (const d of rows.filter(d => { const f = String(d.first_at || '').slice(0, 10); return f && f.slice(0, 4) < today.slice(0, 4) && f.slice(5) === today.slice(5); })) await go('anniv', d, d.k + '|' + today.slice(0, 4), ...T('anniv'));
@@ -1119,7 +1200,7 @@ app.post('/api/campaigns/:id/duplicate', auth, own, (req, res) => {
   res.json({ id });
 });
 // teams
-app.post('/api/campaigns/:id/teams', auth, own, (req, res) => { const b = req.body || {}; let slug = slugify(b.slug || b.name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(req.c.id, slug)) slug += crypto.randomBytes(1).toString('hex'); const r = db.prepare('INSERT INTO teams(campaign_id,slug,name,goal,phone,email,photo,descr,pos) VALUES(?,?,?,?,?,?,?,?,?)').run(req.c.id, slug, String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0); res.json({ id: r.lastInsertRowid, slug }); });
+app.post('/api/campaigns/:id/teams', auth, own, (req, res) => { const b = req.body || {}; let slug = slugify(b.slug || b.name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(req.c.id, slug)) slug += crypto.randomBytes(1).toString('hex'); const r = db.prepare('INSERT INTO teams(campaign_id,slug,name,goal,phone,email,photo,descr,pos) VALUES(?,?,?,?,?,?,?,?,?)').run(req.c.id, slug, String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0); if (!isTest(req.c)) consentGrant(req.c.user_id, { phone: b.phone, email: b.email }, 'org-added', req, 't' + r.lastInsertRowid, 'נוסף/ה בידי העמותה'); res.json({ id: r.lastInsertRowid, slug }); });
 app.put('/api/campaigns/:id/teams/:tid', auth, own, (req, res) => { const b = req.body || {}; db.prepare('UPDATE teams SET name=?,goal=?,phone=?,email=?,photo=?,descr=?,pos=? WHERE id=? AND campaign_id=?').run(String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0, req.params.tid, req.c.id); res.json({ ok: true }); });
 app.delete('/api/campaigns/:id/teams/:tid', auth, own, (req, res) => { db.prepare('DELETE FROM teams WHERE id=? AND campaign_id=?').run(req.params.tid, req.c.id); db.prepare('UPDATE donations SET team_id=NULL WHERE team_id=?').run(req.params.tid); res.json({ ok: true }); });
 // donations (owner)
@@ -1560,6 +1641,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
   const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null);
   if (resumed) db.prepare('UPDATE donations SET resumed_from=? WHERE id=?').run(resumed.id, r.lastInsertRowid);
+  if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE donations SET mkt=1 WHERE id=?').run(r.lastInsertRowid); consentGrant(c.user_id, { phone, email }, 'donation', req, 'd' + r.lastInsertRowid, CONSENT_TXT(on)); }
   try { const set = subs.get(c.id); if (set) for (const s2 of set) s2.write('event: started\ndata: {}\n\n'); } catch { } // the dashboard shows the donation as "in process" right away
   const donation = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
   try {
@@ -1574,8 +1656,10 @@ app.post('/api/c/:slug/join', limit(40, 600000), (req, res) => {
   const b = req.body || {}; const name = String(b.name || '').trim().slice(0, 80); const phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20);
   if (name.length < 2) return bad(res, 'נא להזין שם'); if (phone.replace(/\D/g, '').length < 9) return bad(res, 'נא להזין טלפון תקין');
   if (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND phone=?').get(c.id, phone)) { const t = db.prepare('SELECT * FROM teams WHERE campaign_id=? AND phone=?').get(c.id, phone); return res.json({ ok: true, slug: t.slug, existed: true, area: `/c/${c.slug}/${t.slug}` }); }
-  const nt = newTeam(c, { name, phone, email: String(b.email || '').trim().slice(0, 120), goal: b.goal, descr: String(b.descr || '').slice(0, 300) }); const slug = nt.slug; welcomeAmbassador(c, nt).catch(() => { });
-  const em = String(b.email || '').trim().toLowerCase(); if (autoOf(c).ambWelcomeMail && mail.enabled() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { try { const { subject, html } = renderMail(c, 'ambassador', { name, amount: 0, email: em, link: '/c/' + c.slug + '/' + slug }, base(req)); mail.send({ to: em, subject, html }).catch(() => { }); } catch { } }
+  const nt = newTeam(c, { name, phone, email: String(b.email || '').trim().slice(0, 120), goal: b.goal, descr: String(b.descr || '').slice(0, 300) }); const slug = nt.slug;
+  if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE teams SET mkt=1 WHERE id=?').run(nt.id); consentGrant(c.user_id, { phone, email: b.email }, 'join', req, 't' + nt.id, CONSENT_TXT(on)); }
+  welcomeAmbassador(c, nt).catch(() => { });
+  const em = String(b.email || '').trim().toLowerCase(); if (autoOf(c).ambWelcomeMail && mail.enabled() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { try { if (optedOut(c.user_id, { email: em })) throw 0; const { subject, html } = renderMail(c, 'ambassador', { name, amount: 0, email: em, link: '/c/' + c.slug + '/' + slug }, base(req), adFooter(c.user_id, { phone, email: em })); mail.send({ to: em, subject, html }).catch(() => { }); } catch { } }
   emit(c.id, 'refresh', { stats: stats(c, isTest(c)), teams: teamStats(c, isTest(c)) }); logEvent('team.join', { cid: c.id, ip: req.ip, msg: `${name} הצטרף/ה כשגריר/ה · ${c.title}` });
   res.json({ ok: true, slug, area: `/c/${c.slug}/${slug}` });
 });
@@ -1621,14 +1705,15 @@ async function waSend(c, phone, text, kind) {
 function teamProgress(t, test) { return db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE team_id=? AND status='paid' AND test=?").get(t.id, test ? 1 : 0); }
 async function ambassadorFlow(c, d) { // called after a donation is paid
   const pre = d.test ? '[בדיקה] ' : '', A = autoOf(c), wa = waOn(c);
-  if (wa && d.phone && J(c.settings).allowJoin !== false && !isEnded(c) && !db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND (phone=? OR from_donation=?)').get(c.id, d.phone, d.id))
-    await waSend(c, d.phone, pre + waFill(waTpl(c, 'thanks'), { name: first(d.name), amount: nis(d.amount, c), campaign: c.title, join: `${SITE()}/j/${d.token}`, link: `${SITE()}/c/${c.slug}` }), 'תודה לתורם');
+  // the thank-you also invites the donor to raise money for the campaign, so it goes only to a donor who ticked the box
+  if (wa && d.phone && (d.test || mktOk(c.user_id, d)) && J(c.settings).allowJoin !== false && !isEnded(c) && !db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND (phone=? OR from_donation=?)').get(c.id, d.phone, d.id))
+    await waSend(c, d.phone, pre + waFill(waTpl(c, 'thanks'), { name: first(d.name), amount: nis(d.amount, c), campaign: c.title, join: `${SITE()}/j/${d.token}`, link: `${SITE()}/c/${c.slug}` }) + tailOut(c.user_id, d), 'תודה לתורם');
   if (d.team_id) {
-    const t = db.prepare('SELECT * FROM teams WHERE id=?').get(d.team_id); if (!t) return;
+    const t = db.prepare('SELECT * FROM teams WHERE id=?').get(d.team_id); if (!t || optedOut(c.user_id, t)) return;
     const p = teamProgress(t, d.test); const v = { donor: d.anonymous ? 'תורם/ת אנונימי/ת' : first(d.name), amount: nis(d.amount, c), raised: nis(p.s, c), ofgoal: t.goal ? ` מתוך ${nis(t.goal, c)}` : '', count: p.n, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}`, name: first(t.name), campaign: c.title };
-    if (wa && t.phone) await waSend(c, t.phone, pre + waFill(waTpl(c, 'donation'), v), 'עדכון לשגריר');
-    if (A.ambDonSms && !d.test && t.phone && chOn(c, 'sms')) smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambDonSmsText, v))).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `עדכון לשגריר: ${e.message}`.slice(0, 200) }));
-    if (A.ambDonMail && t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`) }).catch(() => { });
+    if (wa && t.phone) await waSend(c, t.phone, pre + waFill(waTpl(c, 'donation'), v) + tailOut(c.user_id, t), 'עדכון לשגריר');
+    if (A.ambDonSms && !d.test && t.phone && chOn(c, 'sms')) smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambDonSmsText, v)) + tailOut(c.user_id, t)).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `עדכון לשגריר: ${e.message}`.slice(0, 200) }));
+    if (A.ambDonMail && t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`, adFooter(c.user_id, t)) }).catch(() => { });
   }
 }
 // at most 60 welcome SMS a day per campaign: the join form is public, and each message costs the organisation
@@ -1636,8 +1721,9 @@ const ambSmsDay = new Map();
 const ambSmsGate = cid => { const d = new Date().toISOString().slice(0, 10), k = cid + ':' + d, n = ambSmsDay.get(k) || 0; if (ambSmsDay.size > 5000) ambSmsDay.clear(); if (n >= 60) { if (n === 60) { ambSmsDay.set(k, 61); logEvent('sms.error', { level: 'warn', cid, msg: 'נעצרה שליחת SMS לשגרירים חדשים להיום: יותר מ-60 הצטרפויות ביום' }); } return false; } ambSmsDay.set(k, n + 1); return true; };
 async function welcomeAmbassador(c, t) {
   const v = { name: first(t.name), campaign: c.title, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}` };
-  if (t.phone && waOn(c)) await waSend(c, t.phone, waFill(waTpl(c, 'welcome'), v), 'ברוכים הבאים לשגריר');
-  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c) && ambSmsGate(c.id)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, v))).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
+  if (optedOut(c.user_id, t)) return;
+  if (t.phone && waOn(c)) await waSend(c, t.phone, waFill(waTpl(c, 'welcome'), v) + tailOut(c.user_id, t), 'ברוכים הבאים לשגריר');
+  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c) && ambSmsGate(c.id)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, v)) + tailOut(c.user_id, t)).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
 }
 function newTeam(c, { name, phone, email = '', goal = 0, descr = '', fromDonation = null }) {
   let slug = slugify(name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(c.id, slug)) slug += crypto.randomBytes(1).toString('hex');
@@ -2318,7 +2404,7 @@ const recipients = (c, audience, byEmail = false, opts = {}) => {
       .forEach(d => push({ ...d, did: d.id, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
   }
   else db.prepare("SELECT name,phone,email,amount FROM donations WHERE campaign_id=? AND status='paid' AND test=? ORDER BY id DESC").all(c.id, test).forEach(push);
-  return out;
+  return test || opts.all ? out : out.filter(r => mktOk(c.user_id, r));
 };
 // a reminder went out: every unfinished attempt of that person in this campaign is marked, so the list is of people still to reach
 function markReminded(c, rows) {
@@ -2335,10 +2421,10 @@ function emailTpl(c, kind) {
   }[kind] || {};
   return { ...D, ...Object.fromEntries(Object.entries(e).filter(([, v]) => v !== '' && v != null)), image: e.image || '', color: e.color || c.color || '#7c5cff' };
 }
-function renderMail(c, kind, r, baseUrl) {
+function renderMail(c, kind, r, baseUrl, footer = '') {
   const t = emailTpl(c, kind); const f = x => fill(x || '', r, c, baseUrl);
   const owner = db.prepare('SELECT org_name, org FROM users WHERE id=?').get(c.user_id) || {};
-  return { subject: f(t.subject), html: mail.template({ title: f(t.title), body: f(t.body), image: t.image, btnText: f(t.btnText), btnUrl: f(t.btnUrl), color: t.color, logo: c.logo ? (baseUrl + c.logo) : '', org: (J(c.settings).org || {}).name || owner.org_name || owner.org || '' }) };
+  return { subject: f(t.subject), html: mail.template({ title: f(t.title), body: f(t.body), image: t.image, btnText: f(t.btnText), btnUrl: f(t.btnUrl), color: t.color, logo: c.logo ? (baseUrl + c.logo) : '', org: (J(c.settings).org || {}).name || owner.org_name || owner.org || '', footer }) };
 }
 const fill = (tpl, r, c, baseUrl) => String(tpl).replace(/\{name\}/g, (r.name || '').split(' ')[0]).replace(/\{fullname\}/g, r.name || '').replace(/\{amount\}/g, r.amount ? String(r.amount) : '').replace(/\{link\}/g, baseUrl + (r.link || '/c/' + c.slug)).replace(/\{campaign\}/g, c.title).replace(/\{raised\}/g, String(stats(c, isTest(c)).total));
 async function sendSms(cfg, phone, text) {
@@ -2417,6 +2503,7 @@ app.post('/api/admin/users/:id/sms-pack', auth, admOnly, (req, res) => { const q
 app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, ambDefaults: AMB_SMS0, wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
 app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
   const b = req.body || {}, s = J(req.c.settings), a = { ...(s.auto || {}) };
+  if (['sms', 'ambWelcomeMail', 'ambDonMail', 'ambWelcomeSms', 'ambDonSms', 'wa'].some(k => b[k] === true) && needSender(res, req.c.user_id)) return;
   if (b.email !== undefined) a.email = !!b.email;
   if (b.sms !== undefined) { if (b.sms && !chAllowed(req.c, 'sms')) return bad(res, 'SMS לא פתוח לקמפיין הזה – פנו אלינו להפעלה'); a.sms = !!b.sms; }
   if (b.smsText !== undefined) { const t = String(b.smsText).replace(/\r/g, '').trim().slice(0, 400); if (!t || t === AUTO_SMS0) delete a.smsText; else a.smsText = t; }
@@ -2437,7 +2524,7 @@ app.get('/api/msg-channels', auth, (_, res) => { const m = getKV('msg'); res.jso
 app.get('/api/me/sms', auth, (req, res) => { const u = db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id); const c = J(u.sms); res.json({ ...c, token: c.token ? '••••' : '' }); });
 app.put('/api/me/sms', auth, (req, res) => { const b = req.body || {}; const cur = J(db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id).sms); const next = { type: b.type || '', sid: b.sid || '', token: b.token && b.token !== '••••' ? b.token : cur.token || '', from: b.from || '', url: b.url || '', method: b.method || 'GET', intl: !!b.intl }; db.prepare('UPDATE users SET sms=? WHERE id=?').run(JSON.stringify(next), req.user.id); res.json({ ok: true }); });
 const MSG_TESTS = new Map(); const msgTestGate = uid => { const now = Date.now(), a = (MSG_TESTS.get(uid) || []).filter(t => now - t < 600000); if (a.length >= 8) return false; a.push(now); MSG_TESTS.set(uid, a); return true; };
-app.get('/api/campaigns/:id/recipients', auth, own, (req, res) => res.json(recipients(req.c, req.query.audience, req.query.channel === 'email', { ids: req.query.ids }).map(r => ({ ...r, text: fill(req.query.text || '', r, req.c, base(req)) }))));
+app.get('/api/campaigns/:id/recipients', auth, own, (req, res) => res.json(recipients(req.c, req.query.audience, req.query.channel === 'email', { ids: req.query.ids }).map(r => ({ ...r, text: adText(req.c.user_id, r, fill(req.query.text || '', r, req.c, base(req))) }))));
 app.get('/api/campaigns/:id/messages', auth, own, (req, res) => res.json(db.prepare('SELECT * FROM messages WHERE campaign_id=? ORDER BY id DESC LIMIT 50').all(req.c.id)));
 app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
   const b = req.body || {}; const text = String(b.text || '').trim().slice(0, 600); if (!text && b.channel !== 'email') return bad(res, 'טקסט');
@@ -2448,9 +2535,12 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
     if (!chOn(req.c, 'email')) return bad(res, mail.enabled() ? 'שליחת מיילים לא פתוחה לקמפיין הזה – פנו אלינו' : 'שליחת מייל עדיין לא מופעלת במערכת');
     const list = recipients(req.c, b.audience, true, { ids: b.ids });
     const remind = ['unfinished', 'selected', 'pending'].includes(b.audience) && text;
-    const mkMail = r => remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`) } : renderMail(req.c, b.kind || 'update', r, base(req));
+    const foot = r => adFooter(req.c.user_id, r, 'קיבלתם את ההודעה כי אישרתם לקבל עדכונים.');
+    const mkMail0 = r => remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`, foot(r)) } : renderMail(req.c, b.kind || 'update', r, base(req), foot(r));
+    const mkMail = r => { const m = mkMail0(r); return { ...m, subject: adSubject(m.subject) }; };
     if (test) { if (!mail.enabled()) return bad(res, 'שליחת מייל עדיין לא מופעלת במערכת'); const r = { ...(list[0] || SAMPLE) }, { subject, html } = mkMail(r); const o = await mail.send({ to: req.user.email, subject: '[בדיקה] ' + subject, html }); return res.json({ ok: o.ok, test: true, to: req.user.email, as: r.name || '' }); }
-    if (!list.length) return bad(res, 'אין נמענים עם אימייל'); if (list.length > 2000) return bad(res, 'עד 2000 נמענים בשליחה אחת');
+    if (!list.length) return bad(res, 'אין נמענים עם אימייל שאישרו קבלת הודעות'); if (list.length > 2000) return bad(res, 'עד 2000 נמענים בשליחה אחת');
+    if (needSender(res, req.c.user_id)) return;
     { const ms = mailState(req.c); if (list.length > ms.left) return bad(res, `הקמפיין הגיע לתקרת המיילים (${ms.cap.toLocaleString('he-IL')} לקמפיין, נשארו ${ms.left.toLocaleString('he-IL')}). פנו אלינו להגדלה`); }
     const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(?,?,?,?,?,?)').run(req.c.id, req.user.id, 'email', b.audience || 'donors', text, list.length);
     ev(req, 'message.send', { cid: req.c.id, msg: `אימייל ל-${list.length} נמענים · ${req.c.title}` });
@@ -2459,18 +2549,20 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
     for (const r of list) { try { const { subject, html } = mkMail(r); const o = await mailFor(req.c, { to: r.email, subject, html, replyTo: owner.email }); if (o.ok) { sent++; if (remind) markReminded(req.c, [r]); } else failed++; } catch { failed++; } await new Promise(x => setTimeout(x, 120)); }
     return db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   }
-  const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length && !test) return bad(res, 'אין נמענים');
+  const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length && !test) return bad(res, 'אין נמענים שאישרו קבלת הודעות');
+  if (!test && needSender(res, req.c.user_id)) return;
+  const ad = r => adText(req.c.user_id, r, fill(text, r, req.c, base(req)));
   const ch = b.channel === 'wa' ? 'wa' : 'sms'; const cfg = (getKV('msg')[ch]) || {}; if (!chAllowed(req.c, ch)) return bad(res, (ch === 'wa' ? 'וואטסאפ אוטומטי' : 'SMS') + ' לא פתוח לקמפיין הזה – פנו אלינו להפעלה'); if (!cfg.type) return bad(res, ch === 'wa' ? 'שליחת וואטסאפ אוטומטית עדיין לא הופעלה במערכת' : 'שליחת SMS עדיין לא הופעלה במערכת');
   if (test) { const ph = String(b.testPhone || '').replace(/\D/g, ''); if (ph.length < 9 || ph.length > 13) return bad(res, 'נא להזין מספר טלפון לבדיקה');
-    const r = list[0] || SAMPLE, t = fill(text, r, req.c, base(req));
+    const r = list[0] || SAMPLE, t = ad(r);
     try { if (ch === 'sms') await smsFor(req.c, ph, t); else { await sendSms(cfg, ph, t); countMsg(req.c.id, 'wa', 1, 1); } return res.json({ ok: true, test: true, to: ph, as: r.name || '', units: ch === 'sms' ? smsUnits(t) : 1 }); }
     catch (e) { return res.json({ ok: false, test: true, error: String(e.message || '').slice(0, 160) }); } }
   if (list.length > 5000) return bad(res, 'עד 5000 נמענים בשליחה אחת');
-  if (ch === 'sms') { const need = list.reduce((a, r) => a + smsUnits(fill(text, r, req.c, base(req))), 0), st = smsState(req.c); if (need > st.left) return bad(res, `השליחה צריכה ${need.toLocaleString('he-IL')} הודעות SMS ובחבילה נשארו ${st.left.toLocaleString('he-IL')}. אפשר לקצר את הנוסח או להוסיף חבילה`, 402); }
+  if (ch === 'sms') { const need = list.reduce((a, r) => a + smsUnits(ad(r)), 0), st = smsState(req.c); if (need > st.left) return bad(res, `השליחה צריכה ${need.toLocaleString('he-IL')} הודעות SMS ובחבילה נשארו ${st.left.toLocaleString('he-IL')}. אפשר לקצר את הנוסח או להוסיף חבילה`, 402); }
   const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(?,?,?,?,?,?)').run(req.c.id, req.user.id, ch, b.audience || 'donors', text, list.length);
   let sent = 0, failed = 0, firstErr = '';
   const isRem = ['unfinished', 'selected', 'pending'].includes(b.audience);
-  for (const r of list) { try { if (ch === 'sms') await smsFor(req.c, r.phone, fill(text, r, req.c, base(req))); else { await sendSms(cfg, r.phone, fill(text, r, req.c, base(req))); countMsg(req.c.id, 'wa', 1, 1); } sent++; if (isRem) markReminded(req.c, [r]); } catch (e) { failed++; if (!firstErr) firstErr = e.message; } }
+  for (const r of list) { try { if (ch === 'sms') await smsFor(req.c, r.phone, ad(r)); else { await sendSms(cfg, r.phone, ad(r)); countMsg(req.c.id, 'wa', 1, 1); } sent++; if (isRem) markReminded(req.c, [r]); } catch (e) { failed++; if (!firstErr) firstErr = e.message; } }
   db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   res.json({ ok: true, sent, failed, error: firstErr });
 });
@@ -2624,7 +2716,7 @@ app.get('/og/c/:slug.jpg', async (req, res) => {
   try { if (!fs.existsSync(out)) { fs.mkdirSync(dir, { recursive: true }); await require('sharp')(local).rotate().resize(1200, 630, { fit: 'cover', position: 'attention' }).jpeg({ quality: 80, mozjpeg: true }).toFile(out); } res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('jpg').sendFile(out); }
   catch (e) { console.error('og', e.message); res.sendFile(pub('og.jpg')); }
 });
-{ const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub, notify: { ready: c => ({ wa: chOn(c, 'wa'), sms: chOn(c, 'sms'), email: chOn(c, 'email') }), wa: (c, ph, text) => waSend(c, ph, text, 'התחייבות באירוע'), sms: async (c, ph, text) => { try { await smsFor(c, String(ph).replace(/[^\d+]/g, ''), text); return true; } catch { return false; } }, mail: async (c, to, subject, text) => { try { const o = await mailFor(c, { to, subject, html: mail.layout(subject, `<p style="white-space:pre-line">${mail.esc(text)}</p>`) }); return !!(o && o.ok); } catch { return false; } } } }); evHook = ev.forward; }
+{ const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub, senderOk, notify: { ready: c => ({ wa: chOn(c, 'wa'), sms: chOn(c, 'sms'), email: chOn(c, 'email') }), wa: (c, ph, text) => optedOut(c.user_id, { phone: ph }) ? false : waSend(c, ph, text + tailOut(c.user_id, { phone: ph }), 'התחייבות באירוע'), sms: async (c, ph, text) => { if (optedOut(c.user_id, { phone: ph })) return false; try { await smsFor(c, String(ph).replace(/[^\d+]/g, ''), text + tailOut(c.user_id, { phone: ph })); return true; } catch { return false; } }, mail: async (c, to, subject, text) => { if (optedOut(c.user_id, { email: to })) return false; try { const o = await mailFor(c, { to, subject, html: mail.layout(subject, `<p style="white-space:pre-line">${mail.esc(text)}</p>`, adFooter(c.user_id, { email: to })) }); return !!(o && o.ok); } catch { return false; } } } }); evHook = ev.forward; }
 require('./lib/builder')(app, { bad, limit, BOT, logEvent });
 // ---- public organisation profile: for organisations on the yearly plan ----
 // What the organisation says about itself is shown as its own report. What we know ourselves

@@ -1533,6 +1533,12 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--p)!impor
  .dnr .ct,.dnr .gf,.dnr .ls{display:none}.dnr .nm .m{display:block}
  .dncount{padding:10px 14px}}
 .plxl{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.plxl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* the undertaking and the law line */
+.stm h3{margin:0 0 8px;font-size:19px}.stm ol{margin:12px 0;padding-inline-start:20px;display:grid;gap:8px;font-size:14px;line-height:1.6;max-height:42vh;overflow:auto}
+.stm .ck{display:flex!important;align-items:center;gap:10px;font-weight:600;margin:0}.stm .ck input{width:18px;height:18px;flex:none;margin:0}
+.stm-n{background:#f0f6ff;border:1px solid #d6e4ff;border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6;margin:0 0 12px}
+.mxlaw{background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:8px 12px;color:#78350f!important;margin-top:8px}
 </style>
 </head>
 <body>
@@ -1648,7 +1654,16 @@ document.addEventListener('click',e=>{const b=e.target.closest('button.b,a.b[onc
 function gxStart(){GXN++;if(GXN===1){clearTimeout(GXT);GXT=setTimeout(()=>{const bar=$('#gxBar');bar.classList.add('on');GXW=12;bar.firstChild.style.width=GXW+'%';(function tick(){if(!GXN)return;GXW+=(90-GXW)*.08;bar.firstChild.style.width=GXW+'%';GXT=setTimeout(tick,220)})()},120)}}
 function gxEnd(){GXN=Math.max(0,GXN-1);if(!GXN){clearTimeout(GXT);const bar=$('#gxBar');if(bar.classList.contains('on')){bar.firstChild.style.width='100%';setTimeout(()=>{bar.classList.remove('on');setTimeout(()=>bar.firstChild.style.width='0',350)},250)}}}
 const api=async(u,o={})=>{const btn=o.method&&o.method!=='GET'&&GXBTN&&!GXBTN.classList.contains('busy')?GXBTN:null;if(btn){btn.classList.add('busy');GXBTN=null}gxStart();try{return await api0(u,o)}finally{gxEnd();if(btn)btn.classList.remove('busy')}};
-const api0=async(u,o={})=>{if(o.method&&o.method!=='GET'&&/^\/campaigns(\/\d+)?$/.test(u))CLIST=null;const r=await fetch('/api'+u,{headers:o.body&&!(o.body instanceof FormData)?{'Content-Type':'application/json'}:{},method:o.method||'GET',body:o.body instanceof FormData?o.body:o.body?JSON.stringify(o.body):undefined});const j=await r.json().catch(()=>({}));if(r.status===401){location.reload();throw 0}if(r.ok&&o.method==='PUT'&&/^\/campaigns\/\d+$/.test(u)&&!(o.body&&Object.keys(o.body).every(k=>k==='cover'||k==='settings')&&Object.keys(o.body.settings||{}).every(k=>k==='media')))setDirty(false);if(!r.ok){toast(j.error||'שגיאה');throw new Error(j.error||'err')}return j};
+const api0=async(u,o={})=>{if(o.method&&o.method!=='GET'&&/^\/campaigns(\/\d+)?$/.test(u))CLIST=null;const r=await fetch('/api'+u,{headers:o.body&&!(o.body instanceof FormData)?{'Content-Type':'application/json'}:{},method:o.method||'GET',body:o.body instanceof FormData?o.body:o.body?JSON.stringify(o.body):undefined});const j=await r.json().catch(()=>({}));if(r.status===401){location.reload();throw 0}if(r.ok&&o.method==='PUT'&&/^\/campaigns\/\d+$/.test(u)&&!(o.body&&Object.keys(o.body).every(k=>k==='cover'||k==='settings')&&Object.keys(o.body.settings||{}).every(k=>k==='media')))setDirty(false);if(r.status===428&&j.needTerms){await senderTerms();return api0(u,o)}if(!r.ok){toast(j.error||'שגיאה');throw new Error(j.error||'err')}return j};
+async function senderTerms(){const t=await api0('/me/sender-terms');if(t.accepted)return;
+ return new Promise((ok,no)=>{modal(`<div class="stm"><h3>לפני ששולחים: התחייבות העמותה כשולחת הודעות</h3><p class="muted">חוק התקשורת (סעיף 30א, "חוק הספאם") מאפשר לתבוע עד ₪1,000 על כל הודעת פרסומת שנשלחה בלי הסכמה, בלי צורך להוכיח נזק. לכן כל עמותה מאשרת פעם אחת את הכללים האלה:</p>
+  <ol>${t.terms.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  <div class="stm-n"><b>מה המערכת עושה לבד:</b> שולחת רק למי שסימן הסכמה בטופס התרומה או בהצטרפות כשגריר, מוסיפה "פרסומת" ואת שם העמותה בתחילת ההודעה, מצרפת קישור הסרה בלחיצה אחת, ולא שולחת יותר למי שהוסר.</div>
+  <label class="ck"><input type="checkbox" id="stmOk"><span>קראתי, ואני מאשר/ת בשם העמותה</span></label>
+  <div class="row" style="gap:8px;margin-top:14px"><button class="b p" id="stmGo" disabled>אישור והמשך</button><button class="b" id="stmNo">לא עכשיו</button></div></div>`,'640px');
+  let done=false;const mo=new MutationObserver(()=>{if(!$('#mod').classList.contains('on')&&!done){done=true;mo.disconnect();no(new Error('terms'))}});mo.observe($('#mod'),{attributes:true,attributeFilter:['class']});
+  $('#stmOk').onchange=e=>$('#stmGo').disabled=!e.target.checked;$('#stmNo').onclick=()=>closeModal();
+  $('#stmGo').onclick=async()=>{try{await api0('/me/sender-terms',{method:'POST',body:{agree:true,v:t.v}});done=true;mo.disconnect();closeModal();toast('ההתחייבות אושרה ונשמרה');ok()}catch{}}})}
 const modal=(html,w)=>{$('#modC').style.width=w||'';$('#modC').innerHTML=html;$('#mod').classList.add('on')};const closeModal=()=>$('#mod').classList.remove('on');$('#mod').onclick=e=>{if(e.target.id==='mod')closeModal()};
 const dt=s=>{if(!s)return '';const d=new Date(s.includes('T')?s:s.replace(' ','T')+'Z');return d.toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})};
 const toLocal=s=>{if(!s)return '';const d=new Date(s);if(isNaN(d))return s.slice(0,16);const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`};
@@ -2176,7 +2191,7 @@ async function donTabMail(){const a=await api('/dbook/audience');const B=$('#dBo
    <div class="mx-l">
     <section class="mxs"><h3><i>1</i>למי שולחים</h3>
      <div class="mxsel"><select id="dmSeg" aria-label="קבוצת התורמים שתקבל את ההודעה">${a.segments.map(g=>`<option value="${g.k}"${g.k===DML.seg?' selected':''}${g.n?'':' disabled'}>${esc(g.label)} (${g.n})</option>`).join('')}</select></div>
-     <p class="mxs-n">${sg.n?`<b>${sg.n} תורמים</b> · ${sg.mail} עם מייל · ${sg.phone} עם טלפון`:'אין כרגע תורמים בקבוצה הזו'}${a.optouts?` · ${a.optouts} ביקשו לא לקבל הודעות ולא יקבלו`:''}</p></section>
+     <p class="mxs-n">${sg.n?`<b>${sg.n} תורמים</b> · ${sg.mail} עם מייל · ${sg.phone} עם טלפון`:'אין כרגע בקבוצה הזו תורמים שאישרו קבלת הודעות'}</p>${(sg.all||0)>sg.n?`<p class="mxs-h mxlaw">${sg.all-sg.n} תורמים בקבוצה לא יקבלו: הם לא סימנו הסכמה לקבל הודעות${a.optouts?' או שביקשו להסיר אותם':''}. לפי חוק הספאם אפשר לכתוב רק למי שהסכים. תורמים חדשים מאשרים בתיבה נפרדת בטופס התרומה.</p>`:''}</section>
     <section class="mxs"><h3><i>2</i>מה כותבים <button class="mxlink" id="dmReset" type="button">החזרת הנוסח המוצע</button></h3>
      <label>נושא<input id="dmS" maxlength="140" value="${esc(DML.subject)}"></label>
      <label>תוכן<textarea id="dmT" rows="11" maxlength="3000">${esc(DML.text)}</textarea></label>
@@ -2862,7 +2877,7 @@ pages.c_messages=async()=>{setTop('הודעות ומיילים',C.title);const c
       <div class="hint">המייל נשלח לכל הנמענים ברשימה שיש להם אימייל, בעיצוב שהגדרתם ב"עיצוב המיילים". ${mailOn?'':'<span class="tag pending">שליחת מייל תופעל בקרוב</span> בינתיים אפשר לעצב ולראות תצוגה מקדימה.'}</div>
       <div class="row" style="margin-top:8px"><button class="b p" id="mSendEm" ${mailOn?'':'disabled'}>שליחת המייל לכל הנמענים</button><button class="b" id="mTestEm" type="button" ${mailOn?'':'disabled'}>שליחת בדיקה אליי</button><a class="b" id="emPrevBtn" target="_blank">פתיחה בחלון ↗</a></div><div class="hint" id="mRes"></div><div id="mEmPvW"><div class="audl" style="margin-top:14px">תצוגה מקדימה</div><iframe id="mEmPv" title="תצוגה מקדימה של המייל" sandbox="" loading="lazy"></iframe></div></div>
   </div></div>
-  <div class="msgr"><div class="msgrh"><b>נמענים</b> <span class="muted small" id="mCount"></span></div><div class="rl" id="mTbl"></div></div></div>
+  <div class="msgr"><div class="msgrh"><b>נמענים</b> <span class="muted small" id="mCount"></span></div><p class="mxs-h mxlaw" style="margin:6px 0 8px">ברשימה מופיעים רק מי שסימנו הסכמה לקבל הודעות ולא ביקשו להסיר אותם. לכל הודעה נוספים לבד "פרסומת", שם העמותה וקישור הסרה.</p><div class="rl" id="mTbl"></div></div></div>
   <div class="chs">${[['email','מייל'],['wa','וואטסאפ אוטומטי'],['sms','SMS']].map(([k,l])=>`<span class="${CH[k].allowed&&CH[k].ready?'on':''}">${l}: ${CH[k].allowed?(CH[k].ready?'פעיל':'בחיבור'):(k==='sms'?'צריך חבילה':'לא פעיל')}</span>`).join('')}${wa&&!CH.wa.allowed?`<a target="_blank" rel="noopener" href="${wa}">להפעלת וואטסאפ אוטומטי – דברו איתנו ←</a>`:''}</div></div>
   <div class="card" id="vAuto" hidden></div>
   <div class="card" id="vHist" hidden><div id="mHist" class="list"></div></div>
