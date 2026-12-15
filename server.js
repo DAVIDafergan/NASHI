@@ -576,7 +576,8 @@ const keysOf = r => { const raw = String((r && r.phone) || '').replace(/[-\s+]/g
 const SPQ = { con: db.prepare('SELECT created FROM consents WHERE org=? AND k=?'), out: db.prepare('SELECT created FROM optouts WHERE org=? AND k=?'),
   grant: db.prepare("INSERT INTO consents(org,k,src,created) VALUES(?,?,?,datetime('now')) ON CONFLICT(org,k) DO UPDATE SET src=excluded.src, created=excluded.created"),
   unout: db.prepare('DELETE FROM optouts WHERE org=? AND k=?'), log: db.prepare('INSERT INTO consent_log(org,k,act,src,text,ip,ua,ref) VALUES(?,?,?,?,?,?,?,?)') };
-const CONSENT_TXT = org => `אני מאשר/ת לקבל מ${org || 'העמותה'} עדכונים, תזכורות ובקשות לתרומה במייל, ב-SMS ובוואטסאפ. אפשר להסיר בכל עת.`;
+// what the donor saw beside the box, word for word, and which organisation the page belonged to
+const CONSENT_TXT = org => `"מאשר/ת קבלת דיוור ועדכונים מהעמותה" · העמותה: ${org || ''}`;
 function consentGrant(oid, r, src, req, ref, text) {
   const ks = keysOf(r).filter(k => !k.startsWith('d:')); if (!oid || !ks.length) return false;
   const ip = req ? String(req.ip || '') : '', ua = req ? String(req.get && req.get('user-agent') || '').slice(0, 200) : '';
