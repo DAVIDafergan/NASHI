@@ -581,10 +581,26 @@ app.put('/api/admin/ivr', aAuth, (req, res) => { const b = req.body || {}, k = g
 
 // ---------- pages ----------
 const pub = f => path.join(__dirname, 'public', f);
+const canonHost = () => { try { return new URL(process.env.BASE_URL || '').host; } catch { return ''; } };
+app.use((req, res, next) => {
+  const h = canonHost(), host = String(req.get('host') || '');
+  if (!h || host === h || req.method !== 'GET' || req.path.startsWith('/api/') || req.path.startsWith('/ivr/') || /^localhost|^127\./.test(host)) return next();
+  res.redirect(301, `https://${h}${req.originalUrl}`);
+});
 app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /me\nSitemap: ${process.env.BASE_URL || ''}/sitemap.xml\n`));
-app.get('/sitemap.xml', (req, res) => res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${process.env.BASE_URL || ''}/</loc><changefreq>daily</changefreq></url></urlset>`));
-const absOg = (req, html) => { const b = process.env.BASE_URL || `${req.protocol}://${req.get('host')}`; return html.replace('content="/og.jpg"', `content="${b}/og.jpg?v=2"`).replace('<meta property="og:type"', `<meta property="og:url" content="${b}${req.path}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta property="og:type"`); };
+app.get('/sitemap.xml', (req, res) => { const b = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, ''), d = new Date().toISOString().slice(0, 10);
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[['/', 'daily', '1.0'], ['/terms.html', 'monthly', '0.3'], ['/accessibility.html', 'monthly', '0.3']].map(([p, f, pr]) => `<url><loc>${b}${p}</loc><lastmod>${d}</lastmod><changefreq>${f}</changefreq><priority>${pr}</priority></url>`).join('')}</urlset>`); });
+// what WhatsApp, Facebook and Google read: full addresses, the canonical page, and who the site is
+const absOg = (req, html) => {
+  const b = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, ''), u = b + (req.path === '/index.html' ? '/' : req.path);
+  const ver = String(process.env.GOOGLE_SITE_VERIFICATION || '').split(',').map(x => x.trim()).filter(x => /^[\w-]{10,120}$/.test(x)).map(x => `<meta name="google-site-verification" content="${x}">`).join('');
+  const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
+    { '@type': 'WebSite', '@id': b + '/#site', url: b + '/', name: 'רבינו שלי', inLanguage: 'he' },
+    { '@type': 'Organization', '@id': b + '/#org', name: 'רבינו שלי', url: b + '/', logo: b + '/logo-420.png', description: 'קופת צדקה ליד התפילין: שקל אחד ביום, ובראש השנה השקלים הופכים לכרטיסי טיסה לאומן ליהודים שעוד לא זכו.' }] });
+  return html.replace('content="/og.jpg"', `content="${b}/og.jpg?v=2"`).replace('<meta property="og:type"', `<link rel="canonical" href="${u}"><meta property="og:url" content="${u}"><meta property="og:site_name" content="רבינו שלי"><meta property="og:locale" content="he_IL"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="קופת רבינו שלי: שקל אחד ביום לרבינו"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${b}/og.jpg?v=2">${ver}<script type="application/ld+json">${ld}</script><meta property="og:type"`);
+};
 app.get(['/', '/index.html'], (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.send(absOg(req, fs.readFileSync(pub('index.html'), 'utf8'))); });
+app.get(['/terms.html', '/accessibility.html'], (req, res) => { res.setHeader('Cache-Control', 'no-cache'); const b = (process.env.BASE_URL || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, ''); res.send(fs.readFileSync(pub(req.path.slice(1)), 'utf8').replace('</head>', `<link rel="canonical" href="${b}${req.path}"></head>`)); });
 app.use(express.static(pub(''), { maxAge: '10m', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); } }));
 app.get(['/me', '/me/*'], (_, res) => res.sendFile(pub('me.html')));
 app.get(['/admin', '/admin/*'], (_, res) => res.sendFile(pub('admin.html')));
