@@ -1627,6 +1627,7 @@ body.mx #topbar .bellt{display:none}
   <a href="#/donors" data-p="donors" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 5.4a3.4 3.4 0 0 1 0 5.2M18.4 15a6.5 6.5 0 0 1 3.1 5"/></svg>תורמים</a>
   <a href="#/mail" data-p="mail" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg>דיוור</a>
   <a href="#/gateways" data-p="gateways" id="gwNav" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="13" rx="2.5"/><path d="M2 10.5h20"/><path d="M15 15h3"/><path d="M9.5 3.5l2.5-2 2.5 2"/></svg>חיבורי סליקה</a>
+  <a href="#/give" data-p="give" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8.5h18"/><path d="M12 17.2s-3.6-2.1-3.6-4.4a1.9 1.9 0 0 1 3.6-.9 1.9 1.9 0 0 1 3.6.9c0 2.3-3.6 4.4-3.6 4.4z"/></svg>דף תרומה לאתר</a>
   <a href="#/profile" data-p="profile" class="lk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 21V8l8-5 8 5v13"/><path d="M9 21v-6h6v6M9 10.5h.01M15 10.5h.01"/></svg>פרופיל העמותה</a>
   <div id="campNav" hidden>
     <div class="sec">קמפיין</div><div class="camp" id="campName"></div>
@@ -3013,15 +3014,8 @@ pages.c_messages=async()=>{setTop('הודעות ומיילים',C.title);const c
   $('#emAi').onclick=async()=>{const r=await api('/assist',{method:'POST',body:{kind:{thanks:'email_thanks',ambassador:'email_amb',update:'email_update'}[emK]||'email_thanks',campaignId:C.id}});$('#emBody').value=r.reply;prev()};
   tpls();load();hist();fillForm()};
 
-// ---- campaign: share ----
-pages.c_share=async()=>{setTop('שיתוף',C.title);const url=`${location.origin}/c/${C.slug}`;
-  $('#content').innerHTML=`<div class="grid g2"><div class="card"><h3>קישורים</h3><div class="grid"><label>דף הקמפיין<div class="copy"><span>${url}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}');toast('הועתק')">העתק</button></div></label>${['en','fr','es'].filter(l=>(C.settings.langs||[]).includes(l)).map(l=>`<label>${{en:'English',fr:'Français',es:'Español'}[l]}<div class="copy"><span>${url}?lang=${l}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}?lang=${l}');toast('הועתק')">העתק</button></div></label>`).join('')}
-    <label>ווידג'ט קומפקטי לאתר שלכם (תמונה, סכום, פס התקדמות וכפתור)<textarea dir="ltr" style="min-height:60px;font-size:12px" readonly>&lt;iframe src="${url}/widget" style="width:100%;max-width:520px;height:170px;border:0" loading="lazy"&gt;&lt;/iframe&gt;</textarea><a class="b s" target="_blank" href="${url}/widget" style="justify-self:start;margin-top:4px">תצוגה מקדימה ↗</a></label>
-    <label>קישורים עם סכום מוכן (לפוסטים / הודעות)<div class="qa">${(C.levels||[]).slice(0,4).map(l=>`<button class="b s" onclick="navigator.clipboard.writeText('${url}?amount=${l.amount}');toast('הועתק')">${esc(l.name)} · ₪${fmt(l.amount)}</button>`).join('')}<button class="b s" onclick="navigator.clipboard.writeText('${url}?donate=1');toast('הועתק')">פתיחת חלון תרומה מיד</button></div></label></div>
-    <div class="row" style="margin-top:12px"><a class="b g" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">שיתוף בוואטסאפ</a><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(url)}">QR להדפסה</a></div></div>
-  <div class="card"><h3>מסך לאירוע התרמה 📺</h3><p class="small muted">מסכים מעוצבים לאירוע, התחייבויות, תרומות בזמן אמת והודעות למתחייבים – בטאב "אירוע התרמה".</p><a class="b p" href="#/c/${C.id}/event">לאירוע התרמה ←</a></div></div>
-  <div class="card emb" style="margin-top:16px"><h3>טופס תרומה באתר שלכם</h3><p class="small muted" style="margin:4px 0 12px">מדביקים קוד אחד באתר של העמותה, והתורמים תורמים בלי לצאת מהאתר. התרומות נכנסות לקמפיין הזה ולסליקה שלכם.</p>
-    <div class="seg mv" id="emMode"><a href="#" class="on" data-v="form">טופס בתוך הדף</a><a href="#" data-v="button">כפתור שפותח חלון</a></div>
+// ---- the donation form on the organization's own site: the code to paste, a live preview, where to paste it ----
+const embBlock=slug=>{const url=`${location.origin}/c/${slug}`;return `<div class="seg mv" id="emMode"><a href="#" class="on" data-v="form">טופס בתוך הדף</a><a href="#" data-v="button">כפתור שפותח חלון</a></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px;align-items:start;margin-top:4px"><div class="grid" style="align-content:start">
       <div class="row" id="emBtnOpts" hidden><label style="flex:1">טקסט הכפתור<input id="emTxt" value="תרמו עכשיו" maxlength="40"></label><label style="flex:0 0 auto">צבע<input id="emCol" type="color" value="#7c5cff" style="width:56px;height:42px;padding:2px"></label></div>
       <label>הקוד להדבקה<textarea id="emCode" dir="ltr" readonly style="min-height:78px;font-size:12px"></textarea></label>
@@ -3031,14 +3025,44 @@ pages.c_share=async()=>{setTop('שיתוף',C.title);const url=`${location.origi
         <li><b>Wix:</b> הוספה ← הטמעת קוד ← "הטמעת HTML", בוחרים "קוד" ומדביקים. בטופס בתוך הדף כדאי לתת לרכיב גובה של 750 פיקסלים לפחות.</li>
         <li><b>אתר אחר:</b> במקום שבו הטופס צריך להופיע.</li></ul>
         <p style="margin-top:8px">האתר לא מריץ סקריפטים? אפשר להדביק במקום זה:</p><textarea dir="ltr" readonly style="min-height:46px;font-size:12px">&lt;iframe src="${url}?embed=1" style="width:100%;max-width:600px;height:760px;border:0" allow="payment" title="טופס תרומה"&gt;&lt;/iframe&gt;</textarea></details>
-    </div><div style="background:#f5f4f1;border-radius:16px;padding:16px;min-height:140px"><div class="small muted" style="margin-bottom:8px">כך זה ייראה באתר שלכם:</div><div id="emLive"></div></div></div></div>`;
-  let emM='form';const emSrc=`${location.origin}/embed.js`;
+    </div><div style="background:#f5f4f1;border-radius:16px;padding:16px;min-height:140px"><div class="small muted" style="margin-bottom:8px">כך זה ייראה באתר שלכם:</div><div id="emLive"></div></div></div>`};
+function embWire(slug){let emM='form';const emSrc=`${location.origin}/embed.js`;
   const emAttrs=()=>emM==='button'?` data-mode="button" data-text="${esc($('#emTxt').value.trim()||'תרמו עכשיו')}" data-color="${$('#emCol').value}"`:'';
-  const emDraw=()=>{$('#emBtnOpts').hidden=emM!=='button';$('#emCode').value=`<script src="${emSrc}" data-campaign="${C.slug}"${emAttrs()} async></`+`script>`;
-    const L=$('#emLive');L.innerHTML='';const s=document.createElement('script');s.src=emSrc+'?v='+Date.now();s.setAttribute('data-campaign',C.slug);if(emM==='button'){s.setAttribute('data-mode','button');s.setAttribute('data-text',$('#emTxt').value.trim()||'תרמו עכשיו');s.setAttribute('data-color',$('#emCol').value)}L.appendChild(s)};
+  const emDraw=()=>{$('#emBtnOpts').hidden=emM!=='button';$('#emCode').value=`<script src="${emSrc}" data-campaign="${slug}"${emAttrs()} async></`+`script>`;
+    const L=$('#emLive');L.innerHTML='';const s=document.createElement('script');s.src=emSrc+'?v='+Date.now();s.setAttribute('data-campaign',slug);if(emM==='button'){s.setAttribute('data-mode','button');s.setAttribute('data-text',$('#emTxt').value.trim()||'תרמו עכשיו');s.setAttribute('data-color',$('#emCol').value)}L.appendChild(s)};
   $$('#emMode a').forEach(a=>a.onclick=e=>{e.preventDefault();emM=a.dataset.v;$$('#emMode a').forEach(x=>x.classList.toggle('on',x===a));emDraw()});
   $('#emTxt').oninput=$('#emCol').oninput=()=>{clearTimeout(window._emT);window._emT=setTimeout(emDraw,400)};
-  $('#emCopy').onclick=()=>{navigator.clipboard.writeText($('#emCode').value);toast('הקוד הועתק')};emDraw()};
+  $('#emCopy').onclick=()=>{navigator.clipboard.writeText($('#emCode').value);toast('הקוד הועתק')};emDraw()}
+
+// ---- a standing donation page for the organization's site (subscription): one form with no end date ----
+pages.give=async()=>{if(U.sub){location.hash='#/';return}
+  setTop('דף תרומה לאתר','טופס תרומה קבוע באתר של העמותה, בלי תאריך סיום');
+  const F=$('#content');const r=await fetch('/api/standing');const d=await r.json().catch(()=>({}));
+  if(r.status===402){await planInto(F,'דף תרומה קבוע לאתר');return}
+  if(!r.ok){F.innerHTML=`<div class="card"><div class="err">${esc(d.error||'שגיאה')}</div></div>`;return}
+  const c=d.c;
+  if(!c){F.innerHTML=`<div class="card" style="text-align:center;padding:34px 20px"><h3 style="margin:0 0 8px;justify-content:center;text-align:center">טופס תרומה קבוע באתר של העמותה</h3>
+    <p class="muted" style="max-width:56ch;margin:0 auto 18px;line-height:1.75">מדביקים קוד אחד באתר, והטופס עובד כל השנה: תרומה חד-פעמית, חודשית או בתשלומים, ישר לסליקה של העמותה. בלי תאריך סיום ובלי אחוזים מהתרומות. כל תרומה נכנסת לספר התורמים.</p>
+    <button class="b p" id="stNew">יצירת דף התרומה</button><div class="err" id="stErr" style="margin-top:10px"></div></div>`;
+    $('#stNew').onclick=async()=>{const b=$('#stNew');b.disabled=true;try{await api('/standing',{method:'POST'});pages.give()}catch(e){$('#stErr').textContent=e.message;b.disabled=false}};return}
+  const pay=c.provider==='test'?['bad','סליקה','עוד לא מחוברת. מחברים בטאב "סליקה ועלייה לאוויר".']:c.providerOk?['ok','סליקה','מחוברת ומאושרת']:['warn','סליקה','מחוברת, ובבדיקה אצלנו (בדרך כלל עד יום עסקים)'];
+  const air=c.live?['ok','באוויר','הטופס מקבל תרומות']:['warn','באוויר','עוד לא. כשהסליקה מוכנה לוחצים "עלייה לאוויר" בטאב "סליקה ועלייה לאוויר".'];
+  const dot=k=>({ok:'#16a34a',warn:'#d97706',bad:'#dc2626'})[k];
+  F.innerHTML=`<div class="card"><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between"><div><h3 style="margin:0">${esc(c.title)}</h3><a class="small" href="/c/${esc(c.slug)}" target="_blank" dir="ltr">${location.host}/c/${esc(c.slug)}</a></div>
+    <div class="row"><a class="b s" href="#/c/${c.id}/basic">עריכת הטקסטים והסכומים</a><a class="b s" href="#/c/${c.id}/design">עיצוב</a>${c.live?'':`<a class="b p" href="#/c/${c.id}/payment">לסליקה ועלייה לאוויר</a>`}</div></div>
+    <div style="display:grid;gap:8px;margin-top:14px">${[pay,air].map(([k,t,s])=>`<div style="display:flex;gap:10px;align-items:baseline"><i style="width:9px;height:9px;border-radius:50%;background:${dot(k)};flex:none;transform:translateY(-1px)"></i><b style="min-width:62px">${t}</b><span class="muted small">${s}</span></div>`).join('')}</div></div>
+  <div class="card emb" style="margin-top:16px"><h3>הקוד לאתר</h3><p class="small muted" style="margin:4px 0 12px">${c.live?'מדביקים פעם אחת באתר, והטופס נשאר שם כל עוד המנוי פעיל.':'אפשר כבר להדביק באתר. עד העלייה לאוויר הטופס לא מקבל תרומות.'}</p>${embBlock(c.slug)}</div>`;
+  embWire(c.slug)};
+
+// ---- campaign: share ----
+pages.c_share=async()=>{setTop('שיתוף',C.title);const url=`${location.origin}/c/${C.slug}`;
+  $('#content').innerHTML=`<div class="grid g2"><div class="card"><h3>קישורים</h3><div class="grid"><label>דף הקמפיין<div class="copy"><span>${url}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}');toast('הועתק')">העתק</button></div></label>${['en','fr','es'].filter(l=>(C.settings.langs||[]).includes(l)).map(l=>`<label>${{en:'English',fr:'Français',es:'Español'}[l]}<div class="copy"><span>${url}?lang=${l}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}?lang=${l}');toast('הועתק')">העתק</button></div></label>`).join('')}
+    <label>ווידג'ט קומפקטי לאתר שלכם (תמונה, סכום, פס התקדמות וכפתור)<textarea dir="ltr" style="min-height:60px;font-size:12px" readonly>&lt;iframe src="${url}/widget" style="width:100%;max-width:520px;height:170px;border:0" loading="lazy"&gt;&lt;/iframe&gt;</textarea><a class="b s" target="_blank" href="${url}/widget" style="justify-self:start;margin-top:4px">תצוגה מקדימה ↗</a></label>
+    <label>קישורים עם סכום מוכן (לפוסטים / הודעות)<div class="qa">${(C.levels||[]).slice(0,4).map(l=>`<button class="b s" onclick="navigator.clipboard.writeText('${url}?amount=${l.amount}');toast('הועתק')">${esc(l.name)} · ₪${fmt(l.amount)}</button>`).join('')}<button class="b s" onclick="navigator.clipboard.writeText('${url}?donate=1');toast('הועתק')">פתיחת חלון תרומה מיד</button></div></label></div>
+    <div class="row" style="margin-top:12px"><a class="b g" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">שיתוף בוואטסאפ</a><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(url)}">QR להדפסה</a></div></div>
+  <div class="card"><h3>מסך לאירוע התרמה 📺</h3><p class="small muted">מסכים מעוצבים לאירוע, התחייבויות, תרומות בזמן אמת והודעות למתחייבים – בטאב "אירוע התרמה".</p><a class="b p" href="#/c/${C.id}/event">לאירוע התרמה ←</a></div></div>
+  <div class="card emb" style="margin-top:16px"><h3>טופס תרומה באתר שלכם</h3><p class="small muted" style="margin:4px 0 12px">מדביקים קוד אחד באתר של העמותה, והתורמים תורמים בלי לצאת מהאתר. התרומות נכנסות לקמפיין הזה ולסליקה שלכם.${U.plan_until&&new Date(U.plan_until)>new Date()?' לטופס קבוע בלי תאריך סיום יש גם "דף תרומה לאתר" בתפריט.':' לטופס קבוע בלי תאריך סיום: "דף תרומה לאתר" במנוי השנתי.'}</p>${embBlock(C.slug)}</div>`;
+  embWire(C.slug)};
 
 
 // ---- campaign: fundraising event (screens + pledges) ----

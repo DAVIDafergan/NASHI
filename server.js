@@ -832,6 +832,26 @@ app.put('/api/gateways/:id', auth, needDonors, (req, res) => {
   ev(req, 'gateway.change', { level: 'warn', msg: provSummary(cfg) }); res.json({ ok: true });
 });
 app.delete('/api/gateways/:id', auth, needDonors, (req, res) => { if (req.user.sub) return bad(res, 'auth', 403); db.prepare('DELETE FROM gateways WHERE id=? AND user_id=?').run(req.params.id, req.user.oid); res.json({ ok: true }); });
+// ---- standing donation page for the organization's own site (subscription): one campaign with no end date, made from "דף תרומה לאתר" ----
+const standingOf = oid => db.prepare("SELECT * FROM campaigns WHERE user_id=? AND json_extract(settings,'$.standing')=1 ORDER BY id LIMIT 1").get(oid);
+const standingOut = c => { if (!c) return null; const st = J(c.settings), pv = PV_(c.provider), t = pv.type || 'test'; return { id: c.id, slug: c.slug, title: c.title, status: c.status, provider: t, providerOk: t !== 'test' && st.providerOk === provFp(pv), live: c.status === 'live' && !st.offAir }; };
+app.get('/api/standing', auth, needDonors, (req, res) => res.json({ c: standingOut(standingOf(req.user.oid)) }));
+app.post('/api/standing', auth, needDonors, (req, res) => {
+  if (req.user.sub) return bad(res, 'auth', 403);
+  const had = standingOf(req.user.oid); if (had) return res.json({ c: standingOut(had) });
+  const u = db.prepare('SELECT org_name,org FROM users WHERE id=?').get(req.user.oid) || {};
+  const org = String(u.org_name || u.org || '').trim().slice(0, 100);
+  let slug = slugify(org) + '-donate'; if (slug.startsWith('p-')) slug = 'donate-' + crypto.randomBytes(3).toString('hex');
+  while (db.prepare('SELECT 1 FROM campaigns WHERE slug=?').get(slug)) slug = slug.replace(/-[0-9a-f]{4}$/, '') + '-' + crypto.randomBytes(2).toString('hex');
+  const st = { standing: 1, showDonors: false, allowAnon: true, allowMonthly: true, allowJoin: false, installments: 12, minAmount: 10, presets: [100, 180, 360, 500, 1000, 1800], thanks: 'תודה רבה! התרומה שלך התקבלה.' };
+  // clearing: the connection of the organization's latest campaign that went live, which we already checked; otherwise it is connected in the campaign as usual
+  const prev = db.prepare("SELECT provider,settings FROM campaigns WHERE user_id=? AND COALESCE(live_at,'')!='' ORDER BY live_at DESC LIMIT 1").get(req.user.oid);
+  let provider = null;
+  if (prev && (PV_(prev.provider).type || 'test') !== 'test' && !NO_MANUAL.includes(PV_(prev.provider).type)) { const ps = J(prev.settings); provider = prev.provider; if (ps.providerOk) st.providerOk = ps.providerOk; if (ps.org) st.org = ps.org; }
+  const r = db.prepare("INSERT INTO campaigns(user_id,slug,title,subtitle,goal,multiplier,start_at,end_at,currency,settings,provider) VALUES(?,?,?,?,0,1,?,'','ILS',?,?)").run(req.user.oid, slug, org ? 'תרומה ל' + org : 'תרומה לעמותה', '', new Date().toISOString().slice(0, 16), JSON.stringify(st), provider || '{"type":"test"}');
+  ev(req, 'campaign.create', { cid: r.lastInsertRowid, msg: 'standing donation page' });
+  res.json({ c: standingOut(db.prepare('SELECT * FROM campaigns WHERE id=?').get(r.lastInsertRowid)) });
+});
 // keep the connection a campaign already has, under a name
 app.post('/api/gateways/from/:cid', auth, needDonors, (req, res) => {
   if (req.user.sub) return bad(res, 'auth', 403);
@@ -1546,7 +1566,7 @@ app.get('/api/c/:slug', (req, res) => {
   const test = isTest(c); const s = J(c.settings); const paused = !!s.adminPaused; for (const k of ADMIN_KEYS) delete s[k];
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   res.json({
-    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly, org: orgOf(c) },
+    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly, org: orgOf(c) },
     levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id),
     torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
     teams: teamStats(c, test), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
