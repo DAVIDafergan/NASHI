@@ -3017,10 +3017,28 @@ pages.c_messages=async()=>{setTop('הודעות ומיילים',C.title);const c
 pages.c_share=async()=>{setTop('שיתוף',C.title);const url=`${location.origin}/c/${C.slug}`;
   $('#content').innerHTML=`<div class="grid g2"><div class="card"><h3>קישורים</h3><div class="grid"><label>דף הקמפיין<div class="copy"><span>${url}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}');toast('הועתק')">העתק</button></div></label>${['en','fr','es'].filter(l=>(C.settings.langs||[]).includes(l)).map(l=>`<label>${{en:'English',fr:'Français',es:'Español'}[l]}<div class="copy"><span>${url}?lang=${l}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}?lang=${l}');toast('הועתק')">העתק</button></div></label>`).join('')}
     <label>ווידג'ט קומפקטי לאתר שלכם (תמונה, סכום, פס התקדמות וכפתור)<textarea dir="ltr" style="min-height:60px;font-size:12px" readonly>&lt;iframe src="${url}/widget" style="width:100%;max-width:520px;height:170px;border:0" loading="lazy"&gt;&lt;/iframe&gt;</textarea><a class="b s" target="_blank" href="${url}/widget" style="justify-self:start;margin-top:4px">תצוגה מקדימה ↗</a></label>
-    <label>הטמעת הדף המלא<textarea dir="ltr" style="min-height:50px;font-size:12px" readonly>&lt;iframe src="${url}" style="width:100%;height:900px;border:0"&gt;&lt;/iframe&gt;</textarea></label>
     <label>קישורים עם סכום מוכן (לפוסטים / הודעות)<div class="qa">${(C.levels||[]).slice(0,4).map(l=>`<button class="b s" onclick="navigator.clipboard.writeText('${url}?amount=${l.amount}');toast('הועתק')">${esc(l.name)} · ₪${fmt(l.amount)}</button>`).join('')}<button class="b s" onclick="navigator.clipboard.writeText('${url}?donate=1');toast('הועתק')">פתיחת חלון תרומה מיד</button></div></label></div>
     <div class="row" style="margin-top:12px"><a class="b g" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">שיתוף בוואטסאפ</a><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(url)}">QR להדפסה</a></div></div>
-  <div class="card"><h3>מסך לאירוע התרמה 📺</h3><p class="small muted">מסכים מעוצבים לאירוע, התחייבויות, תרומות בזמן אמת והודעות למתחייבים – בטאב "אירוע התרמה".</p><a class="b p" href="#/c/${C.id}/event">לאירוע התרמה ←</a></div></div>`};
+  <div class="card"><h3>מסך לאירוע התרמה 📺</h3><p class="small muted">מסכים מעוצבים לאירוע, התחייבויות, תרומות בזמן אמת והודעות למתחייבים – בטאב "אירוע התרמה".</p><a class="b p" href="#/c/${C.id}/event">לאירוע התרמה ←</a></div></div>
+  <div class="card emb" style="margin-top:16px"><h3>טופס תרומה באתר שלכם</h3><p class="small muted" style="margin:4px 0 12px">מדביקים קוד אחד באתר של העמותה, והתורמים תורמים בלי לצאת מהאתר. התרומות נכנסות לקמפיין הזה ולסליקה שלכם.</p>
+    <div class="seg mv" id="emMode"><a href="#" class="on" data-v="form">טופס בתוך הדף</a><a href="#" data-v="button">כפתור שפותח חלון</a></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:20px;align-items:start;margin-top:4px"><div class="grid" style="align-content:start">
+      <div class="row" id="emBtnOpts" hidden><label style="flex:1">טקסט הכפתור<input id="emTxt" value="תרמו עכשיו" maxlength="40"></label><label style="flex:0 0 auto">צבע<input id="emCol" type="color" value="#7c5cff" style="width:56px;height:42px;padding:2px"></label></div>
+      <label>הקוד להדבקה<textarea id="emCode" dir="ltr" readonly style="min-height:78px;font-size:12px"></textarea></label>
+      <div class="row"><button class="b p" id="emCopy">העתקת הקוד</button></div>
+      <details class="small"><summary style="cursor:pointer;font-weight:600">איפה מדביקים?</summary><ul style="margin:8px 0 0;padding-inline-start:18px;line-height:1.8">
+        <li><b>וורדפרס:</b> בעורך העמוד מוסיפים בלוק "HTML מותאם אישית". באלמנטור: וידג'ט "HTML".</li>
+        <li><b>Wix:</b> הוספה ← הטמעת קוד ← "הטמעת HTML", בוחרים "קוד" ומדביקים. בטופס בתוך הדף כדאי לתת לרכיב גובה של 750 פיקסלים לפחות.</li>
+        <li><b>אתר אחר:</b> במקום שבו הטופס צריך להופיע.</li></ul>
+        <p style="margin-top:8px">האתר לא מריץ סקריפטים? אפשר להדביק במקום זה:</p><textarea dir="ltr" readonly style="min-height:46px;font-size:12px">&lt;iframe src="${url}?embed=1" style="width:100%;max-width:600px;height:760px;border:0" allow="payment" title="טופס תרומה"&gt;&lt;/iframe&gt;</textarea></details>
+    </div><div style="background:#f5f4f1;border-radius:16px;padding:16px;min-height:140px"><div class="small muted" style="margin-bottom:8px">כך זה ייראה באתר שלכם:</div><div id="emLive"></div></div></div></div>`;
+  let emM='form';const emSrc=`${location.origin}/embed.js`;
+  const emAttrs=()=>emM==='button'?` data-mode="button" data-text="${esc($('#emTxt').value.trim()||'תרמו עכשיו')}" data-color="${$('#emCol').value}"`:'';
+  const emDraw=()=>{$('#emBtnOpts').hidden=emM!=='button';$('#emCode').value=`<script src="${emSrc}" data-campaign="${C.slug}"${emAttrs()} async></`+`script>`;
+    const L=$('#emLive');L.innerHTML='';const s=document.createElement('script');s.src=emSrc+'?v='+Date.now();s.setAttribute('data-campaign',C.slug);if(emM==='button'){s.setAttribute('data-mode','button');s.setAttribute('data-text',$('#emTxt').value.trim()||'תרמו עכשיו');s.setAttribute('data-color',$('#emCol').value)}L.appendChild(s)};
+  $$('#emMode a').forEach(a=>a.onclick=e=>{e.preventDefault();emM=a.dataset.v;$$('#emMode a').forEach(x=>x.classList.toggle('on',x===a));emDraw()});
+  $('#emTxt').oninput=$('#emCol').oninput=()=>{clearTimeout(window._emT);window._emT=setTimeout(emDraw,400)};
+  $('#emCopy').onclick=()=>{navigator.clipboard.writeText($('#emCode').value);toast('הקוד הועתק')};emDraw()};
 
 
 // ---- campaign: fundraising event (screens + pledges) ----

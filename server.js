@@ -19,7 +19,8 @@ app.use(require('compression')({ threshold: 1024, filter: (req, res) => !/\/stre
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin'); res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (process.env.RAILWAY_ENVIRONMENT) res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  if (!/^\/c\/[^/]+\/(widget|screen)/.test(req.path) && !req.path.startsWith('/pay/')) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  const embedOk = req.query && req.query.embed !== undefined && /^\/c\/[^/]+(\/[^/]+)?$/.test(req.path); // the donation form on an organization's own site
+  if (!embedOk && !/^\/c\/[^/]+\/(widget|screen)/.test(req.path) && !req.path.startsWith('/pay/')) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
 const mail = require('./lib/mail');

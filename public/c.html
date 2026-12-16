@@ -569,6 +569,24 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 .big,#raised,#cur,#goal,.amt,.la,.lv b,#sRaised2,#tRaised,#mAmt,.dz-cust input,.dz-sel small b,#dzMonSum b,#donorsList .a,.a,.s b,.ai,.at{font-family:"Rubik","Heebo",system-ui,sans-serif}
 </style>
 </head>
+<style>
+/* embedded on another site (?embed=1): only the donation form */
+html.emb,html.emb body{background:transparent!important;min-height:0!important;height:auto!important;overflow:visible!important}
+html.emb body>*:not(#mod):not(#toast):not(#confetti):not(script):not(style){display:none!important}
+html.emb #mod{position:static;display:block!important;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:2px}
+html.emb #mod .pnl{width:100%;max-width:none;max-height:none;overflow:visible;margin:0;border-radius:22px;border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.05);animation:none;padding:22px 20px 16px}
+html.emb #mod .pnl>.x{display:none}
+#embHd,#embFt,#embOff{display:none}
+html.emb #embHd{display:block;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+html.emb.pop #embHd{padding-inline-end:44px}
+#embHd>b{display:block;font-size:17px;font-weight:700;line-height:1.35}
+#embHd .eb{height:7px;border-radius:99px;background:var(--soft);overflow:hidden;margin:10px 0 6px}
+#embHd .eb i{display:block;height:100%;width:0;background:var(--v);border-radius:99px;transition:width .8s}
+#embHd .em{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--mut)}
+#embHd .em b{color:var(--ink);font-weight:700}
+html.emb #embFt{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:14px;font-size:11.5px;color:var(--mut);text-decoration:none}
+html.emb #embOff:not([hidden]){display:block;text-align:center;color:var(--mut);padding:10px 0 4px}
+</style>
 <body>
 <div class="loader" id="loader"><svg class="lsvg" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#22d3ee"/><stop offset="1" stop-color="#a3ff6f"/></linearGradient></defs><path class="lf" d="M60 108C30 88 10 69 10 45c0-15 12-27 27-27 10 0 18 5 23 13 5-8 13-13 23-13 15 0 27 12 27 27 0 24-20 43-50 63z" fill="url(#lgG)"/><path class="lo" pathLength="1" d="M60 108C30 88 10 69 10 45c0-15 12-27 27-27 10 0 18 5 23 13 5-8 13-13 23-13 15 0 27 12 27 27 0 24-20 43-50 63z" fill="none" stroke="url(#lgG)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path class="li" d="M60 86C45 75 34 64 34 51a12 12 0 0 1 22-7 12 12 0 0 1 22 7c0 13-11 24-18 35z" fill="#fff"/></svg><div class="lt" dir="ltr" aria-label="GiveIL"><i>G</i><i>i</i><i>v</i><i>e</i><i class="il">I</i><i class="il">L</i></div></div>
 <canvas id="confetti"></canvas>
@@ -626,6 +644,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 
 <div class="mod" id="mod"><div class="pnl">
   <button class="x" onclick="closeMod()">✕</button>
+  <div id="embHd"></div><div id="embOff" hidden></div>
   <div id="stepAmt" hidden>
     <h3 class="dz-h"><span data-i="chooseAmount">בחרו סכום לתרומה</span></h3>
     <div class="dz-type" id="dzType" role="radiogroup" aria-label="סוג התרומה"><button type="button" role="radio" aria-checked="true" data-v="once" class="on"><span data-i="dzOnce">חד-פעמית</span></button><button type="button" role="radio" aria-checked="false" data-v="monthly"><span data-i="dzMonthly">חודשית</span><i data-i="dzImpact">שותפות קבועה</i></button></div>
@@ -662,6 +681,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
   </div>
   <div id="stepPay" hidden><h3><span class="n">2</span><span data-i="secure">תשלום מאובטח</span></h3><div id="payArea" style="margin-top:14px"></div></div>
   <div id="stepThx" hidden class="thx"><div class="okd" id="okd" aria-hidden="true"><svg viewBox="0 0 120 120"><circle class="okr" cx="60" cy="60" r="54"/><circle class="okb" cx="60" cy="60" r="46"/><path class="okc" d="M40 61.5l13.5 13.5L81 47.5"/></svg></div><h3 id="thxH">תודה רבה!</h3><p id="thxP"></p><div class="ambx" id="thxAmb" hidden><b data-i="ambCta">רוצים להכפיל את ההשפעה?</b><span data-i="ambSub">הפכו לשגרירים בלחיצה אחת: מקבלים קישור אישי, וכל תרומה דרכו נזקפת לזכותכם.</span><button class="btn" id="thxAmbGo" data-i="ambBtn">🙌 אני רוצה להיות שגריר/ה</button></div><div class="ambx ok" id="thxAmbOk" hidden><b data-i="ambDone">ברוכים הבאים למערך השגרירים! 🙌</b><div class="copy"><span id="ambLink"></span></div><a class="btn wa" id="ambWa" target="_blank" rel="noopener" data-i="ambShareWa">שלחו את הקישור שלכם בוואטסאפ</a><a class="btn o" id="ambArea" target="_blank" data-i="ambArea">לדף שלי בקמפיין ←</a></div><a class="btn wa" id="thxWa" target="_blank" rel="noopener" data-i="shareWa">שתפו בוואטסאפ כדי שעוד יתרמו</a><button class="btn o" onclick="closeMod()" data-i="back">חזרה לקמפיין</button></div>
+<a id="embFt" target="_blank" rel="noopener"></a>
 </div></div>
 <div class="mod" id="jmod"><div class="pnl">
   <button class="x" onclick="$('#jmod').classList.remove('on');document.body.style.overflow=''">✕</button>
@@ -680,6 +700,17 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* embedded on another site: the form alone, links open in a new tab, the height goes to the page around it */
+const EMB=(()=>{const q=new URLSearchParams(location.search);if(!q.has('embed'))return null;const h=document.documentElement;h.classList.add('emb');if(q.has('pop'))h.classList.add('pop');const b=document.createElement('base');b.target='_blank';document.head.appendChild(b);return {id:String(q.get('eid')||'').slice(0,20)}})();
+function embPost(o){if(!EMB||parent===window)return;try{parent.postMessage(Object.assign({gx:EMB.id},o),'*')}catch{}}
+if(EMB){const send=()=>{const m=document.getElementById('mod');if(m)embPost({h:Math.ceil(m.getBoundingClientRect().height)+4})};addEventListener('DOMContentLoaded',()=>{try{new ResizeObserver(send).observe(document.getElementById('mod'))}catch{setInterval(send,700)}send()});addEventListener('load',send)}
+function embStats(st){if(!EMB||!D)return;const c=D.campaign,HE=(document.documentElement.lang||'he').slice(0,2)==='he',g=+st.goal||0,p=g>0?Math.min(100,(+st.total||0)/g*100):0;
+  $('#embHd').innerHTML=`<b>${esc(c.title)}</b>${g>0?`<div class="eb"><i style="width:${p}%"></i></div><div class="em"><span><b>${cur}${fmt(st.total||0)}</b> ${HE?'מתוך':'of'} ${cur}${fmt(g)}</span><span>${fmt(st.count||0)} ${HE?'תורמים':'donors'}</span></div>`:''}`}
+function embInit(qs){const HE=(document.documentElement.lang||'he').slice(0,2)==='he',f=$('#embFt');f.href=location.origin+location.pathname;f.textContent='🔒 '+(HE?'תרומה מאובטחת · GiveIL':'Secure donation · GiveIL');embStats(D.stats);
+  if(D.campaign.closed){['stepAmt','stepForm','stepPay','stepThx'].forEach(id=>$('#'+id).hidden=true);const o=$('#embOff');o.textContent=HE?'הקמפיין הסתיים ואינו מקבל תרומות כרגע.':'This campaign is closed.';o.hidden=false;$('#mod').classList.add('on');return}
+  if(!qs.get('thanks')&&!(+qs.get('amount')>0))go0()}
+/* payment that opens on the clearing company's own page: a new tab, and this form waits for the confirmation */
+async function embWait(token){if(!token)return;for(let i=0;i<240;i++){await new Promise(r=>setTimeout(r,2500));const d=await fetch('/api/d/'+token).then(r=>r.json()).catch(()=>({}));if(d.status==='paid')return showThanks(token);if(d.status==='failed')return}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SYM={ILS:'₪',USD:'$'};const fmt=n=>Math.round(n).toLocaleString('he-IL');
 const parts=location.pathname.split('/').filter(Boolean);const slug=parts[1],teamSlug=parts[2]||'';
@@ -863,6 +894,7 @@ async function load(){
   {const pn=qs.get('name'),pp=qs.get('phone');if(pn){$('#fName').value=pn.slice(0,80);$('#jName').value=pn.slice(0,80)}if(pp){$('#fPhone').value=pp.slice(0,20);$('#jPhone').value=pp.slice(0,20)}}const qa=+qs.get('amount');if(qa>0){sel=qa;selLevel=null;setTimeout(()=>{openDonate()},600)}else if(qs.get('donate'))setTimeout(()=>openDonate(),600);if(qs.get('join')&&!D.campaign.closed)setTimeout(()=>openJoin(),700);
   if(new URLSearchParams(location.search).get('cancel'))toast(T('cancelled'));
   applyText();mtabs();
+  if(EMB)embInit(qs);
 }
 function shade(hex,p){const n=parseInt(hex.slice(1),16);let r=(n>>16)+p,g=((n>>8)&255)+p,b=(n&255)+p;[r,g,b]=[r,g,b].map(v=>Math.max(0,Math.min(255,v)));return '#'+((r<<16)|(g<<8)|b).toString(16).padStart(6,'0')}
 function eq(){const c=D.campaign;const t=sel>0&&c.multiplier>1?T('eqTxt',{a:cur+fmt(sel),b:cur+fmt(sel*c.multiplier)}):'';$('#eq').innerHTML=t;$('#eqM').innerHTML=t}
@@ -877,7 +909,7 @@ function pctUp(el,to,ms){const txt=v=>(v>0&&v<10?(Math.round(v*10)/10):Math.roun
 let shown=0;function countUp(el,to,ms){const from=shown;shown=to;if(from===to){el.textContent=fmt(to);return}const t0=performance.now(),d=ms||Math.min(1400,400+Math.abs(to-from)/50);const step=n=>{const k=Math.min(1,(n-t0)/d);const e=1-Math.pow(1-k,3);el.textContent=fmt(from+(to-from)*e);if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function endBan(){if(!D||!D.campaign.ended)return;const s=D.stats||{};$('#endT').textContent=T('ended');$('#endS').textContent=T('endS',{raised:cur+fmt(s.total||0),goal:cur+fmt(s.goal||D.campaign.goal||0),pct:Math.round(s.pct||0),n:fmt(s.count||0)});const f=document.querySelector('.cover .fr');if(f)f.dataset.end='🏁 '+T('ended')}
 let lastPct=-1;function goalFx(s,w){const rf=$('#ringF');if(rf)rf.style.strokeDashoffset=169.65*(1-Math.min(1,(s.pct||0)/100));const r=$('.pct.ring');if(r&&lastPct>=0&&s.pct>lastPct){r.classList.remove('pop');void r.offsetWidth;r.classList.add('pop')}lastPct=s.pct||0}
-function renderStats(s,first){const c=D.campaign;setTimeout(endBan);
+function renderStats(s,first){const c=D.campaign;try{embStats(s)}catch{}setTimeout(endBan);
   if(!ENTERED){PEND=s;$('#raised').textContent='0';$('#goal').textContent=cur+fmt(s.goal);{const pe=$('#pct');pe.textContent='0%';pe.dataset.len=2}$('#count').textContent=s.count;return}
   countUp($('#raised'),s.total,first?1900:0);$('#goal').textContent=cur+fmt(s.goal);{const pv=Math.min(+s.pct||0,999),pt=(pv>0&&pv<10?(Math.round(pv*10)/10):Math.round(pv))+'%',pe=$('#pct');if(first)pctUp(pe,pv,1900);else{pe.textContent=pt;pe.dataset.len=pt.length}}$('#count').textContent=s.count;
   const goalAll=s.bonus_goal>s.goal?s.bonus_goal:s.goal;requestAnimationFrame(()=>{const w=Math.min(100,s.total/goalAll*100);$('#bar').style.width=(s.total>0?Math.max(w,4):0)+'%';goalFx(s,w)});   // a first gift shows as a bar, not as a dot
@@ -943,7 +975,7 @@ function dzInit(s,c){DZ.maxI=(s.installments===undefined||s.installments===''?12
   const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=3){const b=$(`#amtsM .amt[data-a="${top[0]}"]`);if(b)b.insertAdjacentHTML('afterbegin',`<i class="pop">${T('dzPop')}</i>`)}
   dzSync()}
 function dzSum(){const mon=DZ.type==='monthly'&&!selLevel,f=dzFeeAmt();let t=mon?T('dzSumM',{a:cur+fmt(sel+f),m:DZ.months}):DZ.inst>1&&!selLevel?T('dzSumI',{a:cur+fmt(sel+f),n:DZ.inst}):cur+fmt(sel+f);if(f)t+=' · '+T('dzWithFee',{a:cur+fmt(f)});return t}
-function showStep(n){['stepAmt','stepForm','stepPay','stepThx'].forEach((id,i)=>$('#'+id).hidden=i!==n);$('#mod').classList.add('on');document.body.style.overflow='hidden'}
+function showStep(n){['stepAmt','stepForm','stepPay','stepThx'].forEach((id,i)=>$('#'+id).hidden=i!==n);$('#mod').classList.add('on');document.body.style.overflow='hidden';embPost({top:1})}
 function go0(){showStep(0);$('#levelsCard').hidden=!D.levels.length;if(sel>0&&!selLevel){const b=$(`#amtsM .amt[data-a="${sel}"]`);$$('#amtsM .amt').forEach(x=>x.classList.toggle('on',x===b));$('#custAmtM').value=b?'':sel}dzSync()}
 function go1(){if(!(sel>0)){go0();return}monSum();if(selLevel){$$('input[name=how]').forEach(r=>{if(r.checked&&r.value==='split')r.checked=false});}$('#mAmt').textContent=selLevel?cur+fmt(sel):dzSum();$('#err').textContent='';showStep(1);torBox();setTimeout(()=>$('#fName').focus(),300)}
 let RESUME=null;
@@ -954,7 +986,7 @@ async function resumeDon(tok){const r=await fetch('/api/resume/'+tok).then(x=>x.
   go1()}
 function openDonate(){if(!D||D.campaign.closed)return;go0()}
 $('#amtGo').onclick=()=>{if(!(sel>0)){toast(T('pickAmount'));return}go1()};
-function closeMod(){$('#mod').classList.remove('on');document.body.style.overflow='';$('#payArea').innerHTML='';if(location.search.includes('thanks'))history.replaceState(null,'',location.pathname)}
+function closeMod(){if(EMB){$('#payArea').innerHTML='';go0();return}$('#mod').classList.remove('on');document.body.style.overflow='';$('#payArea').innerHTML='';if(location.search.includes('thanks'))history.replaceState(null,'',location.pathname)}
 
 function openJoin(e){if(e)e.preventDefault();$('#jForm').hidden=false;$('#jDone').hidden=true;$('#jErr').textContent='';$('#jmod').classList.add('on');document.body.style.overflow='hidden';try{const u=JSON.parse(localStorage.getItem('gx_u')||'null');if(u){$('#jName').value=$('#jName').value||u.name||'';$('#jPhone').value=$('#jPhone').value||u.phone||''}}catch{}setTimeout(()=>$('#jName').focus(),300)}
 $('#joinBtn').onclick=openJoin;$('#joinChip').onclick=openJoin;
@@ -972,6 +1004,7 @@ function renderPM(){let ms=(D&&D.campaign.payMethods)||[];if(!window.ApplePaySes
   $('#pm').innerHTML=ms.map(m=>`<label><input type="radio" name="pm" value="${m.k}" ${m.k===payMethod?'checked':''}><span class="ic">${(L[m.k]||['💠'])[0]}</span><b>${(L[m.k]||[0,m.k])[1]}</b></label>`).join('');$$('#pm input').forEach(i=>i.onchange=()=>payMethod=i.value)}
 function startPay(j){fbT('InitiateCheckout',{value:+(j.amount||sel||0)||undefined,currency:D.campaign.currency||'ILS',content_name:D.campaign.title});showStep(2);const A=$('#payArea');if(payMethod!=='card')toast(T('walletHint',{m:(({bit:T('pmBit'),paybox:T('pmPaybox'),applepay:'Apple Pay',googlepay:'Google Pay'})[payMethod])}));
 
+  if(EMB&&(j.mode==='redirect'||j.mode==='test')){const HE=(document.documentElement.lang||'he').slice(0,2)==='he';let w=null;try{w=window.open(j.url,'_blank')}catch{}A.innerHTML=`<div class="empty">${HE?(w?'דף התשלום נפתח בחלון חדש. אחרי התשלום התרומה תופיע כאן.':'לחצו כדי לפתוח את דף התשלום המאובטח:'):(w?'The payment page opened in a new tab. Your gift will appear here once it is paid.':'Open the secure payment page:')}</div><a class="btn" href="${esc(j.url)}" target="_blank" rel="noopener" style="width:100%;min-height:54px;margin-top:10px"><span class="ar">←</span>${HE?(w?'לא נפתח? לחצו כאן':'לדף התשלום'):(w?'Did not open? Click here':'To the payment page')}</a>`;embWait(j.token);return}
   if(j.mode==='redirect'){A.innerHTML=`<div class="empty">${T('redirect')}</div>`;location.href=j.url;return}
   if(j.mode==='test'){A.innerHTML=`<div class="empty">${T('opening')}</div>`;location.href=j.url;return}
   if(j.mode==='iframe'){const HE=(document.documentElement.lang||'he').slice(0,2)==='he',noAx=!!(D.campaign.settings||{}).noAmex&&(j.post||{}).PaymentType==='HK',AXT=HE?'לא ניתן לשלם כאן בכרטיס אמריקן אקספרס. אפשר בוויזה, מאסטרקארד או ישראכרט.':'American Express is not accepted here. Please use Visa, Mastercard or Isracard.';A.innerHTML=`${noAx?`<div class="cardnote" role="alert"><b>${HE?'⚠ שימו לב לפני הקלדת הכרטיס':'⚠ Before you enter your card'}</b>${AXT}</div>`:''}<iframe class="payframe" id="pf" src="${j.url}" allow="payment"></iframe><button class="btn" id="pfGo" style="width:100%;min-height:54px;margin-top:10px"><span class="ar">←</span>${T('confirmPay')}</button><div class="secure">${T('nedarimNote')}</div>`;
