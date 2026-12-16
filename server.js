@@ -596,7 +596,7 @@ const absOg = (req, html) => {
   const ver = String(process.env.GOOGLE_SITE_VERIFICATION || '').split(',').map(x => x.trim()).filter(x => /^[\w-]{10,120}$/.test(x)).map(x => `<meta name="google-site-verification" content="${x}">`).join('');
   const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebSite', '@id': b + '/#site', url: b + '/', name: 'רבינו שלי', inLanguage: 'he' },
-    { '@type': 'Organization', '@id': b + '/#org', name: 'רבינו שלי', url: b + '/', logo: b + '/logo-420.png', description: 'קופת צדקה ליד התפילין: שקל אחד ביום, ובראש השנה השקלים הופכים לכרטיסי טיסה לאומן ליהודים שעוד לא זכו.' }] });
+    { '@type': 'Organization', '@id': b + '/#org', name: 'רבינו שלי', url: b + '/', logo: b + '/icon-512.png', description: 'קופת צדקה ליד התפילין: שקל אחד ביום, ובראש השנה השקלים הופכים לכרטיסי טיסה לאומן ליהודים שעוד לא זכו.' }] });
   return html.replace('content="/og.jpg"', `content="${b}/og.jpg?v=2"`).replace('<meta property="og:type"', `<link rel="canonical" href="${u}"><meta property="og:url" content="${u}"><meta property="og:site_name" content="רבינו שלי"><meta property="og:locale" content="he_IL"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="קופת רבינו שלי: שקל אחד ביום לרבינו"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${b}/og.jpg?v=2">${ver}<script type="application/ld+json">${ld}</script><meta property="og:type"`);
 };
 app.get(['/', '/index.html'], (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.send(absOg(req, fs.readFileSync(pub('index.html'), 'utf8'))); });
