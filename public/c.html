@@ -1052,6 +1052,8 @@ function lbThanks(d){$$('#stepThx .thxBook').forEach(x=>x.remove());if(!d||!d.bo
   if(d.book.tname){const n=document.createElement('div');n.className='nm';n.textContent=d.book.tname;box.append(n)}
   const ul=document.createElement('ul');for(const p of d.book.places.list){const li=document.createElement('li');if(p.letter){const b=document.createElement('b');b.textContent=p.letter;li.append(b,document.createTextNode(`בתיבה "${p.word}" · ${p.ref}`))}else li.textContent=p.from.ref===p.to.ref?`${p.from.ref}, מ"${p.from.word}" עד "${p.to.word}"`:`מ${p.from.ref} עד ${p.to.ref}`;ul.append(li)}
   if(d.book.places.more){const li=document.createElement('li');li.textContent=`ועוד ${d.book.places.more} מקומות`;ul.append(li)}box.append(ul);$('#thxP').after(box);
+  // the WhatsApp button under the thank-you tells friends what was written, and brings them to write their own
+  {const org=((D.campaign||{}).org||{}).name||'',url=location.origin+location.pathname,w=d.book.tname?`את השם "${d.book.tname}"`:'אות';const wa=$('#thxWa');if(wa)wa.href=`https://wa.me/?text=${encodeURIComponent(`הקדשתי ${w} בספר התורה${org?' של '+org:''} ✨\nכל אות שמוקדשת נכתבת בתוך הספר, במקום האמיתי שלה.\nגם אתם יכולים להיות שותפים:\n${url}`)}`}
   if(LB.ready){const [p]=d.book.marks[0];lbGoTo(lbChOf(p)).then(()=>{for(const [q,l] of d.book.marks)for(let i=q;i<q+l;i++){const e=lbEl(i);if(e)e.classList.add('me')}})}}
 // the nonprofit behind the campaign, in small print at the very bottom
 function mktRender(){const c=(D&&D.campaign)||{},o=String((c.org&&c.org.name)||c.title||'').trim();$$('.mktT').forEach(e=>e.textContent=T('mkt',{org:o}))}

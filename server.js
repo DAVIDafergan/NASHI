@@ -263,11 +263,14 @@ async function certMail(c, d) {
   const t = TORAH(c); if (!t.on || !t.cert || !mail.enabled() || !d.email || d.test) return;
   const o = certData(c, d), url = (process.env.BASE_URL || '') + '/cert/' + d.token;
   const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
-  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#eceef3;padding:22px 10px;font-family:Heebo,Arial,sans-serif">
+  // friends who get the WhatsApp message land on the campaign page, where they can write their own name in the book
+  const wa = o.campaign && /^https?:/.test(o.campaign) ? `https://wa.me/?text=${encodeURIComponent(CERT.shareText(o))}` : '';
+  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#f4f4f9;padding:22px 10px;font-family:Heebo,Arial,sans-serif">
    <div style="max-width:620px;margin:0 auto">
-    <p style="font-size:16px;line-height:1.7;color:#1d1a16;margin:0 0 16px">שלום ${mail.esc(d.name || '')}, תודה רבה. זו תעודת ההקדשה שלך. היא שלך לשמור, להדפיס ולשלוח.</p>
+    <p style="font-size:16px;line-height:1.7;color:#14172b;margin:0 0 16px">שלום ${mail.esc(d.name || '')}, תודה רבה. זו תעודת ההקדשה שלך. היא שלך לשמור, להדפיס ולשלוח.</p>
     ${CERT.certificate(o)}
-    <p style="text-align:center;margin:20px 0 6px"><a href="${url}" style="background:#0f1b33;color:#f3e3b5;text-decoration:none;padding:13px 26px;border-radius:999px;display:inline-block;font-weight:600;font-size:15px">להדפסה או שמירה כ-PDF</a></p>
+    ${wa ? `<p style="text-align:center;margin:22px 0 0"><a href="${wa}" style="background:#25d366;color:#fff;text-decoration:none;padding:15px 30px;border-radius:999px;display:inline-block;font-weight:800;font-size:16px">שתפו בוואטסאפ, שגם חברים יקדישו</a></p>` : ''}
+    <p style="text-align:center;margin:12px 0 6px"><a href="${url}" style="background:#fff;color:#14172b;border:1px solid #e3e2ee;text-decoration:none;padding:12px 26px;border-radius:999px;display:inline-block;font-weight:700;font-size:15px">לתעודה המלאה, להדפסה או ל-PDF</a></p>
     <p style="text-align:center;font-size:13px;color:#6b6762">${mail.esc(o.org)}</p>
    </div></body></html>`;
   await mailFor(c, { to: d.email, subject: `תעודת רכישה — ${o.org || c.title}`, html, replyTo: owner.email });
@@ -3168,7 +3171,8 @@ app.get('/cert/:token', (req, res) => {
   if (!t.on || !t.cert) return res.status(404).type('html').send('<meta charset=utf-8><p dir=rtl style="font-family:sans-serif;padding:30px">אין תעודה לתרומה הזו.</p>');
   if (d.status !== 'paid') return res.status(402).type('html').send('<meta charset=utf-8><p dir=rtl style="font-family:sans-serif;padding:30px">התעודה תונפק לאחר אישור התשלום.</p>');
   res.setHeader('Cache-Control', 'no-store');
-  res.type('html').send(CERT.certificate({ ...certData(c, d), page: true }));
+  // the share button needs a full address: friends who open it land on the campaign page
+  res.type('html').send(CERT.certificate({ ...certData(c, d), campaign: `${base(req)}/c/${c.slug}`, page: true }));
 });
 // the tiers of a Torah-scroll campaign, ready to edit: real counts, suggested prices
 app.post('/api/campaigns/:id/torah/levels', auth, own, (req, res) => {
