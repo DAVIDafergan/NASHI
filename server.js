@@ -256,7 +256,7 @@ function certData(c, d) {
     qty: Math.max(1, +d.qty || 1), unitName: lv && lv.name, dedication: [d.ded_kind, d.dedication].filter(Boolean).join(' '),
     parasha: d.parasha || '', places: t.book ? (() => { try { return TB.placesOf(d.id); } catch { return null; } })() : null, tname: t.book ? d.tname || '' : '', no: String(certNo(c, d)).padStart(4, '0'), date: CERT.hebDate(new Date(String(d.paid_at || '').replace(' ', 'T') + 'Z')),
     signer: t.signer, signerRole: t.signerRole, blessing: t.blessing, logo: t.logo || c.logo || '', color: t.color,
-    campaign: (process.env.BASE_URL || '') + '/c/' + c.slug,
+    campaign: (process.env.BASE_URL || '') + '/c/' + c.slug, home: process.env.BASE_URL || '',
   };
 }
 async function certMail(c, d) {
@@ -3172,7 +3172,7 @@ app.get('/cert/:token', (req, res) => {
   if (d.status !== 'paid') return res.status(402).type('html').send('<meta charset=utf-8><p dir=rtl style="font-family:sans-serif;padding:30px">התעודה תונפק לאחר אישור התשלום.</p>');
   res.setHeader('Cache-Control', 'no-store');
   // the share button needs a full address: friends who open it land on the campaign page
-  res.type('html').send(CERT.certificate({ ...certData(c, d), campaign: `${base(req)}/c/${c.slug}`, page: true }));
+  res.type('html').send(CERT.certificate({ ...certData(c, d), campaign: `${base(req)}/c/${c.slug}`, home: base(req), page: true }));
 });
 // the tiers of a Torah-scroll campaign, ready to edit: real counts, suggested prices
 app.post('/api/campaigns/:id/torah/levels', auth, own, (req, res) => {
