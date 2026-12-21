@@ -483,9 +483,9 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
 @media(max-width:900px){.msgg{grid-template-columns:minmax(0,1fr)}.msgr{border-inline-start:0;border-top:1px solid var(--line);max-height:none}.msgw,.msgr{padding:16px}.chs{padding:12px 16px}.chs a{margin:0}.seg.mv{display:flex;overflow-x:auto}.seg.mv a{white-space:nowrap;padding:8px 12px}}
 
 /* edit pages: one calm panel with sections instead of a stack of boxes */
-#bform{gap:0!important;align-content:start}#bform>.card{border-radius:0;box-shadow:none;border-bottom-width:0;margin:0!important;padding:22px 24px}
-#bform>.card:first-child{border-radius:var(--r) var(--r) 0 0}#bform>.card:last-child{border-radius:0 0 var(--r) var(--r);border-bottom-width:1px;box-shadow:var(--sh)}#bform>.card:only-child{border-radius:var(--r)}
-#bform>.card+.card{border-top:1px solid var(--line)}#bform>.card h3{font-size:15.5px}
+#bform{gap:18px!important;align-content:start}#bform>.card{margin:0!important;padding:22px 24px}
+
+#bform>.card>h3{font-size:17px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}
 .bld .prev>.card{box-shadow:none}
 
 /* toggles: a quiet list with iOS-style switches, not a pile of boxes */
@@ -656,6 +656,7 @@ aside .sec.sub{margin-top:10px;font-size:10.5px;opacity:.75}
   .acc>.card.op>h3::after{transform:rotate(-135deg)}
   .acc>.card:not(.op)>*:not(h3){display:none!important}
   .acc>.card.op{padding-bottom:16px!important}
+#bform.acc{gap:10px!important}.acc>.card:not(.op)>h3{border-bottom:0;padding-bottom:15px}.acc>.card.op>h3{margin-bottom:12px!important}
 }
 
 /* ===== phone: campaign navigation as a bottom bar (thumb reach), the rest under "more" ===== */
@@ -2555,6 +2556,7 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
 <p class="small muted" style="margin:-6px 0 12px">הפעלה הופכת את הקמפיין למכירת אותיות: אות, תיבה, פסוק, פרשה, עמוד ויריעה — כל אחד עם מלאי אמיתי שנגמר, ותעודה מעוצבת שנשלחת לרוכש במייל ברגע שהתשלום אושר.</p>
 <label class="tg"><input type="checkbox" data-s="torah.on" ${T.on?'checked':''} onchange="$('#torBox').hidden=!this.checked"><span><b>הפעלת מכירת אותיות</b><small>אפשר לכבות בכל רגע, בלי לאבד שום נתון</small></span></label>
 <div id="torBox" ${T.on?'':'hidden'} style="margin-top:14px">
+ ${(C.levels||[]).some(l=>l.kind)?'':`<div class="torwarn" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff6e5;border:1px solid #f0c36d;border-radius:12px;padding:12px 14px;margin-bottom:14px"><div style="flex:1;min-width:220px"><b>עוד אין כפתורי מכירה, ולכן דף הקמפיין לא השתנה.</b><div class="small" style="margin-top:3px;line-height:1.6">לחיצה על "יצירת כפתורי המכירה" יוצרת אות, תיבה, פסוק, פרשה, עמוד ויריעה עם המלאי של הספר. מיד אחרי זה הם מופיעים בדף, יחד עם הכפתור "רכישת אות בספר התורה".</div></div><button class="b p" type="button" onclick="torahLevels()">יצירת כפתורי המכירה</button></div>`}
  <div class="row"><label>שם הספר <small class="muted">(מופיע בתעודה)</small><input data-s="torah.scroll" value="${esc(T.scroll||'')}" placeholder="לזכר אבינו מורנו ר׳ … ז״ל"></label>
   <label>שם המוסד בתעודה<input data-s="torah.org" value="${esc(T.org||'')}" placeholder="${esc(U.org||'')}"></label></div>
  <div class="row"><label>שם החותם<input data-s="torah.signer" value="${esc(T.signer||'')}" placeholder="הרב …"></label>
@@ -2675,7 +2677,7 @@ function addMatcher(){$('#matchers').insertAdjacentHTML('beforeend',mtrRow({name
 pages.c_basic=()=>pages.c_edit('basic');pages.c_design=()=>pages.c_edit('design');pages.c_levels=()=>pages.c_edit('levels');pages.c_settings=()=>pages.c_edit('settings');pages.c_langs=()=>pages.c_edit('langs');
 async function torahLevels(){if(!confirm('ייווצרו שישה כפתורי מכירה — אות, תיבה, פסוק, פרשה, עמוד ויריעה — עם המלאי של הספר. כפתורי תרומה קיימים יוחלפו. להמשיך?'))return;
  await saveCamp();const r=await api(`/campaigns/${C.id}/torah/levels`,{method:'POST',body:{}});
- C.levels=r.levels;toast('נוצרו '+r.levels.length+' כפתורי מכירה');go('levels')}
+ C.levels=r.levels;toast('נוצרו '+r.levels.length+' כפתורי מכירה');location.hash=`#/c/${C.id}/levels`}
 async function saveCamp(){const b={};$$('[data-f]').forEach(i=>b[i.dataset.f]=i.value);const settings={};$$('[data-s]').forEach(i=>{const v=i.type==='checkbox'?i.checked:(i.type==='number'?+i.value:i.value);
  if(!i.dataset.s.includes('.')){settings[i.dataset.s]=v;return}
  const [g,k,k2]=i.dataset.s.split('.');settings[g]=settings[g]||{...(C.settings||{})[g]||{}};

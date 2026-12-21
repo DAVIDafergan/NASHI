@@ -838,8 +838,10 @@ function torBuyOne(){const l=torCtaLevel();if(!l)return;
  $$('.amt').forEach(x=>x.classList.toggle('on',+x.dataset.id===l.id));
  openDonate();setTimeout(()=>{torBox();eq&&eq()},60)}
 function torBar(){const t=TOR(),el=$('#torBar');if(!el)return;if(!t){el.hidden=true;return}
- const k=['letter','word','verse','portion','column','sheet'].find(x=>(t.sold||{})[x]);
- if(!k){el.hidden=true;return}
+ const K=['letter','word','verse','portion','column','sheet'],k=K.find(x=>(t.sold||{})[x]);
+ // nothing sold yet: the bar still says what is on sale, from the smallest unit the campaign offers
+ if(!k){const k0=K.find(x=>(D.levels||[]).some(l=>l.kind===x));if(!k0){el.hidden=true;return}
+  el.hidden=false;el.innerHTML=`<div class="tbt"><b>${fmt((t.totals||{})[k0]||0)}</b> ${tUnit(k0,2)} בספר התורה · היו הראשונים להקדיש</div><div class="tbb"><i style="width:0%"></i></div>`;return}
  const sold=t.sold[k],tot=(t.totals||{})[k]||0,pct=tot?Math.min(100,sold/tot*100):0;
  el.hidden=false;el.innerHTML=`<div class="tbt">נמכרו <b>${fmt(sold)}</b> ${tUnit(k,2)} מתוך ${fmt(tot)}</div><div class="tbb"><i style="width:${pct<0.6&&sold?0.6:pct}%"></i></div>`;}
 // the nonprofit behind the campaign, in small print at the very bottom
