@@ -26,6 +26,7 @@ app.use((req, res, next) => {
 const mail = require('./lib/mail');
 const CERT = require('./lib/cert');
 const PARASHA = CERT.PARASHOT;
+const TB = require('./lib/torahbook')(db);   // the living book: where each letter that was sold is written
 const contract = require('./lib/contract');
 const sumit = require('./lib/sumit');
 app.use(express.json({ limit: '2mb', verify: (req, _res, buf) => { if (req.url && req.url.startsWith('/pay/')) req.rawBody = buf.toString('utf8'); } }));
@@ -176,6 +177,11 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
     const twin = lv && lv.kind === 'portion' && db.prepare("SELECT d.id, d.name FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.test=? AND d.status='paid' AND l.kind='portion' AND d.parasha=? AND d.id!=? ORDER BY d.id LIMIT 1").get(c.id, nd.test, nd.parasha, nd.id);
     if (twin) { db.prepare('UPDATE donations SET note=? WHERE id=?').run(`⚠ פרשת ${nd.parasha} כבר נרכשה בתרומה #${twin.id} (${twin.name || ''}). צרו קשר עם התורם כדי לבחור פרשה אחרת או להחזיר את התרומה.`.slice(0, 300), nd.id); logEvent('torah.conflict', { level: 'warn', cid: c.id, msg: `פרשת ${nd.parasha} נרכשה פעמיים (#${twin.id}, #${nd.id}) · ${c.title}`, meta: { did: nd.id } }); }
   } catch { } }
+  // the gift is written into the book before the certificate goes out, so the certificate can say where
+  if (nd.level_id && TORAH(c).on) { try {
+    const rs = TB.assign(c, nd);
+    if (rs && rs.length) emit(c.id, 'torah', { marks: rs.map(([p, l]) => [p, l, nd.id]), who: { [nd.id]: [nd.anonymous ? '' : String(nd.name || '').slice(0, 60), [nd.ded_kind, nd.dedication].filter(Boolean).join(' ').slice(0, 120), nd.tname || '', nd.paid_at] } });
+  } catch (e) { logEvent('torah.place', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200), meta: { did: nd.id } }); } }
   thankMail(c, nd).catch(() => { });
   thankSms(c, nd).catch(() => { });
   ownerNotify(c, nd).catch(e => console.error('ownerNotify', e.message));
@@ -248,7 +254,7 @@ function certData(c, d) {
   return {
     org: t.org || owner.org_name || owner.org || '', scroll: t.scroll, donor: d.name || 'ידידנו', kind: (lv && lv.kind) || 'letter',
     qty: Math.max(1, +d.qty || 1), unitName: lv && lv.name, dedication: [d.ded_kind, d.dedication].filter(Boolean).join(' '),
-    parasha: d.parasha || '', no: String(certNo(c, d)).padStart(4, '0'), date: CERT.hebDate(new Date(String(d.paid_at || '').replace(' ', 'T') + 'Z')),
+    parasha: d.parasha || '', places: (() => { try { return TB.placesOf(d.id); } catch { return null; } })(), tname: d.tname || '', no: String(certNo(c, d)).padStart(4, '0'), date: CERT.hebDate(new Date(String(d.paid_at || '').replace(' ', 'T') + 'Z')),
     signer: t.signer, signerRole: t.signerRole, blessing: t.blessing, logo: t.logo || c.logo || '', color: t.color,
     campaign: (process.env.BASE_URL || '') + '/c/' + c.slug,
   };
@@ -1702,6 +1708,14 @@ function viewersSoon(cid) {
   if (viewerTimers.has(cid)) return;
   viewerTimers.set(cid, setTimeout(() => { viewerTimers.delete(cid); const set = subs.get(cid); if (!set) return; const n = new Set([...set].map(r => r.__ip)).size; emit(cid, 'viewers', { n }); }, 3000));
 }
+// the living book: one stretch of the text at a time, with who dedicated each letter in it and a map of the whole book
+app.get('/api/c/:slug/torah/book', limit(300, 60000), (req, res) => {
+  const c = getC(req.params.slug); if (!c || offAir(req, c) || !TORAH(c).on) return bad(res, 'not found', 404);
+  const test = isTest(c);
+  try { TB.backfill(c, test); } catch (e) { logEvent('torah.place', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }); }
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(TB.view(c, test, +req.query.from || 0, +req.query.to || 0));
+});
 app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404);
   if (isEnded(c)) return bad(res, 'הקמפיין הסתיים – תודה לכל מי שתרם!');
@@ -1727,6 +1741,9 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
     if (!parasha) return bad(res, 'נא לבחור פרשה');
     if (takenParashot(c, isTest(c)).includes(parasha)) return bad(res, `פרשת ${parasha} כבר נתפסה — נא לבחור פרשה אחרת`);
   }
+  // letters bought for a name: one letter for each letter of the name, each written where that letter stands in the book
+  const tname = level && level.kind === 'letter' ? [...String(b.tname || '')].filter(ch => /[א-ת]/.test(ch)).slice(0, 40).join('') : '';
+  if (tname) qty = [...tname].length;
   if (level && level.stock > 0) {
     // units are counted when paid, and also held for 20 minutes by a gift that is in the middle of being paid, so the
     // last units are never sold twice (the donor's own earlier attempt, which this one resumes, holds nothing)
@@ -1757,6 +1774,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
   const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null);
   if (resumed) db.prepare('UPDATE donations SET resumed_from=? WHERE id=?').run(resumed.id, r.lastInsertRowid);
+  if (tname) db.prepare('UPDATE donations SET tname=? WHERE id=?').run(tname, r.lastInsertRowid);
   if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE donations SET mkt=1 WHERE id=?').run(r.lastInsertRowid); consentGrant(c.user_id, { phone, email }, 'donation', req, 'd' + r.lastInsertRowid, CONSENT_TXT(on)); }
   try { const set = subs.get(c.id); if (set) for (const s2 of set) s2.write('event: started\ndata: {}\n\n'); } catch { } // the dashboard shows the donation as "in process" right away
   const donation = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
@@ -1796,7 +1814,9 @@ const HK_KICK = new Map();
 app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug, c.title, c.settings FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return bad(res, 'not found', 404);
   // the donor's page is waiting on a standing order: look it up at Nedarim right away (at most once in 20 seconds per campaign)
   if (d.status === 'pending' && d.monthly && d.provider === 'nedarim' && !d.test) { const now = Date.now(); if (now - (HK_KICK.get(d.campaign_id) || 0) > 60000) { HK_KICK.set(d.campaign_id, now); const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (c) reconcileNedarim(c).catch(e => console.error('reconcile (kick)', c.id, e.message)); } }
- res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider }); });
+ // a paid gift that is written in the book: where, so the thank-you can show the donor their letters
+ let book = null; if (d.status === 'paid' && (J(d.settings).torah || {}).on) { try { const ms = db.prepare('SELECT pos,len FROM torah_marks WHERE donation_id=? AND len>0 ORDER BY id').all(d.id); if (ms.length) book = { marks: ms.map(m => [m.pos, m.len]), tname: d.tname || '', places: TB.placesOf(d.id, 6) }; } catch { } }
+ res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider, book }); });
 
 // ---------- WhatsApp ambassador network ----------
 // every donor is invited (WhatsApp + thank-you screen) to become an ambassador with one tap;

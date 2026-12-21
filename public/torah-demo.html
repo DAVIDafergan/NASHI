@@ -102,7 +102,7 @@ h1{margin:0;font:900 clamp(32px,4.4vw,58px)/1.04 Heebo;letter-spacing:-.025em}
 </style>
   <section class="right" aria-label="ספר התורה">
     <div class="map"><div class="mh"><span>ספר התורה כולו · 248 עמודים</span><span><b id="cnt">0</b> מתוך 304,805 אותיות נכתבו</span></div><div class="cols" id="cols" aria-hidden="true"></div><div class="ml"><span>בראשית</span><span id="mlh">העמוד הראשון מסומן בכחול</span><span>דברים</span></div></div>
-    <div class="sheet" id="sheet" tabindex="0" aria-label="עמוד ראשון: בראשית"><div class="cap"><span>בראשית · עמוד 1</span><span><i style="background:#dcd7ce"></i>מחכה להיכתב<i style="background:#14110d"></i>הוקדשה<i style="background:var(--c)"></i>השם שלכם</span></div><div class="txt" id="txt"></div></div>
+    <div class="sheet" id="sheet" tabindex="0" aria-label="עמוד ראשון: בראשית"><div class="cap"><span>בראשית · עמוד 1</span><span><i style="background:#dcd7ce"></i>מחכה להיכתב<i style="background:#14110d"></i>הוקדשה<i style="background:linear-gradient(90deg,#4f8ef7,#9b6cf0,#e8669e,#f6a34c)"></i>השם שלכם</span></div><div class="txt" id="txt"></div></div>
     <div class="live" aria-live="polite"><i aria-hidden="true"></i><span id="live">הספר מתעדכן בזמן אמת</span></div>
     <p class="note">הדגמה: הטקסט הוא בראשית א, א–יט. השמות, ההקדשות והמכירות לדוגמה, ושום תשלום לא מתבצע.</p>
   </section>
@@ -205,5 +205,23 @@ buy.addEventListener('click',async()=>{stopDemo();const name=nm.value.trim(),got
 ov.addEventListener('keydown',e=>{if(e.key==='Escape')$('#cx')?.click()});
 }
 </script>
+<style>
+/* the same colours as the living book on the campaign page */
+:root{--g1:#4f8ef7;--g2:#9b6cf0;--g3:#e8669e;--g4:#f6a34c;--loop:linear-gradient(90deg,var(--g1),var(--g2),var(--g3),var(--g4),var(--g3),var(--g2),var(--g1));--c:#9b6cf0}
+@keyframes shim{from{background-position:0 0}to{background-position:220% 0}}
+h1{background:var(--loop);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 8s linear infinite}
+.nb{background:linear-gradient(#fff,#fff) padding-box,var(--loop) border-box;border:1.6px solid transparent}
+.bl{background:#f6f5fe;border:0}.bl b,.fly,.l.p,.cert .nm{background:var(--loop);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shim 4s linear infinite}
+.fly{text-shadow:none;filter:drop-shadow(0 8px 16px #7a52e666)}
+.l.p::after{border:2px solid transparent;background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3),var(--g4)) border-box;-webkit-mask:linear-gradient(#000 0 0) padding-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.tag{background:linear-gradient(90deg,var(--g1),var(--g2),var(--g3))}.tag::after{border-top-color:var(--g2)}
+.buy{background:var(--loop);background-size:220% 100%;animation:shim 6s linear infinite;box-shadow:0 14px 30px -14px #7a52e6aa}
+.sheet{position:relative;border:0;isolation:isolate}
+.col i{background:linear-gradient(0deg,var(--g1),var(--g2),var(--g3))!important}.col.here{outline-color:var(--g2)}.col.here::after{background:var(--g2)}
+#mlh{color:var(--g2)}
+.l.new{animation:none}.cert small{color:var(--g2)}.cert li b{background:var(--loop);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ded button[aria-pressed=true]{background:#1b1e33;border-color:#1b1e33}
+@media (prefers-reduced-motion:reduce){h1,.bl b,.fly,.l.p,.buy{animation:none}}
+</style>
 </body>
 </html>
