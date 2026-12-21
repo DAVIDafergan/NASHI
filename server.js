@@ -130,7 +130,7 @@ const SUB_RULES = [
   ['POST|DELETE', /^\/api\/campaigns\/\d+\/updates(\/\d+)?$/, 'messages'],
   ['GET', /^\/api\/campaigns\/\d+\/donations$/, ''],
   ['GET|POST|PATCH|DELETE', /^\/api\/campaigns\/\d+\/(donations(\.xlsx|\.csv|\/import|\/bulk|\/\d+)?|unfinished|clear-test|reconcile)$/, 'donations'],
-  ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/teams(\.xlsx|\/\d+)?$/, 'teams'],
+  ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/(teams(\.xlsx|\/\d+)?|groups(\/\d+)?)$/, 'teams'],
   ['GET|POST', /^\/api\/campaigns\/\d+\/(recipients|messages|messages\/log|mail-preview|mail-test)$/, 'messages'], ['GET', /^\/api\/msg-channels$/, 'messages'],
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/events(\/\d+(\/(pledges(\.xlsx|\/\d+(\/show)?)?|screen|duplicate))?)?$/, 'donations'],
   ['GET', /^\/api\/me\/bell$/, ''], ['POST', /^\/api\/me\/bell\/seen$/, ''],
@@ -311,8 +311,17 @@ async function thankMail(c, d) {
   await mailFor(c, { to: d.email, subject, html, replyTo: owner.email });
 }
 function teamStats(c, test) {
-  return db.prepare("SELECT t.id,t.slug,t.name,t.goal,t.photo,t.descr, COUNT(d.id) n, COALESCE(SUM(d.amount),0) s FROM teams t LEFT JOIN donations d ON d.team_id=t.id AND d.status='paid' AND d.test=? WHERE t.campaign_id=? GROUP BY t.id ORDER BY s DESC, t.pos, t.id").all(test ? 1 : 0, c.id).map(t => ({ ...t, total: Math.round(t.s) }));
+  return db.prepare("SELECT t.id,t.slug,t.name,t.goal,t.photo,t.descr,t.group_id, COUNT(d.id) n, COALESCE(SUM(d.amount),0) s FROM teams t LEFT JOIN donations d ON d.team_id=t.id AND d.status='paid' AND d.test=? WHERE t.campaign_id=? GROUP BY t.id ORDER BY s DESC, t.pos, t.id").all(test ? 1 : 0, c.id).map(t => ({ ...t, total: Math.round(t.s) }));
 }
+// groups of ambassadors: a group's total and donation count are the sums over the ambassadors in it
+const groupsOf = c => db.prepare('SELECT id,name,goal,photo,descr,pos FROM team_groups WHERE campaign_id=? ORDER BY pos,id').all(c.id);
+function groupStats(c, test, ts) {
+  const gs = groupsOf(c); if (!gs.length) return [];
+  ts = ts || teamStats(c, test);
+  return gs.map(g => { const m = ts.filter(t => t.group_id === g.id); return { ...g, total: m.reduce((a, t) => a + t.total, 0), n: m.reduce((a, t) => a + t.n, 0), members: m.length }; })
+    .sort((a, b) => b.total - a.total || a.pos - b.pos || a.id - b.id);
+}
+const groupIdIn = (c, v) => { const g = +v || 0; return g && db.prepare('SELECT 1 FROM team_groups WHERE id=? AND campaign_id=?').get(g, c.id) ? g : null; };
 const isTest = c => c.status !== 'live' && c.status !== 'ended';
 // a campaign is over when it was marked ended, or when a live campaign's end time (Israel time) has passed
 const isEnded = c => { if (c.status === 'ended') return true; if (c.status !== 'live' || !c.end_at) return false; const u = ilToUtc(c.end_at); return !!u && Date.parse(u.replace(' ', 'T') + 'Z') <= Date.now(); };
@@ -1074,7 +1083,7 @@ const CAMP_DAYS = 60;
 const ilLocal = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`; };
 const campLimit = c => { const u = db.prepare('SELECT role,plan_until,acct,plan_org FROM users WHERE id=?').get(c.user_id) || {}; if (u.role === 'admin' || planCovers(u, c)) return null; const from = c.live_at ? Date.parse(c.live_at.replace(' ', 'T') + (c.live_at.endsWith('Z') ? '' : 'Z')) : Date.now(); return { days: CAMP_DAYS, maxEnd: ilLocal(from + CAMP_DAYS * 864e5), live: !!c.live_at }; };
 try { db.prepare("UPDATE campaigns SET live_at=datetime('now') WHERE status IN ('live','ended') AND (live_at IS NULL OR live_at='')").run(); } catch { }
-const campaignOut = c => ({ ...c, limit: campLimit(c), settings: J(c.settings), provider: provMask(PV_(c.provider)), lastPaid: (db.prepare("SELECT paid_at FROM donations WHERE campaign_id=? AND status='paid' AND test=0 ORDER BY paid_at DESC LIMIT 1").get(c.id) || {}).paid_at || null, levels: db.prepare('SELECT * FROM levels WHERE campaign_id=? ORDER BY pos,id').all(c.id), teams: db.prepare('SELECT * FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).map(t => ({ ...t, key: teamKey(t) })), matchers: db.prepare('SELECT * FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id) });
+const campaignOut = c => ({ ...c, limit: campLimit(c), settings: J(c.settings), provider: provMask(PV_(c.provider)), lastPaid: (db.prepare("SELECT paid_at FROM donations WHERE campaign_id=? AND status='paid' AND test=0 ORDER BY paid_at DESC LIMIT 1").get(c.id) || {}).paid_at || null, levels: db.prepare('SELECT * FROM levels WHERE campaign_id=? ORDER BY pos,id').all(c.id), teams: db.prepare('SELECT * FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).map(t => ({ ...t, key: teamKey(t) })), groups: groupsOf(c), matchers: db.prepare('SELECT * FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id) });
 // ---- NGO home: everything happening across all my campaigns, at a glance ----
 app.get('/api/home', auth, (req, res) => {
   const camps = db.prepare('SELECT * FROM campaigns WHERE user_id=? ORDER BY id DESC').all(req.user.oid).filter(c => !J(c.settings).demo).filter(c => !req.user.sub || req.user.sub.camps === 'all' || req.user.sub.camps.includes(c.id));
@@ -1220,12 +1229,44 @@ app.post('/api/campaigns/:id/duplicate', auth, own, (req, res) => {
   const id = r.lastInsertRowid;
   db.prepare('INSERT INTO levels(campaign_id,name,amount,descr,stock,pos) SELECT ?,name,amount,descr,stock,pos FROM levels WHERE campaign_id=?').run(id, c.id);
   db.prepare('INSERT INTO teams(campaign_id,slug,name,goal,phone,photo,descr,pos) SELECT ?,slug,name,goal,phone,photo,descr,pos FROM teams WHERE campaign_id=?').run(id, c.id);
+  // groups are copied too, and each copied ambassador goes into the copy of their group (matched by the ambassador's slug)
+  const gmap = {}; for (const g of groupsOf(c)) gmap[g.id] = db.prepare('INSERT INTO team_groups(campaign_id,name,goal,photo,descr,pos) VALUES(?,?,?,?,?,?)').run(id, g.name, g.goal, g.photo, g.descr, g.pos).lastInsertRowid;
+  for (const t of db.prepare('SELECT slug,group_id FROM teams WHERE campaign_id=? AND group_id IS NOT NULL').all(c.id)) if (gmap[t.group_id]) db.prepare('UPDATE teams SET group_id=? WHERE campaign_id=? AND slug=?').run(gmap[t.group_id], id, t.slug);
   res.json({ id });
 });
 // teams
-app.post('/api/campaigns/:id/teams', auth, own, (req, res) => { const b = req.body || {}; let slug = slugify(b.slug || b.name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(req.c.id, slug)) slug += crypto.randomBytes(1).toString('hex'); const r = db.prepare('INSERT INTO teams(campaign_id,slug,name,goal,phone,email,photo,descr,pos) VALUES(?,?,?,?,?,?,?,?,?)').run(req.c.id, slug, String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0); if (!isTest(req.c)) consentGrant(req.c.user_id, { phone: b.phone, email: b.email }, 'org-added', req, 't' + r.lastInsertRowid, 'נוסף/ה בידי העמותה'); res.json({ id: r.lastInsertRowid, slug }); });
-app.put('/api/campaigns/:id/teams/:tid', auth, own, (req, res) => { const b = req.body || {}; db.prepare('UPDATE teams SET name=?,goal=?,phone=?,email=?,photo=?,descr=?,pos=? WHERE id=? AND campaign_id=?').run(String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0, req.params.tid, req.c.id); res.json({ ok: true }); });
+app.post('/api/campaigns/:id/teams', auth, own, (req, res) => { const b = req.body || {}; let slug = slugify(b.slug || b.name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(req.c.id, slug)) slug += crypto.randomBytes(1).toString('hex'); const r = db.prepare('INSERT INTO teams(campaign_id,slug,name,goal,phone,email,photo,descr,pos,group_id) VALUES(?,?,?,?,?,?,?,?,?,?)').run(req.c.id, slug, String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0, groupIdIn(req.c, b.group_id)); if (!isTest(req.c)) consentGrant(req.c.user_id, { phone: b.phone, email: b.email }, 'org-added', req, 't' + r.lastInsertRowid, 'נוסף/ה בידי העמותה'); res.json({ id: r.lastInsertRowid, slug }); });
+app.put('/api/campaigns/:id/teams/:tid', auth, own, (req, res) => { const b = req.body || {}; db.prepare('UPDATE teams SET name=?,goal=?,phone=?,email=?,photo=?,descr=?,pos=? WHERE id=? AND campaign_id=?').run(String(b.name || '').slice(0, 80), +b.goal || 0, String(b.phone || '').slice(0, 20), String(b.email || '').trim().slice(0, 120), String(b.photo || '').slice(0, 300), String(b.descr || '').slice(0, 300), +b.pos || 0, req.params.tid, req.c.id); if (b.group_id !== undefined) db.prepare('UPDATE teams SET group_id=? WHERE id=? AND campaign_id=?').run(groupIdIn(req.c, b.group_id), req.params.tid, req.c.id); res.json({ ok: true }); });
 app.delete('/api/campaigns/:id/teams/:tid', auth, own, (req, res) => { db.prepare('DELETE FROM teams WHERE id=? AND campaign_id=?').run(req.params.tid, req.c.id); db.prepare('UPDATE donations SET team_id=NULL WHERE team_id=?').run(req.params.tid); res.json({ ok: true }); });
+// groups of ambassadors. `members` (ambassador ids), when sent, is the full list of the group: the rest of its ambassadors leave it.
+const groupIn = b => ({ name: String(b.name || '').trim().slice(0, 80), goal: Math.max(0, Math.min(1e9, Math.round(+b.goal || 0))), photo: String(b.photo || '').slice(0, 300), descr: String(b.descr || '').slice(0, 300), pos: Math.round(+b.pos || 0) });
+const setMembers = (c, gid, ids) => {
+  if (!Array.isArray(ids)) return;
+  const want = new Set(ids.map(Number).filter(Boolean).slice(0, 5000));
+  db.transaction(() => {
+    db.prepare('UPDATE teams SET group_id=NULL WHERE campaign_id=? AND group_id=?').run(c.id, gid);
+    const put = db.prepare('UPDATE teams SET group_id=? WHERE id=? AND campaign_id=?');
+    for (const id of want) put.run(gid, id, c.id);
+  })();
+};
+const groupsRefresh = c => { const test = isTest(c); emit(c.id, 'refresh', { stats: stats(c, test), teams: teamStats(c, test), groups: groupsOf(c) }); };
+app.post('/api/campaigns/:id/groups', auth, own, (req, res) => {
+  const b = req.body || {}, g = groupIn(b); if (!g.name) return bad(res, 'נא להזין שם לקבוצה');
+  if (db.prepare('SELECT COUNT(*) n FROM team_groups WHERE campaign_id=?').get(req.c.id).n >= 300) return bad(res, 'אפשר עד 300 קבוצות בקמפיין');
+  const id = db.prepare('INSERT INTO team_groups(campaign_id,name,goal,photo,descr,pos) VALUES(?,?,?,?,?,?)').run(req.c.id, g.name, g.goal, g.photo, g.descr, g.pos).lastInsertRowid;
+  setMembers(req.c, id, b.members); groupsRefresh(req.c); res.json({ id });
+});
+app.put('/api/campaigns/:id/groups/:gid', auth, own, (req, res) => {
+  const gid = +req.params.gid; if (!db.prepare('SELECT 1 FROM team_groups WHERE id=? AND campaign_id=?').get(gid, req.c.id)) return bad(res, 'not found', 404);
+  const b = req.body || {}, g = groupIn(b); if (!g.name) return bad(res, 'נא להזין שם לקבוצה');
+  db.prepare('UPDATE team_groups SET name=?,goal=?,photo=?,descr=?,pos=? WHERE id=? AND campaign_id=?').run(g.name, g.goal, g.photo, g.descr, g.pos, gid, req.c.id);
+  setMembers(req.c, gid, b.members); groupsRefresh(req.c); res.json({ ok: true });
+});
+app.delete('/api/campaigns/:id/groups/:gid', auth, own, (req, res) => {
+  const gid = +req.params.gid; if (!db.prepare('SELECT 1 FROM team_groups WHERE id=? AND campaign_id=?').get(gid, req.c.id)) return bad(res, 'not found', 404);
+  db.transaction(() => { db.prepare('UPDATE teams SET group_id=NULL WHERE campaign_id=? AND group_id=?').run(req.c.id, gid); db.prepare('DELETE FROM team_groups WHERE id=? AND campaign_id=?').run(gid, req.c.id); })();
+  groupsRefresh(req.c); res.json({ ok: true });
+});
 // donations (owner)
 app.get('/api/campaigns/:id/updates', auth, own, (req, res) => res.json(db.prepare('SELECT * FROM updates WHERE campaign_id=? ORDER BY id DESC').all(req.c.id)));
 app.post('/api/campaigns/:id/updates', auth, own, (req, res) => { const b = req.body || {}; if (!String(b.title || b.body || '').trim()) return bad(res, 'נא להזין תוכן'); const r = db.prepare('INSERT INTO updates(campaign_id,title,body,image) VALUES(?,?,?,?)').run(req.c.id, String(b.title || '').slice(0, 120), String(b.body || '').slice(0, 4000), String(b.image || '').slice(0, 300)); emit(req.c.id, 'update', { id: r.lastInsertRowid }); res.json({ ok: true, id: r.lastInsertRowid }); });
@@ -1267,21 +1308,26 @@ const HOW_HE = { cash: 'מזומן', transfer: 'העברה בנקאית', check:
 const xlsxSend = (res, name, buf) => { res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(name)}.xlsx"; filename*=UTF-8''${encodeURIComponent(name)}.xlsx`); res.send(buf); };
 const today = () => new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' });
 app.get('/api/campaigns/:id/donations.xlsx', auth, own, (req, res) => {
-  const c = req.c; const all = db.prepare("SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND (d.test=? OR d.provider='import') ORDER BY COALESCE(d.paid_at,d.created), d.id").all(c.id, isTest(c) ? 1 : 0);
+  const c = req.c; const all = db.prepare("SELECT d.*, t.name team, g.name grp FROM donations d LEFT JOIN teams t ON t.id=d.team_id LEFT JOIN team_groups g ON g.id=t.group_id WHERE d.campaign_id=? AND (d.test=? OR d.provider='import') ORDER BY COALESCE(d.paid_at,d.created), d.id").all(c.id, isTest(c) ? 1 : 0);
   const kind = d => d.monthly ? 'הוראת קבע' : (d.installments > 1 ? 'תשלומים' : 'חד-פעמי');
-  const cols = [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'סכום כולל', t: 'money', w: 13, sum: 1 }, { h: 'סוג', w: 12 }, { h: 'לחודש', t: 'money', w: 11 }, { h: 'חודשים / תשלומים', t: 'int', w: 11 }, { h: 'הקדשה', t: 'wrap', w: 28 }, { h: 'שגריר', w: 16 }, { h: 'טלפון', w: 14 }, { h: 'אימייל', w: 24 }, { h: 'ת.ז.', w: 11 }, { h: 'אופן התשלום', w: 14 }, { h: 'דרך', w: 11 }, { h: 'סטטוס', w: 9 }, { h: 'אסמכתא', w: 14 }, { h: 'אנונימי', w: 8 }];
-  const row = (d, i) => [i + 1, d.paid_at || d.created, d.name, d.amount, kind(d), d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments * 100) / 100 : '', d.installments > 1 ? d.installments : '', d.dedication, d.team || '', d.phone, d.email, d.id_number || '', HOW_HE[payWay(d)] || '', PROV_HE[d.provider] || d.provider, ST_HE[d.status] || d.status, d.ref && !/^import:/.test(d.ref) ? d.ref : '', d.anonymous ? 'כן' : ''];
+  const GS = groupStats(c, isTest(c)), hasG = GS.length > 0;
+  const cols = [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'סכום כולל', t: 'money', w: 13, sum: 1 }, { h: 'סוג', w: 12 }, { h: 'לחודש', t: 'money', w: 11 }, { h: 'חודשים / תשלומים', t: 'int', w: 11 }, { h: 'הקדשה', t: 'wrap', w: 28 }, { h: 'שגריר', w: 16 }, ...(hasG ? [{ h: 'קבוצה', w: 16 }] : []), { h: 'טלפון', w: 14 }, { h: 'אימייל', w: 24 }, { h: 'ת.ז.', w: 11 }, { h: 'אופן התשלום', w: 14 }, { h: 'דרך', w: 11 }, { h: 'סטטוס', w: 9 }, { h: 'אסמכתא', w: 14 }, { h: 'אנונימי', w: 8 }];
+  const row = (d, i) => [i + 1, d.paid_at || d.created, d.name, d.amount, kind(d), d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments * 100) / 100 : '', d.installments > 1 ? d.installments : '', d.dedication, d.team || '', ...(hasG ? [d.grp || ''] : []), d.phone, d.email, d.id_number || '', HOW_HE[payWay(d)] || '', PROV_HE[d.provider] || d.provider, ST_HE[d.status] || d.status, d.ref && !/^import:/.test(d.ref) ? d.ref : '', d.anonymous ? 'כן' : ''];
   const paid = all.filter(d => d.status === 'paid'), other = all.filter(d => d.status !== 'paid');
   const teams = teamStats(c, isTest(c)); const noTeam = paid.filter(d => !d.team_id);
   const sheets = [{ name: 'תרומות', title: `תרומות – ${c.title} · הופק ${today()}`, cols, rows: paid.map(row), totals: { label: 'סה"כ' } }];
-  if (teams.length) sheets.push({ name: 'לפי שגריר', title: `סיכום לפי שגריר – ${c.title}`, cols: [{ h: 'שגריר', w: 24, count: 0 }, { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: 'גויס', t: 'money', w: 14, sum: 1 }, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...teams.map(t => [t.name, t.n, t.total, t.goal || '', t.goal ? t.total / t.goal : '']), ...(noTeam.length ? [['ללא שגריר', noTeam.length, noTeam.reduce((a, d) => a + d.amount, 0), '', '']] : [])], totals: { label: 'סה"כ' } });
+  const gName = id => (GS.find(g => g.id === id) || {}).name || '';
+  if (hasG) { const loose = teams.filter(t => !t.group_id); sheets.push({ name: 'לפי קבוצה', title: `סיכום לפי קבוצה – ${c.title}`, cols: [{ h: 'קבוצה', w: 24, count: 0 }, { h: 'שגרירים', t: 'int', w: 10, sum: 1 }, { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: 'גויס', t: 'money', w: 14, sum: 1 }, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...GS.map(g => [g.name, g.members, g.n, g.total, g.goal || '', g.goal ? g.total / g.goal : '']), ...(loose.length ? [['שגרירים בלי קבוצה', loose.length, loose.reduce((a, t) => a + t.n, 0), loose.reduce((a, t) => a + t.total, 0), '', '']] : [])], totals: { label: 'סה"כ' } }); }
+  if (teams.length) sheets.push({ name: 'לפי שגריר', title: `סיכום לפי שגריר – ${c.title}`, cols: [{ h: 'שגריר', w: 24, count: 0 }, ...(hasG ? [{ h: 'קבוצה', w: 18 }] : []), { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: 'גויס', t: 'money', w: 14, sum: 1 }, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...teams.map(t => [t.name, ...(hasG ? [gName(t.group_id)] : []), t.n, t.total, t.goal || '', t.goal ? t.total / t.goal : '']), ...(noTeam.length ? [['ללא שגריר', ...(hasG ? [''] : []), noTeam.length, noTeam.reduce((a, d) => a + d.amount, 0), '', '']] : [])], totals: { label: 'סה"כ' } });
   if (other.length) sheets.push({ name: 'לא הושלמו', title: 'תרומות שלא הושלמו (ממתינות / נכשלו)', cols, rows: other.map(row) });
   xlsxSend(res, `${c.title} - תרומות`, XLSX.build(sheets));
 });
 app.get('/api/campaigns/:id/teams.xlsx', auth, own, (req, res) => {
   const c = req.c; const B = base(req); const teams = teamStats(c, isTest(c));
-  const rows = teams.map((t, i) => [i + 1, t.name, t.phone || '', `${B}/c/${c.slug}/${t.slug}`, t.goal || '', t.total, t.n, t.goal ? t.total / t.goal : '']);
-  xlsxSend(res, `${c.title} - שגרירים`, XLSX.build([{ name: 'שגרירים', title: `שגרירים – ${c.title} · הופק ${today()}`, cols: [{ h: 'דירוג', t: 'int', w: 7 }, { h: 'שגריר', w: 24, count: 1 }, { h: 'טלפון', w: 14 }, { h: 'קישור אישי', w: 44 }, { h: 'יעד', t: 'money', w: 13, sum: 1 }, { h: 'גויס', t: 'money', w: 13, sum: 1 }, { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows, totals: { label: 'סה"כ' } }]));
+  const GS = groupsOf(c), hasG = GS.length > 0, gName = id => (GS.find(g => g.id === id) || {}).name || '';
+  const phones = Object.fromEntries(db.prepare('SELECT id,phone FROM teams WHERE campaign_id=?').all(c.id).map(t => [t.id, t.phone]));
+  const rows = teams.map((t, i) => [i + 1, t.name, ...(hasG ? [gName(t.group_id)] : []), phones[t.id] || '', `${B}/c/${c.slug}/${t.slug}`, t.goal || '', t.total, t.n, t.goal ? t.total / t.goal : '']);
+  xlsxSend(res, `${c.title} - שגרירים`, XLSX.build([{ name: 'שגרירים', title: `שגרירים – ${c.title} · הופק ${today()}`, cols: [{ h: 'דירוג', t: 'int', w: 7 }, { h: 'שגריר', w: 24, count: 1 }, ...(hasG ? [{ h: 'קבוצה', w: 18 }] : []), { h: 'טלפון', w: 14 }, { h: 'קישור אישי', w: 44 }, { h: 'יעד', t: 'money', w: 13, sum: 1 }, { h: 'גויס', t: 'money', w: 13, sum: 1 }, { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows, totals: { label: 'סה"כ' } }]));
 });
 app.get('/api/campaigns/:id/donations.csv', auth, own, (req, res) => {
   const rows = db.prepare("SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND d.test=? ORDER BY d.id").all(req.c.id, isTest(req.c) ? 1 : 0);
@@ -1595,12 +1641,13 @@ app.get('/api/c/:slug', (req, res) => {
   const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404);
   if (offAir(req, c)) return bad(res, 'not found', 404);
   const test = isTest(c); const s = J(c.settings); const paused = !!s.adminPaused; for (const k of ADMIN_KEYS) delete s[k];
-  const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
+  const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr,group_id FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
+  const ts = teamStats(c, test);
   res.json({
     campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly, org: orgOf(c) },
     levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id),
     torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
-    teams: teamStats(c, test), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
+    teams: ts, groups: groupStats(c, test, ts), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
     stats: stats(c, test),
     donations: db.prepare("SELECT * FROM donations WHERE campaign_id=? AND status='paid' AND test=? ORDER BY paid_at DESC, id DESC LIMIT 60").all(c.id, test ? 1 : 0).map(publicDonation)
   });
@@ -1713,6 +1760,7 @@ app.post('/api/c/:slug/join', limit(40, 600000), (req, res) => {
   if (name.length < 2) return bad(res, 'נא להזין שם'); if (phone.replace(/\D/g, '').length < 9) return bad(res, 'נא להזין טלפון תקין');
   if (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND phone=?').get(c.id, phone)) { const t = db.prepare('SELECT * FROM teams WHERE campaign_id=? AND phone=?').get(c.id, phone); return res.json({ ok: true, slug: t.slug, existed: true, area: `/c/${c.slug}/${t.slug}` }); }
   const nt = newTeam(c, { name, phone, email: String(b.email || '').trim().slice(0, 120), goal: b.goal, descr: String(b.descr || '').slice(0, 300) }); const slug = nt.slug;
+  { const gid = groupIdIn(c, b.group_id); if (gid) { db.prepare('UPDATE teams SET group_id=? WHERE id=?').run(gid, nt.id); nt.group_id = gid; } }
   if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE teams SET mkt=1 WHERE id=?').run(nt.id); consentGrant(c.user_id, { phone, email: b.email }, 'join', req, 't' + nt.id, CONSENT_TXT(on)); }
   welcomeAmbassador(c, nt).catch(() => { });
   const em = String(b.email || '').trim().toLowerCase(); if (autoOf(c).ambWelcomeMail && mail.enabled() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { try { if (optedOut(c.user_id, { email: em })) throw 0; const { subject, html } = renderMail(c, 'ambassador', { name, amount: 0, email: em, link: '/c/' + c.slug + '/' + slug }, base(req), adFooter(c.user_id, { phone, email: em })); mail.send({ to: em, subject, html }).catch(() => { }); } catch { } }
@@ -1813,8 +1861,9 @@ const ambGet = key => { const t = key && db.prepare('SELECT * FROM teams WHERE k
 app.get('/api/amb/:key', (req, res) => {
   const x = ambGet(req.params.key); if (!x) return bad(res, 'not found', 404); const { t, c } = x; const test = isTest(c); const s = J(c.settings);
   const p = teamProgress(t, test); const all = teamStats(c, test); const rank = all.findIndex(a => a.id === t.id) + 1;
+  const GS = t.group_id ? groupStats(c, test, all) : [], gi = GS.findIndex(g => g.id === t.group_id), g = GS[gi];
   const donors = db.prepare("SELECT name, anonymous, amount, dedication, paid_at FROM donations WHERE team_id=? AND status='paid' AND test=? ORDER BY id DESC LIMIT 200").all(t.id, test ? 1 : 0).map(d => ({ name: d.anonymous ? '' : d.name, amount: d.amount, dedication: d.dedication || '', at: d.paid_at }));
-  res.json({ team: { name: t.name, slug: t.slug, goal: t.goal, descr: t.descr, phone: t.phone ? t.phone.slice(0, 3) + '•••' + t.phone.slice(-3) : '' }, campaign: { title: c.title, slug: c.slug, goal: c.goal, currency: c.currency, end_at: c.end_at, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', color: c.color, ended: isEnded(c), test, stats: stats(c, test) }, me: { raised: p.s, count: p.n, rank, of: all.length }, top: all.slice(0, 5).map(a => ({ name: a.name, s: a.s, me: a.id === t.id })), donors, link: `${SITE()}/c/${c.slug}/${t.slug}`, waAuto: !!(getKV('msg').wa || {}).type && waOn(c) });
+  res.json({ team: { name: t.name, slug: t.slug, goal: t.goal, descr: t.descr, phone: t.phone ? t.phone.slice(0, 3) + '•••' + t.phone.slice(-3) : '' }, campaign: { title: c.title, slug: c.slug, goal: c.goal, currency: c.currency, end_at: c.end_at, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', color: c.color, ended: isEnded(c), test, stats: stats(c, test) }, me: { raised: p.s, count: p.n, rank, of: all.length }, group: g ? { name: g.name, goal: g.goal, raised: g.total, count: g.n, members: g.members, rank: gi + 1, of: GS.length } : null, top: all.slice(0, 5).map(a => ({ name: a.name, s: a.s, me: a.id === t.id })), donors, link: `${SITE()}/c/${c.slug}/${t.slug}`, waAuto: !!(getKV('msg').wa || {}).type && waOn(c) });
 });
 app.put('/api/amb/:key', limit(20, 600000), (req, res) => {
   const x = ambGet(req.params.key); if (!x) return bad(res, 'not found', 404); const b = req.body || {};
