@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הדגמה: הספר החי · GiveIL</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@700;900&family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fbfaf8;--ink:#14110d;--faint:#dcd7ce;--mut:#6f695f;--line:#ece7df;--gold:#c79a3a;--c:#2148d8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Heebo,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.wrap{max-width:1280px;margin:0 auto;padding:28px 22px 40px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:40px;align-items:start;min-height:100vh}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:22px;padding:20px 16px 60px}}
+.lead{position:sticky;top:28px;display:grid;gap:18px}
+@media(max-width:900px){.lead{position:static}}
+.brand{font:800 15px Heebo;direction:ltr;text-align:right;color:var(--mut)}.brand i{font-style:normal;color:var(--c)}
+h1{margin:0;font:900 clamp(32px,4.4vw,58px)/1.04 Heebo;letter-spacing:-.025em}
+.lead p{margin:0;color:var(--mut);font-size:18px;max-width:42ch}
+.nb{background:#fff;border:1.5px solid var(--line);border-radius:26px;padding:18px 20px 16px;box-shadow:0 30px 60px -44px #3b2f1a66;transition:border-color .2s}
+.nb:focus-within{border-color:var(--c)}
+.nb label{display:block;font-size:13px;font-weight:700;color:var(--mut)}
+.nb input{width:100%;border:0;outline:0;background:none;font:900 clamp(36px,5vw,52px)/1.2 "Frank Ruhl Libre",serif;padding:2px 0;color:var(--ink);caret-color:var(--c)}
+.nb input::placeholder{color:var(--faint)}
+.bigs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;min-height:76px}
+.bl{display:grid;justify-items:center;gap:2px;width:64px;padding:8px 4px 6px;border-radius:16px;background:color-mix(in srgb,var(--c) 6%,#fff);border:1px solid color-mix(in srgb,var(--c) 16%,#fff);animation:pop .35s cubic-bezier(.2,1.4,.4,1)}
+.bl b{font:900 36px/1 "Frank Ruhl Libre",serif;color:var(--c);transition:opacity .2s}
+.bl.flying b{opacity:.18}
+.bl small{font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60px;opacity:0;transition:opacity .3s}
+.bl.on small{opacity:1}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+.buy{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;border:0;border-radius:999px;background:var(--ink);color:#fff;padding:0 10px 0 24px;font-weight:700;font-size:18px;cursor:pointer;transition:transform .15s,opacity .2s}
+.buy b{background:#ffffff1f;border-radius:999px;padding:8px 16px;font-size:16px}
+.buy:disabled{opacity:.3;cursor:not-allowed}.buy:hover:not(:disabled){transform:translateY(-1px)}
+.buy:focus-visible{outline:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 35%,transparent)}
+.ded{display:flex;flex-wrap:wrap;gap:6px}
+.ded button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-weight:600;font-size:14px;cursor:pointer;min-height:38px}
+.ded button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ded button:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+.how{display:grid;gap:8px;margin:0;padding:0;list-style:none;color:var(--mut);font-size:14.5px}
+.how li{display:flex;gap:10px;align-items:center}.how i{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid var(--line);font-style:normal;font-weight:800;font-size:12px;color:var(--ink)}
+@media(max-width:900px){.how{display:none}
+}
+</style>
+<main class="wrap">
+  <section class="lead" aria-label="הקדשת אותיות">
+    <div class="brand">Give<i>IL</i> · הדגמה</div>
+    <h1>כתבו את השם שלכם, והוא ייכתב בספר התורה</h1>
+    <p>כל אות בשם מקבלת מקום אמיתי בתוך הספר, בתוך מילה ופסוק, לתמיד.</p>
+    <div class="nb">
+      <label for="nm">השם שלכם</label>
+      <input id="nm" maxlength="18" autocomplete="off" placeholder="רחל">
+      <div class="bigs" id="bigs" aria-live="polite"></div>
+    </div>
+    <div class="ded" id="ded" role="group" aria-label="נוסח ההקדשה"></div>
+    <button class="buy" id="buy" disabled><span id="buyT">הקדישו את האותיות</span><b id="buyV">₪0</b></button>
+    <ol class="how"><li><i>1</i>כותבים שם</li><li><i>2</i>כל אות מוצאת את מקומה בספר</li><li><i>3</i>מקדישים, והאותיות נכתבות בדיו</li></ol>
+  </section>
+
+<style>
+.right{display:grid;gap:14px}
+.map{background:#fff;border:1px solid var(--line);border-radius:22px;padding:14px 16px}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:13.5px;color:var(--mut);margin-bottom:10px}.mh b{color:var(--ink);font-size:20px;font-weight:800}
+.cols{display:grid;grid-template-columns:repeat(124,minmax(0,1fr));gap:2px}
+@media(max-width:600px){.cols{grid-template-columns:repeat(62,minmax(0,1fr))}}
+.col{height:30px;border-radius:2px;background:var(--faint);position:relative;overflow:hidden}
+.col i{position:absolute;inset:auto 0 0 0;background:var(--ink)}
+.col.here{outline:2px solid var(--c);outline-offset:1px;z-index:1}
+.col.here::after{content:"";position:absolute;inset:0;background:var(--c);opacity:.55;animation:blink 1.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.15}}
+.ml{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut);margin-top:6px}#mlh{color:var(--c);font-weight:600}
+.sheet{position:relative;background:#fff;border:1px solid var(--line);border-radius:26px;padding:28px clamp(18px,4vw,48px) 34px;height:min(64vh,620px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--faint) transparent;box-shadow:0 30px 60px -44px #3b2f1a55}
+@media(max-width:900px){.sheet{height:56vh}}
+.sheet:focus-visible{outline:3px solid var(--c);outline-offset:3px}
+.cap{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mut);margin:0 0 30px;flex-wrap:wrap}
+.cap i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-inline:10px 6px;vertical-align:-1px}
+.txt{font:700 clamp(21px,2.3vw,28px)/1.9 "Frank Ruhl Libre",serif;text-align:justify;text-align-last:right;word-spacing:.15em;color:var(--faint)}
+.w{white-space:nowrap}
+.l{position:relative;transition:color .6s}
+.l.s{color:var(--ink);cursor:pointer}
+.l.s:hover,.l.s:focus-visible{color:var(--gold);outline:none}
+.l.p{color:var(--c)}
+.l.p::after{content:"";position:absolute;inset:-3px -3px -1px;border-radius:8px;border:2px solid var(--c);animation:ring .9s ease-out}
+@keyframes ring{from{transform:scale(2.2);opacity:0}}
+.l.new{animation:ink 1.8s cubic-bezier(.2,.8,.2,1)}
+@keyframes ink{0%{color:var(--gold);text-shadow:0 0 22px #f1cf7a,0 0 44px #f1cf7a88}40%{color:var(--gold)}100%{color:var(--ink);text-shadow:none}}
+.pg{height:1em}
+.tag{position:absolute;z-index:3;background:var(--c);color:#fff;font:600 12px/1.3 Heebo;padding:3px 9px;border-radius:999px;white-space:nowrap;pointer-events:none;transform:translate(50%,-100%);animation:tin .3s ease-out}
+@keyframes tin{from{opacity:0;transform:translate(50%,-60%)}}
+.tag::after{content:"";position:absolute;left:50%;bottom:-4px;translate:-50% 0;border:4px solid transparent;border-top-color:var(--c);border-bottom:0}
+.live{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);padding:0 6px}.live i{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px #22c55e22;flex:none}
+.note{font-size:12.5px;color:var(--mut);padding:0 6px;margin:0}.note a{color:var(--c);font-weight:700}
+.fly{position:fixed;z-index:20;pointer-events:none;font:900 36px/1 "Frank Ruhl Libre",serif;color:var(--c);transition:transform .8s cubic-bezier(.55,0,.15,1);text-shadow:0 10px 24px color-mix(in srgb,var(--c) 40%,transparent);will-change:transform}
+</style>
+  <section class="right" aria-label="ספר התורה">
+    <div class="map"><div class="mh"><span>ספר התורה כולו · 248 עמודים</span><span><b id="cnt">0</b> מתוך 304,805 אותיות נכתבו</span></div><div class="cols" id="cols" aria-hidden="true"></div><div class="ml"><span>בראשית</span><span id="mlh">העמוד הראשון מסומן בכחול</span><span>דברים</span></div></div>
+    <div class="sheet" id="sheet" tabindex="0" aria-label="עמוד ראשון: בראשית"><div class="cap"><span>בראשית · עמוד 1</span><span><i style="background:#dcd7ce"></i>מחכה להיכתב<i style="background:#14110d"></i>הוקדשה<i style="background:var(--c)"></i>השם שלכם</span></div><div class="txt" id="txt"></div></div>
+    <div class="live" aria-live="polite"><i aria-hidden="true"></i><span id="live">הספר מתעדכן בזמן אמת</span></div>
+    <p class="note">הדגמה: הטקסט הוא בראשית א, א–יט. השמות, ההקדשות והמכירות לדוגמה, ושום תשלום לא מתבצע.</p>
+  </section>
+</main>
+
+<style>
+.tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:#fff;border-radius:14px;padding:10px 12px;font-size:14px;max-width:260px;box-shadow:0 16px 36px #0004;opacity:0;transition:opacity .15s}
+.tip.on{opacity:1}.tip b{color:#f1cf7a}.tip small{display:block;color:#cfc8bb;margin-top:3px}
+.ov{position:fixed;inset:0;z-index:40;background:#fbfaf8e8;backdrop-filter:blur(10px);display:none;place-items:center;padding:20px}
+.ov.on{display:grid}
+.cert{width:min(540px,100%);background:#fff;border:1px solid var(--line);border-radius:28px;padding:32px clamp(20px,5vw,44px);text-align:center;box-shadow:0 40px 80px -40px #3b2f1a66;animation:up .6s cubic-bezier(.2,.9,.2,1)}
+@keyframes up{from{opacity:0;transform:translateY(20px) scale(.97)}}
+.cert small{color:var(--gold);font-weight:700;font-size:13px}
+.cert h2{margin:6px 0 0;font:800 clamp(22px,4vw,30px)/1.15 Heebo}
+.cert .nm{font:900 clamp(44px,9vw,68px)/1.05 "Frank Ruhl Libre",serif;margin:12px 0 2px}
+.cert .dd{color:var(--mut);margin:0 0 16px}
+.cert ul{list-style:none;padding:0;margin:0 auto 20px;max-width:420px;text-align:start;display:grid;gap:6px}
+.cert li{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:8px 12px;font-size:14.5px}
+.cert li b{font:900 26px "Frank Ruhl Libre",serif;color:var(--gold);width:26px;text-align:center}
+.cert .x{min-height:48px;border:0;border-radius:999px;background:var(--ink);color:#fff;font-weight:700;padding:0 26px;cursor:pointer}
+.cert .x:focus-visible{outline:3px solid var(--c);outline-offset:2px}
+</style>
+<style>
+@media(max-width:900px){
+.wrap{display:flex;flex-direction:column;gap:14px}.wrap>.lead,.wrap>.right{display:contents}
+.brand{order:0}.wrap h1{order:1;font-size:30px}.lead>p{order:2;font-size:16px}.nb{order:3;padding:12px 16px}.bigs{min-height:0}.bl{width:56px}
+.wrap .sheet{order:4;height:320px;padding:18px 16px 20px}.ded{order:5}.buy{order:6}.live{order:7}.map{order:8}.note{order:9}}
+</style>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="ch"><div class="cert" id="cert"></div></div>
+
+<script>
+{
+const qc=new URLSearchParams(location.search).get('c');if(/^#[0-9a-f]{6}$/i.test(qc||''))document.documentElement.style.setProperty('--c',qc);
+const V=[['א','בראשית ברא אלהים את השמים ואת הארץ'],['ב','והארץ היתה תהו ובהו וחשך על פני תהום ורוח אלהים מרחפת על פני המים'],['ג','ויאמר אלהים יהי אור ויהי אור'],['ד','וירא אלהים את האור כי טוב ויבדל אלהים בין האור ובין החשך'],['ה','ויקרא אלהים לאור יום ולחשך קרא לילה ויהי ערב ויהי בקר יום אחד',1],['ו','ויאמר אלהים יהי רקיע בתוך המים ויהי מבדיל בין מים למים'],['ז','ויעש אלהים את הרקיע ויבדל בין המים אשר מתחת לרקיע ובין המים אשר מעל לרקיע ויהי כן'],['ח','ויקרא אלהים לרקיע שמים ויהי ערב ויהי בקר יום שני',1],['ט','ויאמר אלהים יקוו המים מתחת השמים אל מקום אחד ותראה היבשה ויהי כן'],['י','ויקרא אלהים ליבשה ארץ ולמקוה המים קרא ימים וירא אלהים כי טוב'],['יא','ויאמר אלהים תדשא הארץ דשא עשב מזריע זרע עץ פרי עשה פרי למינו אשר זרעו בו על הארץ ויהי כן'],['יב','ותוצא הארץ דשא עשב מזריע זרע למינהו ועץ עשה פרי אשר זרעו בו למינהו וירא אלהים כי טוב'],['יג','ויהי ערב ויהי בקר יום שלישי',1],['יד','ויאמר אלהים יהי מארת ברקיע השמים להבדיל בין היום ובין הלילה והיו לאתת ולמועדים ולימים ושנים'],['טו','והיו למאורת ברקיע השמים להאיר על הארץ ויהי כן'],['טז','ויעש אלהים את שני המארת הגדלים את המאור הגדל לממשלת היום ואת המאור הקטן לממשלת הלילה ואת הכוכבים'],['יז','ויתן אתם אלהים ברקיע השמים להאיר על הארץ'],['יח','ולמשל ביום ובלילה ולהבדיל בין האור ובין החשך וירא אלהים כי טוב'],['יט','ויהי ערב ויהי בקר יום רביעי',1]];
+const SOF={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'},base=c=>SOF[c]||c;
+const NAMES=['משפחת לוי','רחל ויעקב','דוד בן שרה','משפחת אברהמי','נועה','שמואל ומרים','ילדי כיתה ג׳','משפחת כהן','אליהו','חנה','משפחת פרץ','יוסף','רבקה'];
+const DEDS=['לעילוי נשמת סבא יצחק ז״ל','לרפואת שרה בת רבקה','להצלחת הילדים','לזכות המשפחה','לעילוי נשמת אמא','לבר המצווה של איתי','להצלחה בלימודים'];
+const KINDS=['לזכות','לעילוי נשמת','לרפואת','להצלחת'],PRICE=54;
+const $=s=>document.querySelector(s),calm=matchMedia('(prefers-reduced-motion:reduce)').matches,wait=ms=>new Promise(r=>setTimeout(r,calm?0:ms));
+let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const L=[];let h='';
+V.forEach(([ref,t,par])=>{t.split(' ').forEach(w=>{h+='<span class="w">';[...w].forEach(ch=>{const i=L.length;L.push({ch,b:base(ch),w,ref,s:null});h+=`<span class="l" data-i="${i}">${ch}</span>`});h+='</span> '});if(par)h+='<div class="pg"></div>'});
+const txt=$('#txt'),sheet=$('#sheet');txt.innerHTML=h;
+const el=i=>txt.querySelector(`.l[data-i="${i}"]`);
+const mark=(i,who,ded,anim)=>{L[i].s={who,ded};const e=el(i);e.classList.add('s');e.classList.remove('p');e.tabIndex=0;if(anim){e.classList.remove('new');void e.offsetWidth;e.classList.add('new')}};
+L.forEach((x,i)=>{if(rnd()<.26)mark(i,NAMES[Math.floor(rnd()*NAMES.length)],DEDS[Math.floor(rnd()*DEDS.length)],false)});
+let sold=63183;const cols=$('#cols');cols.innerHTML=Array.from({length:248},(_,k)=>{const f=Math.max(.04,Math.min(1,.62-k/248*.55+(rnd()-.5)*.22));return `<div class="col${k===0?' here':''}"><i style="height:${(f*100).toFixed(0)}%"></i></div>`}).join('');
+const cnt=$('#cnt'),showCnt=()=>cnt.textContent=sold.toLocaleString('he-IL');showCnt();
+const where=x=>`בתיבה "${x.w}" · בראשית א, ${x.ref}`;
+const busyIdx=new Set();
+const free=()=>L.map((x,i)=>x.s||busyIdx.has(i)?-1:i).filter(i=>i>=0);
+setInterval(()=>{const f=free();if(!f.length)return;const i=f[Math.floor(Math.random()*f.length)],who=NAMES[Math.floor(Math.random()*NAMES.length)],ded=DEDS[Math.floor(Math.random()*DEDS.length)];mark(i,who,ded,true);sold++;showCnt();$('#live').textContent=`${who} הקדישו עכשיו את האות ${L[i].ch} · ${ded}`},4600);
+const tip=$('#tip');
+const showTip=t=>{const x=L[+t.dataset.i];if(!x.s)return;tip.innerHTML='';const b=document.createElement('b');b.textContent=x.s.who;tip.append(b,document.createTextNode(' · האות '+x.ch));if(x.s.ded){const d=document.createElement('small');d.textContent=x.s.ded;tip.append(d)}const s=document.createElement('small');s.textContent=where(x);tip.append(s);const r=t.getBoundingClientRect();tip.classList.add('on');const tw=tip.offsetWidth,th=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(innerWidth-tw-8,r.left+r.width/2-tw/2))+'px';tip.style.top=(r.top-th-10<8?r.bottom+10:r.top-th-10)+'px'};
+txt.addEventListener('mouseover',e=>{const t=e.target.closest('.l.s');if(t)showTip(t)});txt.addEventListener('mouseout',e=>{if(e.target.closest('.l.s'))tip.classList.remove('on')});
+txt.addEventListener('focusin',e=>{const t=e.target.closest('.l.s');if(t)showTip(t)});txt.addEventListener('focusout',()=>tip.classList.remove('on'));
+txt.addEventListener('click',e=>{const t=e.target.closest('.l.s');if(t)showTip(t)});sheet.addEventListener('scroll',()=>tip.classList.remove('on'));
+
+// the name: each letter finds the next free letter of the same kind, flies there and lands
+const nm=$('#nm'),bigs=$('#bigs'),buy=$('#buy'),buyV=$('#buyV'),buyT=$('#buyT'),ded=$('#ded');
+let kind='לזכות',placed=[];
+ded.innerHTML=KINDS.map(k=>`<button type="button" aria-pressed="${k===kind}">${k}</button>`).join('');
+ded.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kind=b.textContent;[...ded.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)))});
+const findFor=(ch,taken)=>{const bc=base(ch),from=taken.length?taken[taken.length-1]+1:0;for(let k=0;k<L.length;k++){const i=(from+k)%L.length;if(!L[i].s&&L[i].b===bc&&!taken.includes(i))return i}return -1};
+const into=i=>{const r=el(i).getBoundingClientRect(),q=sheet.getBoundingClientRect();if(r.top<q.top+70||r.bottom>q.bottom-30)sheet.scrollTop+=r.top-q.top-q.height/3};
+const tagAt=(i,label)=>{const e=el(i),t=document.createElement('span');t.className='tag';t.textContent=label;const r=e.getBoundingClientRect(),q=sheet.getBoundingClientRect();t.style.right=(q.right-1-(r.left+r.width/2))+'px';t.style.top=(r.top-q.top-1+sheet.scrollTop-4)+'px';sheet.append(t);const hw=t.offsetWidth/2,rr=parseFloat(t.style.right);t.style.right=Math.min(sheet.clientWidth-hw-6,Math.max(hw+6,rr))+'px';return t};
+const inView=()=>{const r=sheet.getBoundingClientRect();return r.top<innerHeight-80&&r.bottom>80};
+const fly=async p=>{if(p.dead)return;const i=p.i,card=p.card;into(i);await wait(60);if(p.dead)return;const e=el(i),a=card.querySelector('b').getBoundingClientRect(),b=e.getBoundingClientRect();
+  if(!calm&&inView()){const f=document.createElement('span');f.className='fly';f.textContent=L[i].ch;f.style.left=a.left+'px';f.style.top=a.top+'px';f.style.width=a.width+'px';f.style.textAlign='center';document.body.append(f);card.classList.add('flying');
+    const sc=parseFloat(getComputedStyle(e).fontSize)/36,dx=(b.left+b.width/2)-(a.left+a.width/2),dy=(b.top+b.height/2)-(a.top+a.height/2);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transform=`translate(${dx}px,${dy}px) scale(${sc})`}));await wait(820);f.remove();card.classList.remove('flying')}
+  if(p.dead)return;e.classList.add('p');card.classList.add('on');p.tag=tagAt(i,'"'+L[i].w+'"')};
+let chain=Promise.resolve();
+const unplace=p=>{p.dead=true;if(p.i>=0){busyIdx.delete(p.i);const e=el(p.i);if(!L[p.i].s)e.classList.remove('p');p.tag?.remove()}p.card.remove()};
+const render=()=>{const letters=[...nm.value].filter(c=>/[א-ת]/.test(c));let k=0;while(k<placed.length&&k<letters.length&&placed[k].ch===letters[k])k++;
+  placed.splice(k).forEach(unplace);document.querySelectorAll('.fly').forEach(f=>{if(f.dataset.dead)f.remove()});
+  const taken=placed.map(p=>p.i).filter(i=>i>=0);
+  letters.slice(k).forEach(ch=>{const i=findFor(ch,taken);if(i>=0){taken.push(i);busyIdx.add(i)}const d=document.createElement('div');d.className='bl';const b=document.createElement('b');b.textContent=ch;const sm=document.createElement('small');sm.textContent=i<0?'בהמשך':'"'+L[i].w+'"';d.append(b,sm);bigs.append(d);
+    const p={ch,i,card:d,dead:false};placed.push(p);if(i>=0)chain=chain.then(()=>fly(p));else d.classList.add('on')});
+  const n=placed.length;buy.disabled=!n;buyV.textContent='₪'+(n*PRICE).toLocaleString('he-IL');buyT.textContent=n?`הקדישו את ${n===1?'האות':n+' האותיות'}`:'הקדישו את האותיות';
+  $('#mlh').textContent=n?`${n===1?'האות שלכם':'האותיות שלכם'} בעמוד הראשון`:'העמוד הראשון מסומן בכחול'};
+// the page explains itself: it types sample names until the visitor starts typing
+let demo=true,dtimer=null;const stopDemo=()=>{demo=false;clearTimeout(dtimer)};
+nm.addEventListener('input',()=>{stopDemo();render()});
+nm.addEventListener('focus',()=>{if(demo){stopDemo();nm.value='';render()}});
+const SAMPLES=['רחל','משה','נועה','דוד'];let si=0;
+const auto=async()=>{if(!demo)return;const name=SAMPLES[si++%SAMPLES.length];nm.value='';render();await wait(500);for(const ch of name){if(!demo)return;nm.value+=ch;render();await wait(1150)}if(!demo)return;dtimer=setTimeout(auto,2600)};
+setTimeout(auto,calm?0:900);
+
+const ov=$('#ov'),cert=$('#cert');
+buy.addEventListener('click',async()=>{stopDemo();const name=nm.value.trim(),got=placed.slice();if(!got.length)return;buy.disabled=true;nm.disabled=true;const dd=`${kind} ${name}`;placed.forEach(p=>{p.dead=true;p.tag?.remove()});
+  for(const p of got){if(p.i<0)continue;into(p.i);await wait(80);mark(p.i,name,dd,true);sold++;showCnt();await wait(340)}
+  busyIdx.clear();$('#live').textContent=`${name} הקדישו עכשיו ${got.length===1?'אות':got.length+' אותיות'} · ${dd}`;
+  cert.innerHTML=`<small>תעודת הקדשה · הדגמה</small><h2 id="ch">השם שלכם נכתב בספר התורה</h2><div class="nm"></div><p class="dd"></p><ul>${got.map(()=>'<li><b></b><span></span></li>').join('')}</ul><button class="x" type="button" id="cx">חזרה לספר</button>`;
+  cert.querySelector('.nm').textContent=name;cert.querySelector('.dd').textContent=dd;
+  [...cert.querySelectorAll('li')].forEach((li,k)=>{const p=got[k];li.querySelector('b').textContent=p.ch;li.querySelector('span').textContent=p.i<0?'במקום שיישמר בהמשך הספר':where(L[p.i])});
+  await wait(500);ov.classList.add('on');$('#cx').focus();
+  $('#cx').onclick=()=>{ov.classList.remove('on');nm.disabled=false;nm.value='';placed.forEach(p=>p.card.remove());placed=[];render();nm.focus()}});
+ov.addEventListener('keydown',e=>{if(e.key==='Escape')$('#cx')?.click()});
+}
+</script>
+</body>
+</html>

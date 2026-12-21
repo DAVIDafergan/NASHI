@@ -1677,6 +1677,16 @@ body.mx #topbar .bellt{display:none}
   <div class="sug" id="gSug"></div>
   <div class="in"><input id="gIn" placeholder="שאלו כל דבר… למשל: כתוב לי הודעת וואטסאפ לשגרירים"><button class="b p" id="gSend">שליחה</button></div>
 </div>
+<style>
+.tdCard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border:1px solid var(--line,#e7e5e4);border-radius:16px;padding:12px 14px;margin:0 0 14px;background:linear-gradient(135deg,#fff,#fbfaf8)}
+.tdArt{display:flex;gap:2px;font:900 26px/1 "Frank Ruhl Libre","David Libre",serif;color:#d9d4cb;direction:rtl}.tdArt .i{color:#14110d}.tdArt .m{color:var(--c,#2148d8)}
+.tdTx{flex:1;min-width:200px;display:grid;gap:2px}.tdTx small{color:var(--mut,#6f695f);font-size:13px;line-height:1.5}
+#tdOv{position:fixed;inset:0;z-index:9999;background:#fbfaf8;display:flex;flex-direction:column}
+#tdOv .tdBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #ece7df;background:#fff}
+#tdOv .tdBar .grow{flex:1}
+#tdOv iframe{flex:1;width:100%;border:0;background:#fbfaf8}
+@media(max-width:600px){#tdOv .tdBar small{display:none}}
+</style>
 <div class="mod" id="mod"><div class="card" id="modC"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -1804,7 +1814,7 @@ const DIRTY_PAGES=['basic','design','levels','langs','settings','payment'];let D
 function setDirty(on){DIRTY=on;$('#saveBar').classList.toggle('on',on)}
 document.addEventListener('input',e=>{const t=e.target;if(!DIRTY_PAGES.includes(CURP)||!t.closest('#content')||t.closest('.mod')||t.type==='file'||t.type==='search'||t.id==='dq'||t.closest('[data-nodirty]'))return;setDirty(true)},true);
 document.addEventListener('change',e=>{const t=e.target;if(!DIRTY_PAGES.includes(CURP)||!t.closest('#content')||t.closest('.mod')||t.type==='file')return;if(t.matches('select,input[type=checkbox],input[type=radio],input[type=color],input[type=date],input[type=datetime-local]'))setDirty(true)},true);
-function findSave(){return [...$$('#pgActs button,#content button')].find(b=>/^(💾\s*)?שמירה|^שמירת הגדרות סליקה/.test(b.textContent.trim())&&!b.disabled&&b.offsetParent)}
+function findSave(){return [...$$('#pgActs button,#content button')].find(b=>/^(💾\s*)?שמירה|^שמירת הגדרות סליקה/.test(b.textContent.trim())&&!b.disabled&&(b.offsetParent||b.closest('#pgActs')))}
 $('#sbSave').onclick=()=>{const b=findSave();if(b)b.click();else toast('לא נמצא כפתור שמירה בעמוד')};
 $('#sbUndo').onclick=()=>{setDirty(false);route()};
 addEventListener('beforeunload',e=>{if(DIRTY){e.preventDefault();e.returnValue=''}});
@@ -2554,6 +2564,7 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
     <div class="card"><h3>מה מוצג בדף הקמפיין</h3><div class="grid"><label class="tg"><input type="checkbox" data-s="showTitle" ${s.showTitle!==false?'checked':''}><span><b>שם הקמפיין על הבאנר</b><small>כבו אם התמונה כבר כוללת את השם והטקסטים</small></span></label><label class="tg"><input type="checkbox" data-s="showTimer" ${s.showTimer!==false?'checked':''}><span><b>ספירה לאחור</b><small>ימים/שעות עד סיום הקמפיין</small></span></label><label class="tg"><input type="checkbox" data-s="hideGoal" ${s.hideGoal?'checked':''}><span><b>להסתיר את היעד</b><small>בלי פס התקדמות ואחוזים</small></span></label><label class="tg"><input type="checkbox" data-s="showDonors" ${s.showDonors!==false?'checked':''}><span><b>רשימת תורמים</b><small>התורמים האחרונים והמובילים</small></span></label><label class="tg"><input type="checkbox" data-s="hideAmounts" ${s.hideAmounts?'checked':''}><span><b>להסתיר סכומים ברשימת התורמים</b><small>יוצגו רק שמות</small></span></label><label class="tg"><input type="checkbox" data-s="allowJoin" ${s.allowJoin!==false?'checked':''}><span><b>הצטרפות כשגרירים מהדף</b><small>כפתור "הצטרפו כשגרירים" לגולשים</small></span></label><label class="tg"><input type="checkbox" data-s="waFlow" ${s.waFlow!==false?'checked':''}><span><b>מערך שגרירים בוואטסאפ</b><small>כל תורם מוזמן להפוך לשגריר בלחיצה, וכל שגריר מקבל עדכון על כל תרומה דרכו</small></span></label><label class="tg"><input type="checkbox" data-s="confetti" ${s.confetti!==false?'checked':''}><span><b>קונפטי ואנימציות</b><small>חגיגה קטנה אחרי כל תרומה</small></span></label>${U.role==='admin'?`<label class="tg"><input type="checkbox" data-s="demo" ${s.demo?'checked':''}><span><b>קמפיין לדוגמה (ניהול-על)</b><small>פס "לדוגמה" במקום "בדיקה"</small></span></label>`:''}</div></div>
     <div class="card"><h3>מכירת אותיות בספר תורה</h3>
 <p class="small muted" style="margin:-6px 0 12px">הפעלה הופכת את הקמפיין למכירת אותיות: אות, תיבה, פסוק, פרשה, עמוד ויריעה — כל אחד עם מלאי אמיתי שנגמר, ותעודה מעוצבת שנשלחת לרוכש במייל ברגע שהתשלום אושר.</p>
+<div class="tdCard"><div class="tdArt" aria-hidden="true"><span>ב</span><span class="i">ר</span><span>א</span><span class="m">ש</span><span class="i">י</span><span>ת</span></div><div class="tdTx"><b>הספר החי: כך זה מרגיש לתורם</b><small>התורם כותב את השם שלו, ורואה כל אות נכנסת למקום אמיתי בתוך הספר</small></div><button class="b" type="button" onclick="torDemo()">צפו בהדגמה</button></div>
 <label class="tg"><input type="checkbox" data-s="torah.on" ${T.on?'checked':''} onchange="$('#torBox').hidden=!this.checked"><span><b>הפעלת מכירת אותיות</b><small>אפשר לכבות בכל רגע, בלי לאבד שום נתון</small></span></label>
 <div id="torBox" ${T.on?'':'hidden'} style="margin-top:14px">
  ${(C.levels||[]).some(l=>l.kind)?'':`<div class="torwarn" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fff6e5;border:1px solid #f0c36d;border-radius:12px;padding:12px 14px;margin-bottom:14px"><div style="flex:1;min-width:220px"><b>עוד אין כפתורי מכירה, ולכן דף הקמפיין לא השתנה.</b><div class="small" style="margin-top:3px;line-height:1.6">לחיצה על "יצירת כפתורי המכירה" יוצרת אות, תיבה, פסוק, פרשה, עמוד ויריעה עם המלאי של הספר. מיד אחרי זה הם מופיעים בדף, יחד עם הכפתור "רכישת אות בספר התורה".</div></div><button class="b p" type="button" onclick="torahLevels()">יצירת כפתורי המכירה</button></div>`}
@@ -2675,6 +2686,11 @@ const mtrRow=m=>`<div class="mtr"><input data-m="name" value="${esc(m.name)}" pl
 function addLevel(){$('#levels').insertAdjacentHTML('beforeend',lvlRow({name:'',amount:'',descr:''}))}
 function addMatcher(){$('#matchers').insertAdjacentHTML('beforeend',mtrRow({name:'',logo:''}))}
 pages.c_basic=()=>pages.c_edit('basic');pages.c_design=()=>pages.c_edit('design');pages.c_levels=()=>pages.c_edit('levels');pages.c_settings=()=>pages.c_edit('settings');pages.c_langs=()=>pages.c_edit('langs');
+function torDemo(){const col=/^#[0-9a-f]{6}$/i.test(C.color||'')?C.color:'#2148d8',on=$('[data-s="torah.on"]'),prev=document.activeElement;$('#tdOv')?.remove();
+ document.body.insertAdjacentHTML('beforeend',`<div id="tdOv" role="dialog" aria-modal="true" aria-label="הדגמה: הספר החי"><div class="tdBar"><b>הדגמה: הספר החי</b><small class="muted">נסו לכתוב שם. שום דבר לא נשמר ושום תשלום לא מתבצע.</small><span class="grow"></span>${on&&!on.checked?'<button class="b p" type="button" id="tdOn">הפעלת מכירת אותיות</button>':''}<button class="b" type="button" id="tdX">סגירה</button></div><iframe src="/torah-demo.html?c=${encodeURIComponent(col)}" title="הדגמה של הספר החי"></iframe></div>`);
+ const ov=$('#tdOv'),close=()=>{ov.remove();document.removeEventListener('keydown',esc_);prev?.focus?.()},esc_=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',esc_);
+ $('#tdX').onclick=close;$('#tdX').focus();
+ const b=$('#tdOn');if(b)b.onclick=()=>{on.checked=true;on.dispatchEvent(new Event('change',{bubbles:true}));close();$('#torBox')?.scrollIntoView({behavior:'smooth',block:'center'});toast('מכירת האותיות סומנה. לחצו "שמירה" כדי להפעיל')}}
 async function torahLevels(){if(!confirm('ייווצרו כפתורי מכירה — אות, תיבה, פסוק, פרשה, עמוד ויריעה — עם המלאי של הספר. כפתורי התרומה הקיימים נשארים כמו שהם. להמשיך?'))return;
  await saveCamp();const r=await api(`/campaigns/${C.id}/torah/levels`,{method:'POST',body:{keep:true}});
  C.levels=r.levels;toast('נוצרו '+r.levels.length+' כפתורי מכירה');location.hash=`#/c/${C.id}/levels`}
