@@ -2675,8 +2675,8 @@ const mtrRow=m=>`<div class="mtr"><input data-m="name" value="${esc(m.name)}" pl
 function addLevel(){$('#levels').insertAdjacentHTML('beforeend',lvlRow({name:'',amount:'',descr:''}))}
 function addMatcher(){$('#matchers').insertAdjacentHTML('beforeend',mtrRow({name:'',logo:''}))}
 pages.c_basic=()=>pages.c_edit('basic');pages.c_design=()=>pages.c_edit('design');pages.c_levels=()=>pages.c_edit('levels');pages.c_settings=()=>pages.c_edit('settings');pages.c_langs=()=>pages.c_edit('langs');
-async function torahLevels(){if(!confirm('ייווצרו שישה כפתורי מכירה — אות, תיבה, פסוק, פרשה, עמוד ויריעה — עם המלאי של הספר. כפתורי תרומה קיימים יוחלפו. להמשיך?'))return;
- await saveCamp();const r=await api(`/campaigns/${C.id}/torah/levels`,{method:'POST',body:{}});
+async function torahLevels(){if(!confirm('ייווצרו כפתורי מכירה — אות, תיבה, פסוק, פרשה, עמוד ויריעה — עם המלאי של הספר. כפתורי התרומה הקיימים נשארים כמו שהם. להמשיך?'))return;
+ await saveCamp();const r=await api(`/campaigns/${C.id}/torah/levels`,{method:'POST',body:{keep:true}});
  C.levels=r.levels;toast('נוצרו '+r.levels.length+' כפתורי מכירה');location.hash=`#/c/${C.id}/levels`}
 async function saveCamp(){const b={};$$('[data-f]').forEach(i=>b[i.dataset.f]=i.value);const settings={};$$('[data-s]').forEach(i=>{const v=i.type==='checkbox'?i.checked:(i.type==='number'?+i.value:i.value);
  if(!i.dataset.s.includes('.')){settings[i.dataset.s]=v;return}

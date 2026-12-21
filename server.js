@@ -3162,9 +3162,13 @@ app.post('/api/campaigns/:id/torah/levels', auth, own, (req, res) => {
     ['sheet', 'יריעה', 3600, t.totals.sheet, 'יריעה שלמה, כמה עמודים יחד'],
   ];
   const ins = db.prepare('INSERT INTO levels(campaign_id,name,amount,descr,stock,kind,pos) VALUES(?,?,?,?,?,?,?)');
+  // keep: the campaign's own donation buttons stay; the Torah units are added after them, and a unit that already
+  // exists is not added twice (pressing the button again only fills in what is missing)
   db.transaction(() => {
     if (!keep) db.prepare('DELETE FROM levels WHERE campaign_id=?').run(req.c.id);
-    rows.forEach(([kind, name, amount, stock, descr], i) => ins.run(req.c.id, name, amount, descr, stock, kind, i));
+    const have = new Set(db.prepare("SELECT kind FROM levels WHERE campaign_id=? AND kind IS NOT NULL AND kind!=''").all(req.c.id).map(r => r.kind));
+    let pos = (db.prepare('SELECT COALESCE(MAX(pos),-1) m FROM levels WHERE campaign_id=?').get(req.c.id).m ?? -1) + 1;
+    rows.forEach(([kind, name, amount, stock, descr]) => { if (!have.has(kind)) ins.run(req.c.id, name, amount, descr, stock, kind, pos++); });
   })();
   logEvent('torah.levels', { cid: req.c.id, msg: 'נוצרו רמות מכירת אותיות' });
   res.json({ ok: true, levels: db.prepare('SELECT * FROM levels WHERE campaign_id=? ORDER BY pos,id').all(req.c.id) });
