@@ -263,11 +263,11 @@ async function certMail(c, d) {
   const t = TORAH(c); if (!t.on || !t.cert || !mail.enabled() || !d.email || d.test) return;
   const o = certData(c, d), url = (process.env.BASE_URL || '') + '/cert/' + d.token;
   const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
-  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#efe9dc;padding:22px 10px;font-family:Heebo,Arial,sans-serif">
+  const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#eceef3;padding:22px 10px;font-family:Heebo,Arial,sans-serif">
    <div style="max-width:620px;margin:0 auto">
-    <p style="font-size:16px;line-height:1.7;color:#2b2419;margin:0 0 16px">שלום ${mail.esc(d.name || '')}, תודה רבה. זו תעודת הרכישה שלך — היא שלך לשמור, להדפיס ולשלוח.</p>
+    <p style="font-size:16px;line-height:1.7;color:#1d1a16;margin:0 0 16px">שלום ${mail.esc(d.name || '')}, תודה רבה. זו תעודת ההקדשה שלך. היא שלך לשמור, להדפיס ולשלוח.</p>
     ${CERT.certificate(o)}
-    <p style="text-align:center;margin:20px 0 6px"><a href="${url}" style="background:#2b2419;color:#fff;text-decoration:none;padding:13px 26px;border-radius:999px;display:inline-block;font-weight:600;font-size:15px">להדפסה או שמירה כ-PDF</a></p>
+    <p style="text-align:center;margin:20px 0 6px"><a href="${url}" style="background:#0f1b33;color:#f3e3b5;text-decoration:none;padding:13px 26px;border-radius:999px;display:inline-block;font-weight:600;font-size:15px">להדפסה או שמירה כ-PDF</a></p>
     <p style="text-align:center;font-size:13px;color:#6b6762">${mail.esc(o.org)}</p>
    </div></body></html>`;
   await mailFor(c, { to: d.email, subject: `תעודת רכישה — ${o.org || c.title}`, html, replyTo: owner.email });
