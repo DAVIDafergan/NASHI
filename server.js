@@ -233,7 +233,7 @@ async function ownerDaily() {
 }
 setInterval(() => ownerDaily().catch(() => { }), 20 * 60e3).unref();
 // Torah-scroll settings of a campaign, with every default filled in
-const TORAH = c => { const t = J(c.settings).torah || {}; return { on: !!t.on, scroll: t.scroll || '', org: t.org || '', signer: t.signer || '', signerRole: t.signerRole || '', blessing: t.blessing || '', color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '', logo: t.logo || '', parasha: !!t.parasha, cert: t.cert !== false,
+const TORAH = c => { const t = J(c.settings).torah || {}; return { on: !!t.on, scroll: t.scroll || '', org: t.org || '', signer: t.signer || '', signerRole: t.signerRole || '', blessing: t.blessing || '', book: t.book === true, color: /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : '', logo: t.logo || '', parasha: !!t.parasha, cert: t.cert !== false,
   // the second button under "תרמו עכשיו": the nonprofit writes it and picks what it buys
   cta: t.cta !== false, ctaText: String(t.ctaText || '').slice(0, 60),
   ctaKind: ['letter', 'word', 'verse', 'portion', 'column', 'sheet'].includes(t.ctaKind) ? t.ctaKind : 'letter',
@@ -254,7 +254,7 @@ function certData(c, d) {
   return {
     org: t.org || owner.org_name || owner.org || '', scroll: t.scroll, donor: d.name || 'ידידנו', kind: (lv && lv.kind) || 'letter',
     qty: Math.max(1, +d.qty || 1), unitName: lv && lv.name, dedication: [d.ded_kind, d.dedication].filter(Boolean).join(' '),
-    parasha: d.parasha || '', places: (() => { try { return TB.placesOf(d.id); } catch { return null; } })(), tname: d.tname || '', no: String(certNo(c, d)).padStart(4, '0'), date: CERT.hebDate(new Date(String(d.paid_at || '').replace(' ', 'T') + 'Z')),
+    parasha: d.parasha || '', places: t.book ? (() => { try { return TB.placesOf(d.id); } catch { return null; } })() : null, tname: t.book ? d.tname || '' : '', no: String(certNo(c, d)).padStart(4, '0'), date: CERT.hebDate(new Date(String(d.paid_at || '').replace(' ', 'T') + 'Z')),
     signer: t.signer, signerRole: t.signerRole, blessing: t.blessing, logo: t.logo || c.logo || '', color: t.color,
     campaign: (process.env.BASE_URL || '') + '/c/' + c.slug,
   };
@@ -1710,7 +1710,7 @@ function viewersSoon(cid) {
 }
 // the living book: one stretch of the text at a time, with who dedicated each letter in it and a map of the whole book
 app.get('/api/c/:slug/torah/book', limit(300, 60000), (req, res) => {
-  const c = getC(req.params.slug); if (!c || offAir(req, c) || !TORAH(c).on) return bad(res, 'not found', 404);
+  const c = getC(req.params.slug); if (!c || offAir(req, c) || !TORAH(c).on || !TORAH(c).book) return bad(res, 'not found', 404);
   const test = isTest(c);
   try { TB.backfill(c, test); } catch (e) { logEvent('torah.place', { level: 'warn', cid: c.id, msg: String(e?.message || e).slice(0, 200) }); }
   res.setHeader('Cache-Control', 'no-store');
@@ -1742,7 +1742,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
     if (takenParashot(c, isTest(c)).includes(parasha)) return bad(res, `פרשת ${parasha} כבר נתפסה — נא לבחור פרשה אחרת`);
   }
   // letters bought for a name: one letter for each letter of the name, each written where that letter stands in the book
-  const tname = level && level.kind === 'letter' ? [...String(b.tname || '')].filter(ch => /[א-ת]/.test(ch)).slice(0, 40).join('') : '';
+  const tname = level && level.kind === 'letter' && TORAH(c).book ? [...String(b.tname || '')].filter(ch => /[א-ת]/.test(ch)).slice(0, 40).join('') : '';
   if (tname) qty = [...tname].length;
   if (level && level.stock > 0) {
     // units are counted when paid, and also held for 20 minutes by a gift that is in the middle of being paid, so the
@@ -1815,7 +1815,7 @@ app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slu
   // the donor's page is waiting on a standing order: look it up at Nedarim right away (at most once in 20 seconds per campaign)
   if (d.status === 'pending' && d.monthly && d.provider === 'nedarim' && !d.test) { const now = Date.now(); if (now - (HK_KICK.get(d.campaign_id) || 0) > 60000) { HK_KICK.set(d.campaign_id, now); const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (c) reconcileNedarim(c).catch(e => console.error('reconcile (kick)', c.id, e.message)); } }
  // a paid gift that is written in the book: where, so the thank-you can show the donor their letters
- let book = null; if (d.status === 'paid' && (J(d.settings).torah || {}).on) { try { const ms = db.prepare('SELECT pos,len FROM torah_marks WHERE donation_id=? AND len>0 ORDER BY id').all(d.id); if (ms.length) book = { marks: ms.map(m => [m.pos, m.len]), tname: d.tname || '', places: TB.placesOf(d.id, 6) }; } catch { } }
+ let book = null; if (d.status === 'paid' && (J(d.settings).torah || {}).on && (J(d.settings).torah || {}).book === true) { try { const ms = db.prepare('SELECT pos,len FROM torah_marks WHERE donation_id=? AND len>0 ORDER BY id').all(d.id); if (ms.length) book = { marks: ms.map(m => [m.pos, m.len]), tname: d.tname || '', places: TB.placesOf(d.id, 6) }; } catch { } }
  res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider, book }); });
 
 // ---------- WhatsApp ambassador network ----------

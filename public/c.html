@@ -1028,7 +1028,7 @@ function lbLive(m){if(!LB.ready)return;let cur_=false,first=null,n=0;Object.assi
   const w=Object.values(m.who||{})[0]||[],live=$('#lbLive');if(!live||first===null)return;live.innerHTML='<i aria-hidden="true"></i><span></span>';
   live.querySelector('span').textContent=`${w[0]||'תורם/ת'} הקדיש/ה עכשיו ${n===1?'אות':fmt(n)+' אותיות'} ב${lbRef(first)}`;
   if(!cur_){const b=document.createElement('button');b.type='button';b.textContent='הציגו';b.onclick=()=>lbGoTo(lbChOf(first));live.append(' · ',b)}}
-async function lbInit(){const t=TOR(),el=$('#liveBook');if(!el)return;if(!t){el.hidden=true;return}if(LB.on)return;LB.on=true;el.hidden=false;lbMine();
+async function lbInit(){const t=TOR(),el=$('#liveBook');if(!el)return;if(!t||!t.book){el.hidden=true;return}if(LB.on)return;LB.on=true;el.hidden=false;lbMine();
   const [doc,v]=await Promise.all([fetch('/torah-text.json').then(r=>r.json()).catch(()=>null),lbFetch(0,40000)]);if(!doc||!v){el.hidden=true;return}
   lbIndex(doc);LB.ready=true;lbCount();lbSelect();
   // open where the donor's own letters are, or else where the book is being written now: its first free letter
@@ -1231,7 +1231,7 @@ $('#jGo').onclick=async()=>{const b=$('#jGo');b.disabled=true;$('#jErr').textCon
 $('#pay').onclick=async()=>{const b=$('#pay');b.disabled=true;$('#err').textContent='';
   {const l=tLevel();if(l&&l.kind==='portion'&&!(($('#fPar')||{}).value||'')){$('#err').textContent='נא לבחור פרשה';fieldErr('פרשה');b.disabled=false;const s=$('#fPar');if(s)s.focus();return}}
 
-const how=(document.querySelector('input[name=how]:checked')||{}).value||'once';const fee=dzFeeAmt();const body={resume:RESUME||undefined,method:payMethod,amount:sel+fee,fee:fee||undefined,level_id:selLevel,name:$('#fName').value,phone:$('#fPhone').value,id_number:$('#fId').value,email:$('#fEmail').value,dedication:$('#fDed').value,qty:TQ,parasha:($('#fPar')||{}).value||undefined,ded_kind:DEDK||undefined,tname:(tLevel()||{}).kind==='letter'&&TNAME?TNAME:undefined,team_id:$('#fTeam').value||null,installments:how==='split'?($('#fInst').value||1):1,monthly:how==='monthly',months:how==='monthly'?(+$('#fMonths').value||12):undefined,anonymous:$('#fAnon').checked,mkt:$('#fMkt').checked};
+const how=(document.querySelector('input[name=how]:checked')||{}).value||'once';const fee=dzFeeAmt();const body={resume:RESUME||undefined,method:payMethod,amount:sel+fee,fee:fee||undefined,level_id:selLevel,name:$('#fName').value,phone:$('#fPhone').value,id_number:$('#fId').value,email:$('#fEmail').value,dedication:$('#fDed').value,qty:TQ,parasha:($('#fPar')||{}).value||undefined,ded_kind:DEDK||undefined,tname:(tLevel()||{}).kind==='letter'&&TNAME&&(TOR()||{}).book?TNAME:undefined,team_id:$('#fTeam').value||null,installments:how==='split'?($('#fInst').value||1):1,monthly:how==='monthly',months:how==='monthly'?(+$('#fMonths').value||12):undefined,anonymous:$('#fAnon').checked,mkt:$('#fMkt').checked};
   try{localStorage.setItem('gx_u',JSON.stringify({name:body.name,phone:body.phone,email:body.email}))}catch{}
   try{const r=await fetch(`/api/c/${slug}/donate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok){$('#err').textContent=j.error||'שגיאה';fieldErr(j.error||'');return}lbRemember(j.donationId);startPay(j)}catch{$('#err').textContent=T('netErr')}finally{b.disabled=false}};
 let payMethod='card';

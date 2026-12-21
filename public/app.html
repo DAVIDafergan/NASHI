@@ -2575,6 +2575,7 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
  <label>נוסח הברכה בתעודה <button class="b s" style="justify-self:start" onclick="aiFill('s:torah.blessing','כתוב נוסח ברכה קצר ומסורתי לתעודת רכישת אות בספר תורה, עד 25 מילים')">נסחו לי</button>
   <textarea data-s="torah.blessing" rows="2" placeholder="יהי רצון שתעמוד לו זכות התורה הקדושה…">${esc(T.blessing||'')}</textarea></label>
  <div class="grid" style="margin-top:4px">
+  <label class="tg"><input type="checkbox" data-s="torah.book" ${T.book===true?'checked':''}><span><b>הספר החי בדף הקמפיין</b><small>טקסט התורה בדף, וכל אות שנמכרת נכתבת בו. התורם כותב שם ורואה את האותיות נכנסות לספר. כבוי עד שמפעילים</small></span></label>
   <label class="tg"><input type="checkbox" data-s="torah.cert" ${T.cert!==false?'checked':''}><span><b>תעודה אוטומטית במייל</b><small>נשלחת לרוכש מיד כשהתשלום אושר, וגם ניתנת להדפסה</small></span></label>
   <label class="tg"><input type="checkbox" data-s="torah.parasha" ${T.parasha?'checked':''}><span><b>בחירת פרשה</b><small>הרוכש בוחר באיזו פרשה תהיה האות שלו — מופיע בתעודה</small></span></label>
  </div>
@@ -2686,11 +2687,11 @@ const mtrRow=m=>`<div class="mtr"><input data-m="name" value="${esc(m.name)}" pl
 function addLevel(){$('#levels').insertAdjacentHTML('beforeend',lvlRow({name:'',amount:'',descr:''}))}
 function addMatcher(){$('#matchers').insertAdjacentHTML('beforeend',mtrRow({name:'',logo:''}))}
 pages.c_basic=()=>pages.c_edit('basic');pages.c_design=()=>pages.c_edit('design');pages.c_levels=()=>pages.c_edit('levels');pages.c_settings=()=>pages.c_edit('settings');pages.c_langs=()=>pages.c_edit('langs');
-function torDemo(){const col=/^#[0-9a-f]{6}$/i.test(C.color||'')?C.color:'#2148d8',on=$('[data-s="torah.on"]'),prev=document.activeElement;$('#tdOv')?.remove();
- document.body.insertAdjacentHTML('beforeend',`<div id="tdOv" role="dialog" aria-modal="true" aria-label="הדגמה: הספר החי"><div class="tdBar"><b>הדגמה: הספר החי</b><small class="muted">נסו לכתוב שם. שום דבר לא נשמר ושום תשלום לא מתבצע.</small><span class="grow"></span>${on&&!on.checked?'<button class="b p" type="button" id="tdOn">הפעלת מכירת אותיות</button>':''}<button class="b" type="button" id="tdX">סגירה</button></div><iframe src="/torah-demo.html?c=${encodeURIComponent(col)}" title="הדגמה של הספר החי"></iframe></div>`);
+function torDemo(){const col=/^#[0-9a-f]{6}$/i.test(C.color||'')?C.color:'#2148d8',on=$('[data-s="torah.on"]'),bk=$('[data-s="torah.book"]'),prev=document.activeElement;$('#tdOv')?.remove();
+ document.body.insertAdjacentHTML('beforeend',`<div id="tdOv" role="dialog" aria-modal="true" aria-label="הדגמה: הספר החי"><div class="tdBar"><b>הדגמה: הספר החי</b><small class="muted">נסו לכתוב שם. שום דבר לא נשמר ושום תשלום לא מתבצע.</small><span class="grow"></span>${on&&!(on.checked&&bk&&bk.checked)?'<button class="b p" type="button" id="tdOn">הפעלת הספר החי</button>':''}<button class="b" type="button" id="tdX">סגירה</button></div><iframe src="/torah-demo.html?c=${encodeURIComponent(col)}" title="הדגמה של הספר החי"></iframe></div>`);
  const ov=$('#tdOv'),close=()=>{ov.remove();document.removeEventListener('keydown',esc_);prev?.focus?.()},esc_=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',esc_);
  $('#tdX').onclick=close;$('#tdX').focus();
- const b=$('#tdOn');if(b)b.onclick=()=>{on.checked=true;on.dispatchEvent(new Event('change',{bubbles:true}));close();$('#torBox')?.scrollIntoView({behavior:'smooth',block:'center'});toast('מכירת האותיות סומנה. לחצו "שמירה" כדי להפעיל')}}
+ const b=$('#tdOn');if(b)b.onclick=()=>{for(const x of [on,bk])if(x&&!x.checked){x.checked=true;x.dispatchEvent(new Event('change',{bubbles:true}))}close();(bk||$('#torBox'))?.scrollIntoView({behavior:'smooth',block:'center'});toast('הספר החי סומן. לחצו "שמירה" כדי להפעיל')}}
 async function torahLevels(){if(!confirm('ייווצרו כפתורי מכירה — אות, תיבה, פסוק, פרשה, עמוד ויריעה — עם המלאי של הספר. כפתורי התרומה הקיימים נשארים כמו שהם. להמשיך?'))return;
  await saveCamp();const r=await api(`/campaigns/${C.id}/torah/levels`,{method:'POST',body:{keep:true}});
  C.levels=r.levels;toast('נוצרו '+r.levels.length+' כפתורי מכירה');location.hash=`#/c/${C.id}/levels`}
