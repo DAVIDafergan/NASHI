@@ -171,6 +171,11 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   emit(c.id, 'donation', { donation: publicDonation(nd), stats: stats(c, nd.test) }); emitTeams(c, nd.test);
   logEvent(nd.test ? 'donation.test' : 'donation.paid', { cid: c.id, msg: `${nd.name || 'ללא שם'}${nd.anonymous ? ' (אנונימי בדף)' : ''} ·₪${nd.amount}${nd.monthly ? ' (הו״ק)' : ''} · ${c.title}`, meta: { did: nd.id, provider: nd.provider } });
   if (nd.resumed_from) { db.prepare("UPDATE donations SET status='recovered' WHERE id=? AND status IN ('pending','failed')").run(nd.resumed_from); logEvent('donation.recovered', { cid: c.id, msg: `${nd.name} · ₪${nd.amount} · ${c.title}`, meta: { did: nd.id, from: nd.resumed_from } }); }
+  if (nd.parasha && nd.level_id) { try {
+    const lv = db.prepare('SELECT kind FROM levels WHERE id=?').get(nd.level_id);
+    const twin = lv && lv.kind === 'portion' && db.prepare("SELECT d.id, d.name FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.test=? AND d.status='paid' AND l.kind='portion' AND d.parasha=? AND d.id!=? ORDER BY d.id LIMIT 1").get(c.id, nd.test, nd.parasha, nd.id);
+    if (twin) { db.prepare('UPDATE donations SET note=? WHERE id=?').run(`⚠ פרשת ${nd.parasha} כבר נרכשה בתרומה #${twin.id} (${twin.name || ''}). צרו קשר עם התורם כדי לבחור פרשה אחרת או להחזיר את התרומה.`.slice(0, 300), nd.id); logEvent('torah.conflict', { level: 'warn', cid: c.id, msg: `פרשת ${nd.parasha} נרכשה פעמיים (#${twin.id}, #${nd.id}) · ${c.title}`, meta: { did: nd.id } }); }
+  } catch { } }
   thankMail(c, nd).catch(() => { });
   thankSms(c, nd).catch(() => { });
   ownerNotify(c, nd).catch(e => console.error('ownerNotify', e.message));
@@ -326,6 +331,11 @@ const isTest = c => c.status !== 'live' && c.status !== 'ended';
 // a campaign is over when it was marked ended, or when a live campaign's end time (Israel time) has passed
 const isEnded = c => { if (c.status === 'ended') return true; if (c.status !== 'live' || !c.end_at) return false; const u = ilToUtc(c.end_at); return !!u && Date.parse(u.replace(' ', 'T') + 'Z') <= Date.now(); };
 // payment methods offered on the public page: main provider ("card") + optional app links (bit / paybox)
+// what the campaign's processor can actually do (test mode can do everything): standing orders, instalments, currency
+const provOf = c => { const p = PV_(c.provider); const type = isTest(c) ? 'test' : (p.type || 'test'); return { p, type, P: providers[type] }; };
+const monthlyOff = c => { if (isTest(c)) return false; const { p, P } = provOf(c); return !P || !!P.noMonthly || (P.monthlyOk ? !P.monthlyOk(p) : false); };
+const instOff = c => !isTest(c) && !!provOf(c).P?.noInstallments;
+const currencyOff = c => !isTest(c) && !!provOf(c).P?.ilsOnly && (c.currency || 'ILS') !== 'ILS';
 function payMethods(c) {
   const p = PV_(c.provider); const mainType = isTest(c) ? 'test' : (p.type || 'test'); const out = [{ k: 'card' }];
   const can = providers[mainType]?.wallets || []; const on = p.wallets || {};
@@ -1401,7 +1411,7 @@ app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const
   if (d) { try { db.prepare('INSERT INTO donations_trash(donation_id,campaign_id,by_user,row) VALUES(?,?,?,?)').run(d.id, req.c.id, req.user.id, JSON.stringify(d)); } catch (e) { console.error('donation trash', e.message); } console.log('donation deleted', d.id, JSON.stringify({ campaign: req.c.id, status: d.status, amount: d.amount, monthly: d.monthly, months: d.installments, provider: d.provider, ref: d.ref || '', note: String(d.note || '').slice(0, 160), by: req.user.id })); }
   db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
-app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, unverified: ['tranzila', 'morning'].includes(k) }))));
+app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
 
 // ---------- superadmin ----------
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
@@ -1644,8 +1654,8 @@ app.get('/api/c/:slug', (req, res) => {
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr,group_id FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   const ts = teamStats(c, test);
   res.json({
-    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: !isTest(c) && !!providers[PV_(c.provider).type || 'test']?.noMonthly, org: orgOf(c) },
-    levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id),
+    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
+    levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id).filter(l => !(l.monthly && monthlyOff(c))),
     torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
     teams: ts, groups: groupStats(c, test, ts), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
     stats: stats(c, test),
@@ -1718,25 +1728,30 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
     if (takenParashot(c, isTest(c)).includes(parasha)) return bad(res, `פרשת ${parasha} כבר נתפסה — נא לבחור פרשה אחרת`);
   }
   if (level && level.stock > 0) {
-    const used = db.prepare("SELECT COALESCE(SUM(COALESCE(qty,1)),0) n FROM donations WHERE level_id=? AND status='paid' AND test=?").get(level.id, isTest(c) ? 1 : 0).n;
+    // units are counted when paid, and also held for 20 minutes by a gift that is in the middle of being paid, so the
+    // last units are never sold twice (the donor's own earlier attempt, which this one resumes, holds nothing)
+    const T = isTest(c) ? 1 : 0, own = String(b.resume || '');
+    const used = db.prepare("SELECT COALESCE(SUM(COALESCE(qty,1)),0) n FROM donations WHERE level_id=? AND status='paid' AND test=?").get(level.id, T).n;
+    const held = db.prepare("SELECT COALESCE(SUM(COALESCE(qty,1)),0) n FROM donations WHERE level_id=? AND status='pending' AND test=? AND created > datetime('now','-20 minutes') AND token!=?").get(level.id, T, own).n;
     const free = level.stock - used;
     if (free <= 0) return bad(res, 'הרמה הזו אזלה');
-    if (qty > free) return bad(res, free === 1 ? 'נותרה יחידה אחת בלבד ברמה הזו' : `נותרו ${free} יחידות בלבד ברמה הזו`);
+    if (qty > free - held) return bad(res, free - held <= 0 ? 'היחידות האחרונות שמורות כרגע לתורמים שבאמצע תשלום. נסו שוב בעוד כמה דקות.' : free - held === 1 ? 'נותרה יחידה אחת בלבד ברמה הזו' : `נותרו ${free - held} יחידות בלבד ברמה הזו`);
   }
   if (level && !level.monthly && amount < level.amount) return bad(res, `הסכום ברמה הזו הוא לפחות ₪${level.amount}`);
+  if (currencyOff(c)) return bad(res, 'ספק הסליקה של הקמפיין גובה בשקלים בלבד – פנו לעמותה');
   const team = b.team_id ? db.prepare('SELECT id FROM teams WHERE id=? AND campaign_id=?').get(b.team_id, c.id) : null;
   const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay'].includes(b.method) ? b.method : 'card';
   const type = isTest(c) ? 'test' : (prov.type || 'test'); const cfg = prov;
   if (!isTest(c) && type === 'test') return bad(res, 'התרומות בקמפיין זה סגורות');
   const P = providers[type]; if (!P) return bad(res, 'ספק סליקה לא מוגדר');
-  let inst = Math.min(Math.max(1, +b.installments || 1), (s.installments === undefined || s.installments === '' ? 12 : +s.installments) || 1);
+  let inst = instOff(c) ? 1 : Math.min(Math.max(1, +b.installments || 1), (s.installments === undefined || s.installments === '' ? 12 : +s.installments) || 1);
   // monthly quick button: the donor pledges amount × months; the processor charges `amount` every month for `months` months
   let finalAmount = amount, isMonthly = !!(b.monthly || (level && level.monthly)) && s.allowMonthly !== false;
-  if (level && level.kind && qty > 1 && !level.monthly) finalAmount = level.amount * qty;   // three letters at ₪36 are ₪108
+  if (level && level.kind && qty > 1 && !level.monthly) finalAmount = Math.max(amount, level.amount * qty);   // three letters at ₪36 are ₪108 (+ the fee, if the donor covers it)
   if (level && level.monthly) { inst = Math.max(1, +level.months || 12); finalAmount = level.amount * inst; isMonthly = true; }
   else if (isMonthly) { inst = Math.min(Math.max(1, +b.months || 12), 120); finalAmount = amount * inst; }
   if (finalAmount > 20000000) return bad(res, 'סכום גבוה מדי');
-  if (isMonthly && !isTest(c) && providers[PV_(c.provider).type || 'test']?.noMonthly) return bad(res, 'הוראת קבע עדיין לא נתמכת בספק הסליקה של הקמפיין – אפשר לתרום חד-פעמי או בתשלומים');
+  if (isMonthly && monthlyOff(c)) return bad(res, 'הוראת קבע עדיין לא נתמכת בספק הסליקה של הקמפיין – אפשר לתרום חד-פעמי או בתשלומים');
   const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND status IN ('pending','failed')").get(String(b.resume), c.id) : null;
   const token = crypto.randomBytes(16).toString('hex');
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }

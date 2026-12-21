@@ -897,7 +897,7 @@ async function load(){
   if(s.allowJoin!==false&&!c.ended){$('#teams').hidden=false;$('#joinBtn').hidden=false;$('#joinChip').hidden=false}
   if((D.groups||[]).length){$('#jGrp').innerHTML=`<option value="">${esc(T('grpNone'))}</option>`+D.groups.slice().sort((a,b)=>(a.pos||0)-(b.pos||0)||a.id-b.id).map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');$('#jGrpW').hidden=false}
   if(D.teams.length){$('#teams').hidden=false;$('#navTeams').hidden=false;$('#teamsChip').hidden=false;$('#teamSelWrap').hidden=false;$('#fTeam').innerHTML=`<option value="">${T('none')}</option>`+D.teams.map(t=>`<option value="${t.id}" ${D.team&&D.team.id===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
-  const maxI=(s.installments===undefined||s.installments===''?12:+s.installments)||1;if(maxI>1){$('#instWrap').hidden=false;$('#fInst').innerHTML=Array.from({length:maxI},(_,i)=>`<option value="${i+1}">${i+1===1?T('onePay'):i+1+' '+T('pays')}</option>`).join('');$('#fInst').value=String(Math.min(maxI,3))}
+  const maxI=c.noInst?1:(s.installments===undefined||s.installments===''?12:+s.installments)||1;if(maxI>1){$('#instWrap').hidden=false;$('#fInst').innerHTML=Array.from({length:maxI},(_,i)=>`<option value="${i+1}">${i+1===1?T('onePay'):i+1+' '+T('pays')}</option>`).join('');$('#fInst').value=String(Math.min(maxI,3))}
   $('#monthlyWrap').hidden=s.allowMonthly===false||!!c.noMonthly;$('#anonWrap').hidden=s.allowAnon===false;dzInit(s,c);
   const url=location.origin+location.pathname;$('#shWa').href=$('#shWa2').href=$('#shWaTop').href=`https://wa.me/?text=${encodeURIComponent(c.title+'\n'+url)}`;if(s.s46)$('#s46').hidden=false;
   $('#shCopy').onclick=$('#shCopy2').onclick=e=>{e.preventDefault();navigator.clipboard?.writeText(url);toast(T('copied'))};if(navigator.share)['#shWa','#shWa2','#shWaTop'].forEach(q=>{const a=$(q);if(a)a.onclick=e=>{e.preventDefault();navigator.share({title:c.title,text:c.subtitle||c.title,url:location.href}).catch(()=>{})}});
@@ -990,7 +990,7 @@ function dzSync(){const mon=DZ.type==='monthly';
   $('#dzMonSum').innerHTML=mon&&sel>0?T('monSumT',{a:'<bdi>'+cur+fmt(sel)+'</bdi>',m:DZ.months,t:'<b><bdi>'+cur+fmt(sel*DZ.months)+'</bdi></b>'}):'';
   const f=dzFeeAmt()||Math.max(1,Math.round((sel||100)*DZ.pct/100));$('#dzFee').hidden=!(DZ.pct>0)||!!selLevel;$('#dzFeeT').textContent=T(mon?'dzFeeM':'dzFee',{a:cur+fmt(f)});
   try{monSum()}catch{}}
-function dzInit(s,c){DZ.maxI=(s.installments===undefined||s.installments===''?12:+s.installments)||1;DZ.mon=!(s.allowMonthly===false||c.noMonthly);DZ.pct=s.feeCover?Math.min(10,Math.max(0,+s.feePct||2.5)):0;
+function dzInit(s,c){DZ.maxI=c.noInst?1:(s.installments===undefined||s.installments===''?12:+s.installments)||1;DZ.mon=!(s.allowMonthly===false||c.noMonthly);DZ.pct=s.feeCover?Math.min(10,Math.max(0,+s.feePct||2.5)):0;
   $('#dzType').hidden=!DZ.mon;$('#dzInstSel').innerHTML=Array.from({length:DZ.maxI},(_,i)=>`<option value="${i+1}">${i+1===1?T('onePay'):i+1+' '+T('pays')}</option>`).join('');
   $$('#dzType button').forEach(b=>b.onclick=()=>{DZ.type=b.dataset.v;dzSync();eq()});
   $('#dzInstSel').onchange=e=>{DZ.inst=+e.target.value||1;dzSync()};$('#dzMonSel').onchange=e=>{DZ.months=+e.target.value||12;dzSync()};$('#fFee').onchange=e=>{DZ.fee=e.target.checked;dzSync()};
