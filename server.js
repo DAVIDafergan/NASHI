@@ -354,7 +354,12 @@ function payMethods(c) {
   // (in test mode a Bit gift is simulated like any other)
   const p = PV_(c.provider); const mainType = p.type || 'test'; const out = [{ k: 'card' }];
   const can = providers[mainType]?.wallets || []; const on = p.wallets || {};
-  for (const k of can) if (on[k]) out.push({ k });
+  for (const k of can) {
+    if (!on[k]) continue;
+    // Bit at Nedarim: not offered when Nedarim told us it is closed for this institution
+    if (mainType === 'nedarim' && k === 'bit') { const h = NED_MOSAD.get(String(p.mosadId || '').replace(/\D/g, '')); if (h && h.v && (!h.v.ok || !h.v.bit)) continue; }
+    out.push({ k });
+  }
   return out;
 }
 
@@ -1833,7 +1838,49 @@ app.get('/api/public/campaigns', (_, res) => {
   res.json([...on, ...off, ...demo].map(({ c, st }) => { const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
 });
 const HK_KICK = new Map();
+// Which payment methods a Nedarim institution has open (Nedarim's public GetMosad, the same call their payment page makes).
+// Asked rarely by their rules, so each answer is kept for 6 hours.
+const NED_MOSAD = new Map();
+async function nedMosad(mosadId) {
+  const id = String(mosadId || '').replace(/\D/g, ''); if (!id) return null;
+  const hit = NED_MOSAD.get(id); if (hit && Date.now() - hit.at < 6 * 3600e3) return hit.v;
+  const body = await new Promise((ok, no) => { const q = https.get(`https://www.matara.pro/nedarimplus/online/Files/Manage.aspx?Action=GetMosad&MosadId=${id}`, rs => { let t = ''; rs.on('data', c => t += c); rs.on('end', () => ok(t)); }); q.on('error', no); q.setTimeout(8000, () => q.destroy(new Error('timeout'))); });
+  let j = null; try { j = JSON.parse(body); } catch { }
+  const v = !j || j.Status ? { ok: false, msg: String(j ? j.Status : body).replace(/<[^>]*>/g, ' ').trim().slice(0, 160) } : { ok: true, name: j.MosadName || '', bit: String(j.Bit || '') === '1', digital: String(j.DigitalTransfer || '') === '1' };
+  NED_MOSAD.set(id, { at: Date.now(), v }); if (NED_MOSAD.size > 2000) NED_MOSAD.clear();
+  return v;
+}
+// before a payment method is shown on the page: can we tell that it is open in the nonprofit's payment account?
+app.get('/api/campaigns/:id/wallet-check', auth, own, async (req, res) => {
+  const w = String(req.query.w || ''), p = PV_(req.c.provider), t = p.type || 'test';
+  if (t === 'nedarim' && w === 'bit') {
+    try { const m = await nedMosad(p.mosadId); if (!m) return res.json({ known: false, msg: 'חסר מספר מוסד בהגדרות הסליקה' }); if (!m.ok) return res.json({ known: true, open: false, msg: m.msg || 'המוסד לא פתוח לתשלום מקוון בנדרים' }); return res.json({ known: true, open: m.bit, name: m.name }); }
+    catch (e) { return res.json({ known: false, msg: 'לא הצלחנו לבדוק מול נדרים כרגע: ' + e.message }); }
+  }
+  res.json({ known: false });
+});
+// A Bit request through Nedarim: while the donor's page waits, ask Nedarim whether they approved it in the app (at most every
+// 8 seconds per gift), in case Nedarim's own notice is slow or lost. As with every Nedarim charge, it is counted only after it is
+// read back from Nedarim's history with the API password.
+const BIT_POLL = new Map();
+async function nedBitPoll(d) {
+  const now = Date.now(); if (now - (BIT_POLL.get(d.id) || 0) < 8000) return; BIT_POLL.set(d.id, now);
+  if (BIT_POLL.size > 5000) BIT_POLL.clear();
+  const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (!c) return; const cfg = PV_(c.provider);
+  try {
+    const r = await providers.nedarim.checkBit({ cfg, preId: String(d.ref).replace(/^BIT/, '') });
+    if (r.refused) { db.prepare("UPDATE donations SET status='failed', note=? WHERE id=? AND status='pending'").run('ביט: התשלום לא אושר באפליקציה', d.id); return; }
+    if (!r.paid || !r.transactionId || !cfg.apiPassword) return;
+    if (db.prepare('SELECT status FROM donations WHERE id=?').get(d.id)?.status === 'paid') return;
+    const v = await providers.nedarim.verify({ cfg, transactionId: r.transactionId });
+    if (!v.found) return;
+    if (Math.abs(v.amount - d.amount) > 1) { db.prepare('UPDATE donations SET note=? WHERE id=?').run(`⚠ ביט: הסכום בנדרים (${v.amount}) שונה מהבקשה (${d.amount}) – לא נספר.`, d.id); return; }
+    markPaid(d.id, { ref: r.transactionId, meta: { verified: 1, bit: true, nedarim: v.record }, amount: d.amount });
+    db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('ביט – אומת מול נדרים ✓', d.id);
+  } catch (e) { console.log('nedarim bit poll', d.id, e.message); }
+}
 app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug, c.title, c.settings FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return bad(res, 'not found', 404);
+  if (d.status === 'pending' && d.provider === 'nedarim' && !d.test && /^BIT\d+/.test(String(d.ref || ''))) nedBitPoll(d);
   // the donor's page is waiting on a standing order: look it up at Nedarim right away (at most once in 20 seconds per campaign)
   if (d.status === 'pending' && d.monthly && d.provider === 'nedarim' && !d.test) { const now = Date.now(); if (now - (HK_KICK.get(d.campaign_id) || 0) > 60000) { HK_KICK.set(d.campaign_id, now); const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (c) reconcileNedarim(c).catch(e => console.error('reconcile (kick)', c.id, e.message)); } }
  // a paid gift that is written in the book: where, so the thank-you can show the donor their letters
@@ -2208,7 +2255,7 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   // The institution Webhook ("transaction updates" / "standing order set up") has no Status field at all: it is sent on success only,
   // and it carries Param1/Param2 of charges that started on our pages. A notice without Status is therefore a success when it names
   // a transaction or a standing order - never a refusal (refusals always say Status: Error).
-  if (b.Status === undefined && b.status === undefined) r.paid = !!(String(b.TransactionId || '').trim() || String(b.KevaId || '').trim());
+  if (b.Status === undefined && b.status === undefined) r.paid = !!(String(b.TransactionId || '').trim() || String(b.KevaId || '').trim() || (r.bit && String(b.ID || b.Id || '').trim()));
   // what arrived, without personal or card details, so a callback that is not counted can be explained afterwards
   const seen = { keys: Object.keys(b).slice(0, 40), Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Tashloumim: b.Tashloumim, PaymentType: b.PaymentType || b.TransactionType, Mosad: b.Mosad || b.MosadId || b.MosadNumber, Message: String(b.Message || '').slice(0, 200), ID: b.ID, NextDate: b.NextDate, Month: b.Month, hasAuth: !!String(b.AuthorisationNumber || '').trim(), hasConfirmation: !!String(b.Confirmation || '').trim(), Brand: b.CompagnyCard, ErrorCode: b.ErrorCode, BackMessage: b.BackMessage, fromNedarim: NED_IPS.has(ipOfReq(req)), via: { real: String(req.headers['x-real-ip'] || ''), ip: String(req.ip || ''), xff: String(req.headers['x-forwarded-for'] || '').slice(0, 120) }, donation: r.donationId };
   const d = r.donationId ? db.prepare('SELECT * FROM donations WHERE id=? AND token=?').get(r.donationId, String(r.token || '')) : null;
