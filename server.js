@@ -301,8 +301,12 @@ const smsState = c => orgSms(c.user_id);
 // mailing to all the organisation's donors: a monthly ceiling that comes with the subscription
 const orgMail = uid => { const cap = pricing().subMailCap; const used = db.prepare("SELECT COALESCE(SUM(n),0) n FROM msg_usage WHERE campaign_id=? AND ch='email' AND day>=date('now','start of month')").get(-uid).n; return { cap, used, left: cap ? Math.max(0, cap - used) : Infinity }; };
 const mailState = c => { const cap = pricing().mailCap, used = usedOf(c.id, 'email').n; return { cap, used, left: cap ? Math.max(0, cap - used) : Infinity }; };
-// the one way a campaign sends an SMS: allowance checked, message sent, parts counted
-async function smsFor(c, phone, text) { const u = smsUnits(text), st = smsState(c); const from = st.monthLeft >= u ? 'smsm' : st.packLeft >= u ? 'sms' : ''; if (!from) throw new Error(st.sub ? 'החבילה החודשית של המנוי נגמרה' : 'חבילת ה-SMS נגמרה'); countMsg(c.id, from, 1, u); try { await sendSms(getKV('msg').sms || {}, phone, text); } catch (e) { countMsg(c.id, from, -1, -u); throw e; } return true; }
+// the one way a campaign sends an SMS: allowance checked, message sent, parts counted.
+// Every SMS carries a way to stop them (the law asks it of advertising, and we do it for all), and nobody who asked to stop gets one.
+async function smsFor(c, phone, text) {
+  if (optedOut(c.user_id, { phone })) return false;
+  if (!/להסרה/.test(text)) text = `${String(text).trimEnd()}\nלהסרה: ${unsubUrl(c.user_id, { phone })}`;
+  const u = smsUnits(text), st = smsState(c); const from = st.monthLeft >= u ? 'smsm' : st.packLeft >= u ? 'sms' : ''; if (!from) throw new Error(st.sub ? 'החבילה החודשית של המנוי נגמרה' : 'חבילת ה-SMS נגמרה'); countMsg(c.id, from, 1, u); try { await sendSms(getKV('msg').sms || {}, phone, text); } catch (e) { countMsg(c.id, from, -1, -u); throw e; } return true; }
 const mailFor = async (c, opts) => { const o = await mail.send(opts); if (o && o.ok) countMsg(c.id, 'email', 1, 1); return o; };
 // ---- what a donor gets by itself after a donation: the campaign chooses mail and/or SMS ----
 const AUTO_SMS0 = '{name}, תודה רבה! תרומתך בסך {amount} ל{campaign} התקבלה.';
