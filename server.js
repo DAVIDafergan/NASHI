@@ -1156,7 +1156,15 @@ const subOn = uid => { try { const u = db.prepare('SELECT plan_until FROM users 
 const chAllowed = (c, ch) => { const m = J(c.settings).msg || {}; return ch === 'email' ? m.email !== false : (!!m[ch] || (ch === 'sms' && m.sms !== false && orgSms(c.user_id).open)); };
 const chReady = ch => ch === 'email' ? mail.enabled() : !!((getKV('msg')[ch] || {}).type);
 const chOn = (c, ch) => chAllowed(c, ch) && chReady(ch);
-const provFp = cfg => { const o = { ...(cfg || {}) }; delete o._hasSecret; return crypto.createHash('sha256').update(JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]))).digest('hex').slice(0, 24); };
+// The approval is of the account money goes to: the provider and the fields that name the account.
+// Passwords, keys, payment methods and other settings can be edited without a new approval.
+// (per provider: nedarim mosadId · Grow pageCode/userId/recurringPageCode · SUMIT companyId · PayPal clientId · Cardcom/Tranzila/Pelecard terminal
+//  · PayPlus apiKey/pageUid · HYP masof · iCredit token · PayMe sellerId · Z-Credit key · Morning apiId/pluginId · Kesher pageId/userName · link url)
+const PROV_ACCT_KEYS = ['mosadId', 'pageCode', 'userId', 'recurringPageCode', 'companyId', 'clientId', 'terminal', 'user', 'apiKey', 'pageUid', 'masof', 'token', 'sellerId', 'key', 'apiId', 'pluginId', 'pageId', 'userName', 'url', 'sandbox'];
+const provFp = cfg => { const o = cfg || {}; const a = [['type', o.type || '']]; for (const k of PROV_ACCT_KEYS) if (o[k] != null && o[k] !== false && String(o[k]).trim() !== '') a.push([k, String(o[k]).trim()]); return crypto.createHash('sha256').update(JSON.stringify(a)).digest('hex').slice(0, 24); };
+// the fingerprint used to cover every field; approvals given that way are carried over once
+const provFpOld = cfg => { const o = { ...(cfg || {}) }; delete o._hasSecret; return crypto.createHash('sha256').update(JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]]))).digest('hex').slice(0, 24); };
+try { const up = db.prepare('UPDATE campaigns SET settings=? WHERE id=?'); let n = 0; for (const r of db.prepare("SELECT id,provider,settings FROM campaigns WHERE settings LIKE '%providerOk%'").all()) { const st = J(r.settings), cfg = PV_(r.provider); if (st.providerOk && st.providerOk === provFpOld(cfg) && st.providerOk !== provFp(cfg)) { st.providerOk = provFp(cfg); if (st.providerReview && st.providerReview.status === 'approved') st.providerReview.fp = st.providerOk; up.run(JSON.stringify(st), r.id); n++; } } if (n) console.log('provider approvals carried over:', n); } catch (e) { console.error('approval carry-over', e.message); }
 // only API-verified processors: no external/manual-confirmation payment page (cash is added by the NGO from the dashboard)
 const NO_MANUAL = ['link'];
 const PROV_ID_KEYS = ['companyId', 'mosadId', 'apiValid', 'pageCode', 'userId', 'terminal', 'terminalName', 'clientId', 'email', 'url', 'link', 'phone', 'businessId'];
@@ -1171,7 +1179,10 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
   if (b.provider && typeof b.provider === 'object') { for (const k of Object.keys(b.provider)) if (isMasked(b.provider[k])) delete b.provider[k]; }
   if (b.provider && req.user.role !== 'admin') {
     const cur = PV_(c.provider), next = { ...cur, ...b.provider };
-    if (provFp(next) !== provFp(cur) && next.type !== 'test') {
+    if (provFp(next) !== provFp(cur) && next.type !== 'test' && provFp(next) === J(c.settings).providerOk) {
+      // back to the account that was already approved: no new approval
+      const st = J(c.settings); b.settings = { ...(b.settings || {}), providerReview: { ...(st.providerReview || {}), fp: provFp(next), status: 'approved' } };
+    } else if (provFp(next) !== provFp(cur) && next.type !== 'test') {
       if (c.status === 'live') return bad(res, 'מטעמי אבטחה אי אפשר לשנות פרטי סליקה בקמפיין שבאוויר. פנו אלינו ונעדכן יחד.');
       ev(req, 'provider.change', { level: 'warn', cid: c.id, msg: `${c.title}: ${provSummary(next)}` });
       const st = J(c.settings); st.providerReview = { fp: provFp(next), status: 'pending', at: new Date().toISOString() }; b.settings = { ...(b.settings || {}), providerReview: st.providerReview };
@@ -1885,7 +1896,7 @@ app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slu
   if (d.status === 'pending' && d.monthly && d.provider === 'nedarim' && !d.test) { const now = Date.now(); if (now - (HK_KICK.get(d.campaign_id) || 0) > 60000) { HK_KICK.set(d.campaign_id, now); const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (c) reconcileNedarim(c).catch(e => console.error('reconcile (kick)', c.id, e.message)); } }
  // a paid gift that is written in the book: where, so the thank-you can show the donor their letters
  let book = null; if (d.status === 'paid' && (J(d.settings).torah || {}).on && (J(d.settings).torah || {}).book === true) { try { const ms = db.prepare('SELECT pos,len FROM torah_marks WHERE donation_id=? AND len>0 ORDER BY id').all(d.id); if (ms.length) book = { marks: ms.map(m => [m.pos, m.len]), tname: d.tname || '', places: TB.placesOf(d.id, 6) }; } catch { } }
- res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider, book }); });
+ res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider, bit: /^BIT\d+/.test(String(d.ref || '')), book }); });
 
 // ---------- WhatsApp ambassador network ----------
 // every donor is invited (WhatsApp + thank-you screen) to become an ambassador with one tap;
@@ -1983,7 +1994,11 @@ app.post('/pay/test/:token', (req, res) => {
   if (req.body?.result === 'fail') { db.prepare("UPDATE donations SET status='failed' WHERE id=?").run(d.id); return res.json({ ok: false }); }
   markPaid(d.id, { ref: 'TEST-' + d.id, meta: { simulated: true } }); res.json({ ok: true });
 });
-app.get('/pay/return/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return res.redirect('/'); if (d.status === 'pending' && d.provider === 'link') { /* manual providers: keep pending, owner confirms */ } res.redirect(`/c/${d.slug}?thanks=${d.token}`); });
+app.get('/pay/return/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return res.redirect('/'); if (d.status === 'pending' && d.provider === 'link') { /* manual providers: keep pending, owner confirms */ }
+  // Bit through Nedarim sends the donor back here either way; the page shows "declined" or waits for the check with Nedarim
+  const bit = d.provider === 'nedarim' && /^BIT\d+/.test(String(d.ref || ''));
+  if (bit && d.status === 'pending') { BIT_POLL.delete(d.id); nedBitPoll(d); }
+  res.redirect(`/c/${d.slug}?thanks=${d.token}${bit && req.query.r === 'fail' && d.status !== 'paid' ? '&pay=fail' : ''}`); });
 // ---------- generic hosted-page processors (lib/gateways.js) ----------
 async function gwSettle(d, c, input, raw = '') {
   const cfg = PV_(c.provider); const P = providers[cfg.type]; if (!P?.gateway || P !== providers[d.provider] || d.status === 'paid') return d.status === 'paid';

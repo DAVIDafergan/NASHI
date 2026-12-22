@@ -305,6 +305,7 @@ html[data-theme=dark] .dn .tg{background:var(--soft);color:#c4b5ff}
 .thx p{color:var(--mut);margin:10px 0 20px}
 .thx .btn{width:100%;margin-top:8px}
 #paypal-btn{margin-top:14px}
+#stepThx.bitw .okd,#stepThx.bitf .okd,#stepThx.bitw #thxWa,#stepThx.bitf #thxWa,#stepThx.bitw #lbThx,#stepThx.bitf #lbThx{display:none}#stepThx.bitf #thxH{color:#b91c1c}.bitspin{display:block;width:34px;height:34px;margin:16px auto 0;border-radius:50%;border:3px solid #e5e7eb;border-top-color:#2563eb;animation:bitsp 0.9s linear infinite}@keyframes bitsp{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.bitspin{animation-duration:3s}}
 .secure{font-size:12px;color:var(--mut);text-align:center;margin-top:12px}
 footer{text-align:center;padding:40px 16px calc(30px + 70px);color:var(--mut);font-size:13px}
 footer a{color:var(--v);font-weight:700}
@@ -1300,7 +1301,15 @@ let FBP=false;function fbInit(){const id=(D.campaign.settings||{}).fbPixel;if(!i
   !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
   fbq('init',id);fbq('track','PageView');FBP=true}
 function fbT(ev,data,opt){if(FBP&&window.fbq)try{fbq('track',ev,data||{},opt||{})}catch{}}
-async function showThanks(token){const d=await fetch('/api/d/'+token).then(r=>r.ok?r.json():null);if(!d)return;showStep(3);{const k=$('#okd');if(k){k.classList.remove('go');void k.getBoundingClientRect();k.classList.add('go')}}
+function bitBack(token,d,fail){const HE=(document.documentElement.lang||'he').slice(0,2)==='he';showStep(3);const S=$('#stepThx');S.classList.remove('bitw','bitf');S.classList.add(fail?'bitf':'bitw');$('#thxAmb').hidden=true;$('#thxAmbOk').hidden=true;
+  $('#thxH').textContent=fail?(HE?'התשלום בביט לא אושר':'The Bit payment was not approved'):(HE?'מאמתים את התשלום בביט…':'Confirming your Bit payment…');
+  $('#thxP').innerHTML=fail?(HE?'לא בוצע חיוב. אפשר לנסות שוב בביט, או לתרום בכרטיס אשראי.':'Nothing was charged. You can try Bit again or give by card.')+`<button class="btn" id="bitAgain" style="margin-top:14px">${HE?'לנסות שוב':'Try again'}</button>`:(HE?'זה לוקח כמה שניות. אין צורך לרענן את הדף.':'This takes a few seconds. No need to refresh.')+'<span class="bitspin" aria-hidden="true"></span>';
+  const ag=$('#bitAgain');if(ag)ag.onclick=()=>{history.replaceState(null,'',location.pathname);try{go0()}catch{}};
+  if(fail)return;clearTimeout(window._bitT);let n=0;const tick=async()=>{const x=await fetch('/api/d/'+token).then(r=>r.json()).catch(()=>({}));if(x.status==='paid')return showThanks(token);if(x.status==='failed')return bitBack(token,x,true);if(++n<80)window._bitT=setTimeout(tick,2500);else{$('#thxH').textContent=HE?'התשלום עדיין בבדיקה':'Still checking the payment';$('#thxP').textContent=HE?'אם אישרתם בביט, התרומה תיספר ותקבלו אישור. אפשר לסגור את הדף.':'If you approved in Bit, your gift will be counted and you will get a receipt. You can close this page.'}};window._bitT=setTimeout(tick,2000)}
+async function showThanks(token){const d=await fetch('/api/d/'+token).then(r=>r.ok?r.json():null);if(!d)return;
+  // Bit: back from the Bit app. Declined → say so; approved → wait for the check with the payment company, then thank
+  if(d.bit&&d.status!=='paid'){const fail=d.status==='failed'||new URLSearchParams(location.search).get('pay')==='fail';return bitBack(token,d,fail)}
+  $('#stepThx').classList.remove('bitw','bitf');showStep(3);{const k=$('#okd');if(k){k.classList.remove('go');void k.getBoundingClientRect();k.classList.add('go')}}
   const pending=d.status!=='paid';if(!pending){let k='fbp_'+d.id,seen=false;try{seen=sessionStorage.getItem(k);sessionStorage.setItem(k,1)}catch{}if(!seen)fbT('Purchase',{value:+d.amount,currency:d.currency||'ILS',content_name:D.campaign.title,content_type:'donation'},{eventID:'don_'+d.id})}if(!pending&&D.campaign.settings.confetti!==false){confetti();hearts(8)}$('#thxH').textContent=pending?T('received'):T('thanksName',{n:d.name.split(' ')[0]});$('#thxP').textContent=pending?T('pendingTxt'):(d.thanks||'')+(d.test?T('testTag'):'');lbThanks(pending?null:d);
   const url=location.origin+location.pathname;$('#thxWa').href=`https://wa.me/?text=${encodeURIComponent(T('donated',{t:d.title})+' '+url)}`;
   const cs=D.campaign;const canAmb=!pending&&cs.settings.allowJoin!==false&&!cs.ended&&cs.settings.waFlow!==false;$('#thxAmb').hidden=!canAmb;$('#thxAmbOk').hidden=true;
