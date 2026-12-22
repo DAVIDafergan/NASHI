@@ -1723,8 +1723,21 @@ app.get('/api/c/:slug/torah/book', limit(300, 60000), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(TB.view(c, test, +req.query.from || 0, +req.query.to || 0));
 });
+// Before launch the nonprofit's own people (and we) can give a real gift through the payment account they connected,
+// to see money arrive before the campaign goes live. Only once the account passed our check that it is the nonprofit's
+// own; everyone else keeps getting the test mode until the campaign is live.
+const realTry = (req, c) => {
+  const u = user(req); if (!u || !(u.role === 'admin' || u.oid === c.user_id)) return false;
+  const p = PV_(c.provider), t = p.type || 'test';
+  if (t === 'test' || NO_MANUAL.includes(t) || !providers[t]) return false;
+  if (t === 'nedarim' && !p.apiPassword) return false;
+  return J(c.settings).providerOk === provFp(p);
+};
+app.get('/api/c/:slug/realtry', (req, res) => { const c = getC(req.params.slug); res.json({ on: !!(c && isTest(c) && !isEnded(c) && realTry(req, c)) }); });
 app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
-  const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404);
+  const c0 = getC(req.params.slug); if (!c0) return bad(res, 'not found', 404);
+  // a real gift before launch is handled exactly as one in a live campaign
+  const c = isTest(c0) && realTry(req, c0) ? { ...c0, status: 'live' } : c0;
   if (isEnded(c)) return bad(res, 'הקמפיין הסתיים – תודה לכל מי שתרם!');
   const s = J(c.settings); const b = req.body || {};
   if (s.adminPaused) return bad(res, 'התרומות בקמפיין מושהות זמנית');
