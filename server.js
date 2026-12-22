@@ -340,7 +340,17 @@ function groupStats(c, test, ts) {
     .sort((a, b) => b.total - a.total || a.pos - b.pos || a.id - b.id);
 }
 const groupIdIn = (c, v) => { const g = +v || 0; return g && db.prepare('SELECT 1 FROM team_groups WHERE id=? AND campaign_id=?').get(g, c.id) ? g : null; };
-const isTest = c => c.status !== 'live' && c.status !== 'ended';
+// A campaign takes real gifts once its payment account is connected and we checked that the account is the nonprofit's
+// own - even before it is live (the page then only says it is not live yet). Until then its gifts are simulated.
+const realReady = c => {
+  try {
+    const p = PV_(c.provider), t = p.type || 'test';
+    if (t === 'test' || NO_MANUAL.includes(t) || !providers[t]) return false;
+    if (t === 'nedarim' && !p.apiPassword) return false;
+    return J(c.settings).providerOk === provFp(p);
+  } catch { return false; }
+};
+const isTest = c => c.status !== 'live' && c.status !== 'ended' && !realReady(c);
 // a campaign is over when it was marked ended, or when a live campaign's end time (Israel time) has passed
 const isEnded = c => { if (c.status === 'ended') return true; if (c.status !== 'live' || !c.end_at) return false; const u = ilToUtc(c.end_at); return !!u && Date.parse(u.replace(' ', 'T') + 'Z') <= Date.now(); };
 // payment methods offered on the public page: main provider ("card") + optional app links (bit / paybox)
@@ -1667,7 +1677,7 @@ app.get('/api/c/:slug', (req, res) => {
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr,group_id FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   const ts = teamStats(c, test);
   res.json({
-    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
+    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, prelaunch: !test && c.status !== 'live' && !isEnded(c), providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
     levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id).filter(l => !(l.monthly && monthlyOff(c))),
     torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
     teams: ts, groups: groupStats(c, test, ts), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
@@ -1723,21 +1733,8 @@ app.get('/api/c/:slug/torah/book', limit(300, 60000), (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(TB.view(c, test, +req.query.from || 0, +req.query.to || 0));
 });
-// Before launch the nonprofit's own people (and we) can give a real gift through the payment account they connected,
-// to see money arrive before the campaign goes live. Only once the account passed our check that it is the nonprofit's
-// own; everyone else keeps getting the test mode until the campaign is live.
-const realTry = (req, c) => {
-  const u = user(req); if (!u || !(u.role === 'admin' || u.oid === c.user_id)) return false;
-  const p = PV_(c.provider), t = p.type || 'test';
-  if (t === 'test' || NO_MANUAL.includes(t) || !providers[t]) return false;
-  if (t === 'nedarim' && !p.apiPassword) return false;
-  return J(c.settings).providerOk === provFp(p);
-};
-app.get('/api/c/:slug/realtry', (req, res) => { const c = getC(req.params.slug); res.json({ on: !!(c && isTest(c) && !isEnded(c) && realTry(req, c)) }); });
 app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
-  const c0 = getC(req.params.slug); if (!c0) return bad(res, 'not found', 404);
-  // a real gift before launch is handled exactly as one in a live campaign
-  const c = isTest(c0) && realTry(req, c0) ? { ...c0, status: 'live' } : c0;
+  const c = getC(req.params.slug); if (!c) return bad(res, 'not found', 404);
   if (isEnded(c)) return bad(res, 'הקמפיין הסתיים – תודה לכל מי שתרם!');
   const s = J(c.settings); const b = req.body || {};
   if (s.adminPaused) return bad(res, 'התרומות בקמפיין מושהות זמנית');
