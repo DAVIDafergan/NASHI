@@ -357,7 +357,7 @@ function payMethods(c) {
   for (const k of can) {
     if (!on[k]) continue;
     // Bit at Nedarim: not offered when Nedarim told us it is closed for this institution
-    if (mainType === 'nedarim' && k === 'bit') { const h = NED_MOSAD.get(String(p.mosadId || '').replace(/\D/g, '')); if (h && h.v && (!h.v.ok || !h.v.bit)) continue; }
+    if (mainType === 'nedarim' && (k === 'bit' || k === 'transfer')) { const h = NED_MOSAD.get(String(p.mosadId || '').replace(/\D/g, '')); if (h && h.v && (!h.v.ok || !(k === 'bit' ? h.v.bit : h.v.digital))) continue; }
     // direct: the payment page opens in that method; otherwise the donor picks it on the provider's page
     const P = providers[mainType] || {};
     out.push({ k, direct: !!((P.direct || []).includes(k) || (P.directFor && P.directFor(k, p))) });
@@ -1797,7 +1797,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (level && !level.monthly && amount < level.amount) return bad(res, `הסכום ברמה הזו הוא לפחות ₪${level.amount}`);
   if (currencyOff(c)) return bad(res, 'ספק הסליקה של הקמפיין גובה בשקלים בלבד – פנו לעמותה');
   const team = b.team_id ? db.prepare('SELECT id FROM teams WHERE id=? AND campaign_id=?').get(b.team_id, c.id) : null;
-  const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay', 'paypal'].includes(b.method) ? b.method : 'card';
+  const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay', 'paypal', 'transfer'].includes(b.method) ? b.method : 'card';
   const type = isTest(c) ? 'test' : (prov.type || 'test'); const cfg = prov;
   if (!isTest(c) && type === 'test') return bad(res, 'התרומות בקמפיין זה סגורות');
   const P = providers[type]; if (!P) return bad(res, 'ספק סליקה לא מוגדר');
@@ -1868,8 +1868,8 @@ async function nedMosad(mosadId) {
 // before a payment method is shown on the page: can we tell that it is open in the nonprofit's payment account?
 app.get('/api/campaigns/:id/wallet-check', auth, own, async (req, res) => {
   const w = String(req.query.w || ''), p = PV_(req.c.provider), t = p.type || 'test';
-  if (t === 'nedarim' && w === 'bit') {
-    try { const m = await nedMosad(p.mosadId); if (!m) return res.json({ known: false, msg: 'חסר מספר מוסד בהגדרות הסליקה' }); if (!m.ok) return res.json({ known: true, open: false, msg: m.msg || 'המוסד לא פתוח לתשלום מקוון בנדרים' }); return res.json({ known: true, open: m.bit, name: m.name }); }
+  if (t === 'nedarim' && (w === 'bit' || w === 'transfer')) {
+    try { const m = await nedMosad(p.mosadId); if (!m) return res.json({ known: false, msg: 'חסר מספר מוסד בהגדרות הסליקה' }); if (!m.ok) return res.json({ known: true, open: false, msg: m.msg || 'המוסד לא פתוח לתשלום מקוון בנדרים' }); return res.json({ known: true, open: w === 'bit' ? m.bit : m.digital, name: m.name }); }
     catch (e) { return res.json({ known: false, msg: 'לא הצלחנו לבדוק מול נדרים כרגע: ' + e.message }); }
   }
   res.json({ known: false });
