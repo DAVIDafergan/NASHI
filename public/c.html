@@ -679,6 +679,16 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
  #stepAmt .lv button{padding:11px 12px!important;border-radius:14px!important}
  #stepAmt .lv button p,#stepAmt .lv button small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  #stepAmt .dz-h{margin-bottom:10px}
+ /* the details step: tighter, so name, contact, dedication and the pay button fit one screen */
+ #stepForm h3{margin:0 0 8px!important;font-size:18px}
+ #stepForm .sum{padding:8px 14px!important;margin:0 0 10px!important;min-height:0!important}
+ #stepForm .f{gap:9px!important}
+ #stepForm .f label{gap:4px!important;font-size:13px}
+ #stepForm .f .row{gap:8px!important}
+ #stepForm .f input:not([type=checkbox]):not([type=radio]),#stepForm .f select{min-height:44px!important;height:44px;padding:8px 12px!important;font-size:16px!important}
+ #stepForm .chk,#stepForm #anonWrap{padding:8px 12px!important;min-height:0!important;font-size:13.5px}
+ #stepForm #pay{position:sticky;bottom:0;z-index:3;min-height:50px!important;margin-top:8px!important;box-shadow:0 -12px 14px 6px var(--card,#fff)}
+ #stepAmt #amtGo{min-height:50px!important}
 }
 .amtErr{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:14px;text-align:center}</style>
 </head>
