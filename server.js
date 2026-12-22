@@ -350,7 +350,9 @@ const monthlyOff = c => { if (isTest(c)) return false; const { p, P } = provOf(c
 const instOff = c => !isTest(c) && !!provOf(c).P?.noInstallments;
 const currencyOff = c => !isTest(c) && !!provOf(c).P?.ilsOnly && (c.currency || 'ILS') !== 'ILS';
 function payMethods(c) {
-  const p = PV_(c.provider); const mainType = isTest(c) ? 'test' : (p.type || 'test'); const out = [{ k: 'card' }];
+  // the buttons follow the connected payment account even before launch, so the page looks as it will live
+  // (in test mode a Bit gift is simulated like any other)
+  const p = PV_(c.provider); const mainType = p.type || 'test'; const out = [{ k: 'card' }];
   const can = providers[mainType]?.wallets || []; const on = p.wallets || {};
   for (const k of can) if (on[k]) out.push({ k });
   return out;
