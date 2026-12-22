@@ -358,7 +358,9 @@ function payMethods(c) {
     if (!on[k]) continue;
     // Bit at Nedarim: not offered when Nedarim told us it is closed for this institution
     if (mainType === 'nedarim' && k === 'bit') { const h = NED_MOSAD.get(String(p.mosadId || '').replace(/\D/g, '')); if (h && h.v && (!h.v.ok || !h.v.bit)) continue; }
-    out.push({ k });
+    // direct: the payment page opens in that method; otherwise the donor picks it on the provider's page
+    const P = providers[mainType] || {};
+    out.push({ k, direct: !!((P.direct || []).includes(k) || (P.directFor && P.directFor(k, p))) });
   }
   return out;
 }
@@ -1442,7 +1444,7 @@ app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const
   if (d) { try { db.prepare('INSERT INTO donations_trash(donation_id,campaign_id,by_user,row) VALUES(?,?,?,?)').run(d.id, req.c.id, req.user.id, JSON.stringify(d)); } catch (e) { console.error('donation trash', e.message); } console.log('donation deleted', d.id, JSON.stringify({ campaign: req.c.id, status: d.status, amount: d.amount, monthly: d.monthly, months: d.installments, provider: d.provider, ref: d.ref || '', note: String(d.note || '').slice(0, 160), by: req.user.id })); }
   db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
-app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
+app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], direct: v.direct || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
 
 // ---------- superadmin ----------
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
@@ -1795,7 +1797,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (level && !level.monthly && amount < level.amount) return bad(res, `הסכום ברמה הזו הוא לפחות ₪${level.amount}`);
   if (currencyOff(c)) return bad(res, 'ספק הסליקה של הקמפיין גובה בשקלים בלבד – פנו לעמותה');
   const team = b.team_id ? db.prepare('SELECT id FROM teams WHERE id=? AND campaign_id=?').get(b.team_id, c.id) : null;
-  const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay'].includes(b.method) ? b.method : 'card';
+  const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay', 'paypal'].includes(b.method) ? b.method : 'card';
   const type = isTest(c) ? 'test' : (prov.type || 'test'); const cfg = prov;
   if (!isTest(c) && type === 'test') return bad(res, 'התרומות בקמפיין זה סגורות');
   const P = providers[type]; if (!P) return bad(res, 'ספק סליקה לא מוגדר');
@@ -1807,6 +1809,8 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   else if (isMonthly) { inst = Math.min(Math.max(1, +b.months || 12), 120); finalAmount = amount * inst; }
   if (finalAmount > 20000000) return bad(res, 'סכום גבוה מדי');
   if (isMonthly && monthlyOff(c)) return bad(res, 'הוראת קבע עדיין לא נתמכת בספק הסליקה של הקמפיין – אפשר לתרום חד-פעמי או בתשלומים');
+  // Bit, PayBox and the phone wallets take one payment (every provider's documentation says so); standing orders and instalments go by card
+  if (method !== 'card' && method !== 'paypal' && (isMonthly || inst > 1)) return bad(res, 'בביט ובארנקים דיגיטליים התרומה היא בתשלום אחד. להוראת קבע או לתשלומים בחרו כרטיס אשראי.');
   const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND status IN ('pending','failed')").get(String(b.resume), c.id) : null;
   const token = crypto.randomBytes(16).toString('hex');
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
