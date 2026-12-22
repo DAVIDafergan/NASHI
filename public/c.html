@@ -679,16 +679,6 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
  #stepAmt .lv button{padding:11px 12px!important;border-radius:14px!important}
  #stepAmt .lv button p,#stepAmt .lv button small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  #stepAmt .dz-h{margin-bottom:10px}
- /* the details step: tighter, so name, contact, dedication and the pay button fit one screen */
- #stepForm h3{margin:0 0 8px!important;font-size:18px}
- #stepForm .sum{padding:8px 14px!important;margin:0 0 10px!important;min-height:0!important}
- #stepForm .f{gap:9px!important}
- #stepForm .f label{gap:4px!important;font-size:13px}
- #stepForm .f .row{gap:8px!important}
- #stepForm .f input:not([type=checkbox]):not([type=radio]),#stepForm .f select{min-height:44px!important;height:44px;padding:8px 12px!important;font-size:16px!important}
- #stepForm .chk,#stepForm #anonWrap{padding:8px 12px!important;min-height:0!important;font-size:13.5px}
- #stepForm #pay{position:sticky;bottom:0;z-index:3;min-height:50px!important;margin-top:8px!important;box-shadow:0 -12px 14px 6px var(--card,#fff)}
- #stepAmt #amtGo{min-height:50px!important}
 }
 .amtErr{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:14px;text-align:center}</style>
 </head>
@@ -924,7 +914,7 @@ let TORMODE=false;
 function rLv(){const only=TORMODE&&TOR();const L=only?D.levels.filter(l=>l.kind):D.levels;$('#levels').classList.toggle('tor',!!only);
   if(L.length){$('#levels').innerHTML=L.map(l=>{const left=l.stock?l.stock-l.used:null;return `<button data-id="${l.id}" data-a="${l.monthly?l.amount*(l.months||12):l.amount}" class="${left!==null&&left<=0?'off':''}"><b>${cur}${fmt(l.monthly?l.amount*(l.months||12):l.amount)}</b><span><i class="lnm" style="font-style:normal">${esc(l.name)}</i>${l.monthly?' · '+T('perMonthX',{a:cur+fmt(l.amount),n:l.months||12}):''}</span>${l.descr?`<small class="lds">${esc(l.descr)}</small>`:''}${left!==null?`<span class="st">${left>0?T('left',{n:fmt(left)}):T('soldOut')}</span>`:''}</button>`}).join('');
     $$('#levels button').forEach(b=>b.onclick=()=>{sel=+b.dataset.a;selLevel=+b.dataset.id;TQ=1;PARSEL='';TNAME='';$$('.amt').forEach(x=>x.classList.remove('on'));$('#custAmt').value='';eq();go1()})}}
-let TQ=1, DEDK='', PARSEL='', TNAME='';
+let TQ=1, DEDK='', PARSEL='', TNAME='', REALTRY=false;
 const TOR=()=>(D&&D.torah)||null;
 const tLevel=()=>(D.levels||[]).find(l=>l.id===selLevel)||null;
 const tUnit=(k,n)=>({letter:['אות','אותיות'],word:['תיבה','תיבות'],verse:['פסוק','פסוקים'],portion:['פרשה','פרשות'],column:['עמוד','עמודים'],sheet:['יריעה','יריעות']}[k]||['יחידה','יחידות'])[n===1?0:1];
@@ -1108,8 +1098,8 @@ async function load(){
   if(c.logo){$('#hLogo').src=c.logo}
   initBanner(c);
   $('#testbar').hidden=!c.test;if(c.settings&&c.settings.demo){$('#testbar').dataset.demo='1'}
-  // connected and checked, but not live yet: gifts are real, and the page only says the campaign is not live yet
-  if(c.prelaunch){const b=$('#testbar');b.hidden=false;b.dataset.real='1';b.textContent='הקמפיין עדיין לא באוויר';b.style.background='#f1f5f9';b.style.color='#334155'}$('#cur').textContent=cur;$('#curSym').textContent=cur;
+  // the nonprofit's own people, before launch, with an approved payment account: their gifts here are real
+  if(c.test&&!(c.settings&&c.settings.demo))fetch(`/api/c/${slug}/realtry`,{credentials:'same-origin'}).then(r=>r.json()).then(j=>{if(!j.on)return;REALTRY=true;const b=$('#testbar');b.dataset.real='1';b.textContent='🔴 מחוברים כמנהלי העמותה: תרומה שתעשו כאן היא אמיתית ותחויב בכרטיס. שאר הגולשים עדיין במצב בדיקה עד העלייה לאוויר.';b.style.background='#fee2e2';b.style.color='#991b1b'}).catch(()=>{});$('#cur').textContent=cur;$('#curSym').textContent=cur;
   $('#lbl').innerHTML=c.multiplier>1?T('multLbl',{m:c.multiplier}):(c.ended?T('ended'):T('active'));
   $('#provName').textContent={test:T('testProv'),nedarim:'Nedarim Plus',meshulam:'Grow',paypal:'PayPal',sumit:'SUMIT',cardcom:'Cardcom',payplus:'PayPlus',hyp:'Hyp',pelecard:'Pelecard',icredit:'iCredit',payme:'PayMe',zcredit:'Z-Credit',morning:'Morning',tranzila:'Tranzila',link:'SSL',bit:'Bit',paybox:'PayBox'}[c.providerType]||'';renderPM();
   
