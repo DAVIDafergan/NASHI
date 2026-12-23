@@ -129,7 +129,7 @@ body.enter .bar i{transition-duration:2s}
 .lk span:empty{display:none}
 @media(prefers-reduced-motion:reduce){.lk.pop svg{animation:none}}
 .ctcs a span{direction:ltr;unicode-bidi:plaintext}
-#contact p{margin:-4px 0 12px}
+
 .torBuy{display:grid;gap:12px;background:#faf7f0;border:1px solid #e6dcc4;border-radius:14px;padding:13px 14px;margin:4px 0 2px}
 .tq{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tq>span{font-weight:600;font-size:14.5px}
@@ -426,6 +426,9 @@ footer a{color:var(--v);font-weight:700}
 .or{text-align:center;color:var(--mut);font-size:12px;margin:10px 0}
 .ul{display:grid;gap:14px}.ui{display:grid;gap:6px;padding-inline-start:16px;border-inline-start:3px solid var(--v)}.ui small{color:var(--mut);font-size:12px}.ui b{font-size:16px;font-weight:600}.ui p{font-size:15px;color:var(--ink);white-space:pre-wrap}.ui img{border-radius:12px;max-height:320px;object-fit:cover;width:100%;margin-top:4px}
 .own{max-width:var(--w,1100px);margin:26px auto 0;padding:0 16px}
+.ctcbar{max-width:var(--w,1100px);margin:30px auto 0;padding:0 16px}.ctcbar+.own{margin-top:12px}
+.ctcbar__in{display:flex;align-items:center;justify-content:center;gap:8px 10px;flex-wrap:wrap;font-size:13.5px;color:var(--mut)}.ctcbar__in>b{color:var(--ink);font-weight:700}
+.ctcbar .ctcs{gap:6px}.ctcbar .ctcs a{padding:5px 12px;font-size:13.5px;font-weight:600;background:transparent}.ctcbar .ctcs a svg{width:15px;height:15px}.ctcbar .ctcs a span{display:none}.ctcbar #ctcNote{flex-basis:100%;text-align:center;font-size:12.5px}
 .own__in{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font-size:13.5px;color:var(--mut)}
 .own__tx b{font-weight:500}
 .own__b{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 13px;border-radius:999px;border:1px solid var(--line2);background:transparent;color:var(--ink);font-weight:600;font-size:13px;text-decoration:none;transition:border-color .15s,background .15s}
@@ -767,7 +770,7 @@ html.emb #embOff:not([hidden]){display:block;text-align:center;color:var(--mut);
   <section class="card" id="about" data-r><div class="hd"><h2 data-i="navAbout">אודות</h2></div><div class="video" id="video" hidden></div><div class="story clamp" id="story"></div><button class="more" id="readMore" hidden data-i="readMore">קראו עוד</button></section>
   <section class="card" id="updates" hidden data-r><div class="hd"><h2 data-i="updates">עדכונים מהשטח</h2></div><div class="ul" id="updList"></div></section>
 
-  <section class="card ctc" id="contact" hidden data-r><div class="hd"><h2 data-i="contactT">יצירת קשר</h2></div><p class="small muted" id="ctcNote" hidden></p><div class="ctcs" id="ctcLinks"></div></section>
+  
 
   
 
@@ -838,6 +841,7 @@ html.emb #embOff:not([hidden]){display:block;text-align:center;color:var(--mut);
 </div></div>
 <div class="vmod" id="vmod"><button class="x" onclick="closeVideo()">✕</button><div class="vb" id="vb"></div></div>
 <div class="toast" id="toast"></div>
+<section class="ctcbar" id="contact" hidden aria-labelledby="ctcT"><div class="ctcbar__in"><b id="ctcT" data-i="contactT">יצירת קשר</b><div class="ctcs" id="ctcLinks"></div><span id="ctcNote" hidden></span></div></section>
 <section class="own" aria-labelledby="ownT"><div class="own__in">
   <div class="own__tx"><b id="ownT" data-i="ownT">רוצים קמפיין משלכם?</b></div>
   <a class="own__b" href="/app?r=campaign#reg" data-i="ownB">לפתיחת קמפיין</a>
