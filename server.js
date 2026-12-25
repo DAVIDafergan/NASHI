@@ -2990,9 +2990,28 @@ function bellFor(u) {
     if (ct && ct.status === 'rejected') urgent.push({ k: 'contract', title: 'ההסכם נדחה ויש לחתום מחדש', sub: ct.review_note ? String(ct.review_note).slice(0, 120) : 'אפשר לחתום שוב בחשבון', link: '#/account', cta: 'לחשבון' });
     try { const st = orgSms(oid), left = (+st.monthLeft || 0) + (+st.packLeft || 0); if (st.open && left < 30) urgent.push({ k: 'sms', level: 'info', title: left ? `נשארו ${left} הודעות SMS` : 'נגמרו הודעות ה-SMS', sub: 'הודעות SMS אוטומטיות יעצרו כשהחבילה נגמרת', link: '#/mail', cta: 'להוספת חבילה' }); } catch { }
   }
+  // the platform owner (super-admin): what happens across GiveIL — new nonprofits, campaigns, agreements, payments, stalled sign-ups
+  if (u.role === 'admin' && !u.imp && !sub) {
+    const AT = { 'user.signup': ['a_new', 'נרשמה עמותה חדשה', '#/admin/users'], 'campaign.create': ['a_camp', 'נפתח קמפיין חדש'], 'campaign.status': ['a_live', ''], 'contract.sign': ['a_sign', 'נחתם הסכם', '#/admin/todo'], 'billing.claim': ['a_claim', 'עמותה דיווחה על תשלום', '#/admin/todo'], 'billing.paid': ['a_paid', 'התקבל תשלום בכרטיס', '#/admin/todo'], 'billing.renew': ['a_paid', 'חידוש מנוי', '#/admin/todo'], 'lead.abandoned': ['a_lead', 'התחילו הרשמה ועצרו באמצע', '#/admin/todo'] };
+    const T = Object.keys(AT), QT = T.map(() => '?').join(',');
+    for (const e of db.prepare(`SELECT e.id,e.at,e.type,e.msg,e.campaign_id cid,u.org_name,u.org,u.email,c.title FROM events e LEFT JOIN users u ON u.id=e.user_id LEFT JOIN campaigns c ON c.id=e.campaign_id WHERE e.type IN (${QT}) AND e.at>=datetime('now','-21 days') ORDER BY e.id DESC LIMIT 60`).all(...T)) {
+      const [k, label, link] = AT[e.type]; let title = label;
+      if (e.type === 'campaign.status') { if (/→ live/.test(e.msg)) title = 'קמפיין עלה לאוויר'; else if (/→ ended/.test(e.msg)) title = 'קמפיין הסתיים'; else continue; }
+      const who = e.org_name || e.org || '', what = e.type.startsWith('campaign.') ? (e.title || '') : who;
+      const subTxt = e.type.startsWith('campaign.') ? who : String(e.msg || '').slice(0, 140);
+      items.push({ k, id: 'e' + e.id, at: bellAt(e.at), title: what ? `${title}: ${what}` : title, sub: subTxt, link: link || (e.cid ? `#/admin/camp/${e.cid}` : '#/admin/camps'), from: 'ניהול-על' });
+    }
+    // waiting for the owner: the same counts as the to-do page
+    const q1 = s => (db.prepare(s).get() || {}).n || 0;
+    const todo = [['contracts', q1("SELECT COUNT(*) n FROM contracts WHERE status='pending'"), n => n === 1 ? 'הסכם אחד מחכה לאישור' : `${n} הסכמים מחכים לאישור`],
+      ['payments', q1("SELECT COUNT(*) n FROM payments WHERE status='pending'"), n => n === 1 ? 'דיווח תשלום אחד מחכה לאישור' : `${n} דיווחי תשלום מחכים לאישור`],
+      ['providers', db.prepare("SELECT settings FROM campaigns WHERE settings LIKE '%providerReview%'").all().filter(r => J(r.settings).providerReview?.status === 'pending').length, n => n === 1 ? 'חשבון סליקה אחד מחכה לאישור' : `${n} חשבונות סליקה מחכים לאישור`],
+      ['orgs', q1("SELECT COUNT(*) n FROM users WHERE org_verified=2"), n => n === 1 ? 'עמותה אחת מחכה לאימות' : `${n} עמותות מחכות לאימות`]];
+    for (const [key, n, t] of todo) if (n) urgent.push({ k: 'a_todo', title: t(n), sub: 'בניהול-על ← לטיפול', link: '#/admin/todo', cta: 'לטיפול' });
+  }
   items.sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const seen = (db.prepare('SELECT bell_seen FROM users WHERE id=?').get(u.id) || {}).bell_seen || '';
-  const list = items.slice(0, 40).map(x => ({ ...x, unread: !seen || x.at > seen }));
+  const list = items.slice(0, u.role === 'admin' ? 60 : 40).map(x => ({ ...x, unread: !seen || x.at > seen }));
   return { items: list, urgent, unread: list.filter(x => x.unread).length, seen };
 }
 app.get('/api/me/bell', auth, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(bellFor(req.user)); });
