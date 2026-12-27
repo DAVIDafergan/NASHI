@@ -15,6 +15,9 @@ const one = c => new Promise(r => execFile(process.execPath, [path.join(__dirnam
 const pct = (a, p) => { if (!a.length) return null; const s = a.sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
 (async () => {
   console.log(`run: ${W} workers → ${host}:${port}`);
+  // wait until the copy is up and seeded: the test campaign page answers 200
+  for (let i = 0; i < 120; i++) { const ok = await new Promise(r => require('http').get({ host, port, path: '/c/loadtest' }, s => { s.resume(); r(s.statusCode === 200) }).on('error', () => r(false))); if (ok) break; await new Promise(r => setTimeout(r, 5000)); }
+  console.log('run: target ready'); await new Promise(r => setTimeout(r, 10000));
   for (const [tag, c] of S) {
     const t0 = new Date().toISOString(); const parts = (await Promise.all(Array.from({ length: W }, (_, w) => one({ ...split(c, w), tag })))).filter(Boolean);
     const lat = {}, err = {}; let vUp = 0, vFail = 0, vDrop = 0, dOk = 0, dFail = 0, gotMin = Infinity, gotN = 0;
