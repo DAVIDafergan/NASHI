@@ -2079,16 +2079,19 @@ async function gwSettle(d, c, input, raw = '') {
   return true;
 }
 const gwFind = (type, token) => db.prepare('SELECT d.*, c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=? AND d.provider=?').get(String(token), String(type));
+// gxhook and gxstrict are our own markers, set only by our server when a processor's private webhook calls us.
+// A public return or notify address must never carry them: anyone can type them into a URL.
+const gwInput = req => { const o = { ...req.query, ...(req.body || {}) }; for (const k of Object.keys(o)) if (/^gx(hook|strict)$/i.test(k)) delete o[k]; return o; };
 app.all('/pay/g/:type/return/:token', limit(60, 60000), async (req, res) => {
   const d = gwFind(req.params.type, req.params.token); if (!d) return res.redirect('/');
   const raw = (req.originalUrl.split('?')[1] || '');
-  try { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); await gwSettle(d, c, { ...req.query, ...(req.body || {}) }, raw); } catch (e) { logEvent('pay.error', { level: 'error', cid: d.campaign_id, msg: `${req.params.type} return: ${e.message}` }); }
+  try { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); await gwSettle(d, c, gwInput(req), raw); } catch (e) { logEvent('pay.error', { level: 'error', cid: d.campaign_id, msg: `${req.params.type} return: ${e.message}` }); }
   res.redirect(`/c/${d.slug}?thanks=${d.token}`);
 });
 app.all('/pay/g/:type/notify/:token', limit(240, 60000), async (req, res) => {
   const d = gwFind(req.params.type, req.params.token); if (!d) return res.status(404).send('no donation');
   res.send('OK');
-  try { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); await gwSettle(d, c, { ...req.query, ...(req.body || {}) }, req.originalUrl.split('?')[1] || ''); } catch (e) { logEvent('pay.error', { level: 'error', cid: d.campaign_id, msg: `${req.params.type} notify: ${e.message}` }); }
+  try { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); await gwSettle(d, c, gwInput(req), req.originalUrl.split('?')[1] || ''); } catch (e) { logEvent('pay.error', { level: 'error', cid: d.campaign_id, msg: `${req.params.type} notify: ${e.message}` }); }
 });
 // Kesher's webhook is set once per company (הגדרות חברה ← שירותי CRM ← webhook), so it carries no donation
 // of ours in the path. We find the donation by the gx-d-<id> we send with every payment, and the payload is
