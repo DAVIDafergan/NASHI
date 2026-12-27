@@ -151,7 +151,31 @@ const own = (req, res, next) => {
 // SSE hub per campaign
 const subs = new Map(); const sseIp = new Map();
 let evHook = null; // set by lib/events.js: live donations also go to connected event screens
-const emit = (cid, ev, data) => { if (ev !== 'viewers') { try { for (const [k, v] of pubCache) if (v.cid === cid) pubCache.delete(k); } catch { } } if (ev === 'donation' && data && data.donation && evHook) evHook(cid, data); const set = subs.get(cid); if (!set || !set.size) return; const msg = `event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`; for (const r of set) { try { r.write(msg); } catch { } } };
+// Live updates go out in small batches: each viewer gets one write every quarter second instead of one per event, and a
+// gift's campaign totals (stats: LAZY) are counted once per batch instead of once per gift. In a rush of gifts the page stays live.
+const LAZY = Symbol('stats'), SSE_MS = 250, sseQ = new Map();
+const flushSse = cid => {
+  const q = sseQ.get(cid); sseQ.delete(cid); const set = subs.get(cid); if (!q || !set || !set.size) return;
+  const st = {}; let msg = '';
+  // in a flood (hundreds of gifts a second) a viewer gets the latest 25 gifts of each batch; the totals still count every gift,
+  // and the full list is there on the next page load. Nobody reads 900 names a second, and a phone cannot download them.
+  const dons = q.filter(x => x[0] === 'donation'), likes = q.filter(x => x[0] === 'like');
+  const skip = new Set([...dons.slice(0, Math.max(0, dons.length - 25)), ...likes.slice(0, Math.max(0, likes.length - 25))]);
+  for (const [ev, data] of q.filter(x => !skip.has(x))) {
+    if (data && data.stats === LAZY) { const k = data.__test ? 1 : 0; if (!(k in st)) { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(cid); st[k] = c ? stats(c, k) : null; } data.stats = st[k]; delete data.__test; }
+    msg += `event: ${ev}\ndata: ${ev === 'started' ? '{}' : JSON.stringify(data)}\n\n`;
+  }
+  // a viewer that stopped reading (a phone on a weak signal) is let go once 1MB waits for it; its browser reconnects by itself
+  for (const r of set) { try { if (r.writableLength > 1048576) { r.destroy(); set.delete(r); continue; } r.write(msg); } catch { } }
+};
+const queueSse = (cid, ev, data) => {
+  const set = subs.get(cid); if (!set || !set.size) return;
+  let q = sseQ.get(cid); if (!q) { q = []; sseQ.set(cid, q); setTimeout(() => flushSse(cid), SSE_MS); }
+  if (ev === 'started' && q.some(x => x[0] === 'started')) return; // one "gift in progress" per batch is enough
+  if (ev === 'viewers') { const i = q.findIndex(x => x[0] === 'viewers'); if (i >= 0) q.splice(i, 1); } // only the latest count matters
+  q.push([ev, data]);
+};
+const emit = (cid, ev, data) => { if (ev !== 'viewers') { try { for (const [k, v] of pubCache) if (v.cid === cid) pubCache.delete(k); } catch { } } if (ev === 'donation' && data && data.donation && evHook) evHook(cid, data); queueSse(cid, ev, data); };
 // the full ambassadors leaderboard is heavy: during a donation rush send it at most once every 2s per campaign
 const teamTimers = new Map();
 const emitTeams = (c, test) => { if (!subs.get(c.id)?.size || teamTimers.has(c.id)) return; teamTimers.set(c.id, setTimeout(() => { teamTimers.delete(c.id); try { const cc = db.prepare('SELECT * FROM campaigns WHERE id=?').get(c.id); if (cc) emit(c.id, 'refresh', { stats: stats(cc, test), teams: teamStats(cc, test) }); } catch { } }, 2000)); };
@@ -170,7 +194,7 @@ function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   db.prepare("UPDATE donations SET status='paid', ref=?, meta=?, amount=COALESCE(?,amount), verified=?, paid_at=datetime('now') WHERE id=?").run(String(ref), JSON.stringify(meta).slice(0, 4000), amount || null, verified, id);
   const nd = db.prepare('SELECT * FROM donations WHERE id=?').get(id);
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
-  emit(c.id, 'donation', { donation: publicDonation(nd), stats: stats(c, nd.test) }); emitTeams(c, nd.test);
+  emit(c.id, 'donation', { donation: publicDonation(nd), stats: LAZY, __test: nd.test }); emitTeams(c, nd.test);
   logEvent(nd.test ? 'donation.test' : 'donation.paid', { cid: c.id, msg: `${nd.name || 'ללא שם'}${nd.anonymous ? ' (אנונימי בדף)' : ''} ·₪${nd.amount}${nd.monthly ? ' (הו״ק)' : ''} · ${c.title}`, meta: { did: nd.id, provider: nd.provider } });
   if (nd.resumed_from) { db.prepare("UPDATE donations SET status='recovered' WHERE id=? AND status IN ('pending','failed')").run(nd.resumed_from); logEvent('donation.recovered', { cid: c.id, msg: `${nd.name} · ₪${nd.amount} · ${c.title}`, meta: { did: nd.id, from: nd.resumed_from } }); }
   if (nd.parasha && nd.level_id) { try {
@@ -1831,7 +1855,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (resumed) db.prepare('UPDATE donations SET resumed_from=? WHERE id=?').run(resumed.id, r.lastInsertRowid);
   if (tname) db.prepare('UPDATE donations SET tname=? WHERE id=?').run(tname, r.lastInsertRowid);
   if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE donations SET mkt=1 WHERE id=?').run(r.lastInsertRowid); consentGrant(c.user_id, { phone, email }, 'donation', req, 'd' + r.lastInsertRowid, CONSENT_TXT(on)); }
-  try { const set = subs.get(c.id); if (set) for (const s2 of set) s2.write('event: started\ndata: {}\n\n'); } catch { } // the dashboard shows the donation as "in process" right away
+  try { queueSse(c.id, 'started', null); } catch { } // the dashboard shows the donation as "in process" right away (at most once per batch)
   const donation = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
   try {
     const out = await P.start({ base: base(req), donation, campaign: c, cfg, method });
@@ -3142,6 +3166,15 @@ app.get('/index.html', (_, res) => res.redirect(301, '/'));
 app.use(express.static(pub(''), { index: false, maxAge: '1h', setHeaders: (res, p) => { if (p.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); else if (/[\\/]ev[\\/]/.test(p)) res.setHeader('Cache-Control', 'public, max-age=604800'); } }));
 app.get('/c/:slug/screen', (_, res) => res.sendFile(pub('screen.html')));
 app.get('/c/:slug/widget', (_, res) => res.sendFile(pub('widget.html')));
+// The finished campaign page, built and compressed once and kept for 15 seconds (per campaign, language and address):
+// a spike of visitors costs one build, not thousands. Edits to the campaign show at once, since they change its key.
+const zlib = require('zlib'), PAGE_MS = 15000, pageCache = new Map();
+const sendPage = (req, res, pg) => {
+  const ae = String(req.headers['accept-encoding'] || ''); res.setHeader('Content-Type', 'text/html; charset=utf-8'); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Vary', 'Accept-Encoding');
+  if (/\bbr\b/.test(ae)) { res.setHeader('Content-Encoding', 'br'); return res.end(pg.br); }
+  if (/\bgzip\b/.test(ae)) { res.setHeader('Content-Encoding', 'gzip'); return res.end(pg.gz); }
+  res.end(pg.html);
+};
 let cHtmlC = { m: 0, v: '' }; const cHtml = () => { const m = fs.statSync(pub('c.html')).mtimeMs; if (m !== cHtmlC.m) cHtmlC = { m, v: fs.readFileSync(pub('c.html'), 'utf8') }; return cHtmlC.v; };
 app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   const c = getC(req.params.slug); if (!c) return res.status(404).sendFile(pub('404.html'));
@@ -3152,6 +3185,10 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
     const seen = String(req.cookies?.tv || '').split('.').filter(Boolean);
     if (t && !seen.includes(String(t.id))) { db.prepare('UPDATE teams SET visits=COALESCE(visits,0)+1 WHERE id=?').run(t.id); res.cookie('tv', [...seen.slice(-40), t.id].join('.'), { maxAge: 365 * 864e5, httpOnly: true, sameSite: 'lax', secure: req.secure }); }
   } catch { }
+  const st0 = J(c.settings), langs0 = st0.langs && st0.langs.length ? st0.langs : [c.lang || 'he'];
+  let auto0 = c.lang || 'he'; if (st0.autoLang !== false) { const al = String(req.headers['accept-language'] || '').toLowerCase().split(',').map(x => x.split(';')[0].trim().slice(0, 2)); const hit = al.find(l => langs0.includes(l)); if (hit) auto0 = hit; }
+  const ck = [c.id, auto0, req.query.embed ? 1 : 0, base(req), cHtml().length].join('|'), hitP = pageCache.get(ck);
+  if (hitP && Date.now() - hitP.t < PAGE_MS && hitP.u === (c.settings + c.title + c.subtitle + c.story + c.status + c.lang + c.color)) return sendPage(req, res, hitP);
   let html = cHtml();
   const esc = s => String(s || '').replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const img = `${base(req)}/og/c/${encodeURIComponent(c.slug)}.jpg?v=${ogVer(c)}`;
@@ -3182,7 +3219,10 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   const o = orgOf(c), byOrg = { he: ['הקמפיין מנוהל על ידי', 'ע״ר'], en: ['This campaign is run by', 'Reg. no.'], ar: ['هذه الحملة تديرها', 'رقم الجمعية'], fr: ['Campagne menée par', 'No d’enregistrement'], es: ['Campaña gestionada por', 'N.º de registro'] }[c.lang] || ['הקמפיין מנוהל על ידי', 'ע״ר'];
   if (o && (o.name || o.number)) html = html.replace('<div class="orgl" id="orgLine" hidden></div>',
     `<div class="orgl" id="orgLine">${byOrg[0]} ${o.name ? `<b>${esc(o.name)}</b>` : ''}${o.name && o.number ? ' · ' : ''}${o.number ? `<span>${byOrg[1]} ${esc(o.number)}</span>` : ''}</div>`);
-  res.setHeader('Cache-Control', 'no-cache'); res.send(html);
+  const pg = { t: Date.now(), u: c.settings + c.title + c.subtitle + c.story + c.status + c.lang + c.color, html: Buffer.from(html) };
+  pg.gz = zlib.gzipSync(pg.html, { level: 6 }); pg.br = zlib.brotliCompressSync(pg.html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } });
+  if (pageCache.size > 300) pageCache.clear(); pageCache.set(ck, pg);
+  sendPage(req, res, pg);
 });
 app.get(['/app', '/app/*'], (_, res) => res.sendFile(pub('app.html')));
 // ---- the homepage in English, French and Spanish ----
