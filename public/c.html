@@ -940,10 +940,11 @@ function torBox(){const el=$('#torBuy');if(!el)return;const t=TOR(),l=tLevel();
  const taken=t.taken||[], all=t.parashot||[], free=all.filter(x=>!taken.includes(x));
  // a whole portion is one named portion; everything else is counted
  const left=whole?free.length:(l.stock?Math.max(0,l.stock-l.used):null);
- if(whole)TQ=1; else if(left!==null&&TQ>left)TQ=Math.max(1,left);
+ // a monthly level is one unit per standing order: the server charges the level's monthly sum, not the sum times a count
+ if(whole||l.monthly)TQ=1; else if(left!==null&&TQ>left)TQ=Math.max(1,left);
  el.hidden=false;
  if(l.kind!=='letter')TNAME='';const nm=TNAME?[...TNAME].length:0;if(nm)TQ=nm;
- el.innerHTML=`${nm?`<div class="tnm"><span>השם בספר</span><b>${esc(TNAME)}</b><span>${nm===1?'אות אחת':nm+' אותיות'} · ${cur}${fmt(l.amount*nm)}</span><button type="button" onclick="TNAME='';torBox()">בלי שם</button></div>`:''}${whole||nm?'':`<div class="tq"><span>כמה ${un}?</span>
+ el.innerHTML=`${nm?`<div class="tnm"><span>השם בספר</span><b>${esc(TNAME)}</b><span>${nm===1?'אות אחת':nm+' אותיות'} · ${cur}${fmt(l.amount*nm)}</span><button type="button" onclick="TNAME='';torBox()">בלי שם</button></div>`:''}${whole||nm||l.monthly?'':`<div class="tq"><span>כמה ${un}?</span>
    <div class="tqb"><button type="button" onclick="torQty(-1)" aria-label="פחות">−</button><b id="tqN">${TQ}</b><button type="button" onclick="torQty(1)" aria-label="עוד">+</button></div>
    <em>${TQ} ${TQ===1?u1:un} · ${cur}${fmt(l.amount*TQ)}</em></div>`}
   ${left!==null?`<div class="tleft">${left>0?`נותרו ${fmt(left)} ${left===1?u1:un} מתוך ${fmt(whole?all.length:l.stock)}`:'אזל המלאי'}</div>`:''}
@@ -952,7 +953,7 @@ function torBox(){const el=$('#torBuy');if(!el)return;const t=TOR(),l=tLevel();
    :(t.parasha&&['letter','word','verse'].includes(l.kind)?`<label class="tpar">באיזו פרשה? <select id="fPar" onchange="torPar()"><option value="">שהמוסד יבחר</option>${all.map(x=>`<option${x===PARSEL?' selected':''}>${x}</option>`).join('')}</select></label>`:'')}
   <div class="tded"><span>נוסח ההקדשה</span><div class="tdk">${['לזכות','לעילוי נשמת','לרפואת','להצלחת'].map(k=>`<button type="button" class="${DEDK===k?'on':''}" onclick="torDed('${k}')">${k}</button>`).join('')}</div></div>`;
  const f=$('#fDed');if(f&&DEDK)f.placeholder=DEDK+' …';}
-function torQty(d){const l=tLevel();if(!l)return;const left=l.stock?Math.max(0,l.stock-l.used):9999;
+function torQty(d){const l=tLevel();if(!l||l.monthly)return;const left=l.stock?Math.max(0,l.stock-l.used):9999;
  TQ=Math.min(Math.max(1,TQ+d),Math.max(1,Math.min(left||9999,500)));
  sel=l.amount*TQ;torBox();eq();const m=$('#mAmt');if(m)m.textContent=cur+fmt(sel);monSum&&monSum();}
 function torDed(k){DEDK=(DEDK===k?'':k);torBox();const f=$('#fDed');if(f){f.focus()}}
@@ -1248,7 +1249,7 @@ function showStep(n){['stepAmt','stepForm','stepPay','stepThx'].forEach((id,i)=>
 function go0(){rLv();$('#stepAmt').classList.toggle('tormode',!!(TORMODE&&TOR()));$('#tormH').textContent='מה תרצו להקדיש בספר התורה?';showStep(0);$('#levelsCard').hidden=!D.levels.length;if(sel>0&&!selLevel){const b=$(`#amtsM .amt[data-a="${sel}"]`);$$('#amtsM .amt').forEach(x=>x.classList.toggle('on',x===b));$('#custAmtM').value=b?'':sel}dzSync()}
 function go1(){if(!(sel>0)){go0();return}
   // the minimum is said on the amount step, where the amount can be changed - not after the donor filled in their details
-  {const mn=Math.max(1,+((D.campaign&&D.campaign.settings||{}).minAmount)||1);if(!selLevel&&sel<mn){go0();const e=$('#amtErr');e.textContent=`הסכום המינימלי לתרומה הוא ${cur}${fmt(mn)}`;e.hidden=false;const i=$('#custAmtM');if(i){i.focus();i.select&&i.select()}setTimeout(()=>e.scrollIntoView({block:'center',behavior:'smooth'}),60);return}$('#amtErr').hidden=true}monSum();if(selLevel){$$('input[name=how]').forEach(r=>{if(r.checked&&r.value==='split')r.checked=false});}$('#mAmt').textContent=selLevel?cur+fmt(sel):dzSum();$('#err').textContent='';showStep(1);torBox();setTimeout(()=>$('#fName').focus(),300)}
+  {const mn=Math.max(1,+((D.campaign&&D.campaign.settings||{}).minAmount)||1);if(!selLevel&&sel<mn){go0();const e=$('#amtErr');e.textContent=`הסכום המינימלי לתרומה הוא ${cur}${fmt(mn)}`;e.hidden=false;const i=$('#custAmtM');if(i){i.focus();i.select&&i.select()}setTimeout(()=>e.scrollIntoView({block:'center',behavior:'smooth'}),60);return}$('#amtErr').hidden=true}monSum();if(selLevel){$$('input[name=how]').forEach(r=>{if(r.checked&&r.value==='split')r.checked=false});}{const LV=selLevel&&D.levels.find(x=>x.id==selLevel);$('#mAmt').textContent=LV&&LV.monthly?T('dzSumM',{a:cur+fmt(LV.amount),m:LV.months||12}):selLevel?cur+fmt(sel):dzSum()}$('#err').textContent='';showStep(1);torBox();setTimeout(()=>$('#fName').focus(),300)}
 let RESUME=null;
 async function resumeDon(tok){const r=await fetch('/api/resume/'+tok).then(x=>x.ok?x.json():null).catch(()=>null);history.replaceState(null,'',location.pathname);if(!r)return;RESUME=tok;
   sel=r.amount;selLevel=r.level_id||null;$$('.amts button,#amts button,#amtsM button').forEach(b=>b.classList.toggle('on',+b.dataset.a===sel));
