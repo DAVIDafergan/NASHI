@@ -2370,8 +2370,8 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
     const kid = String(b.KevaId || '').replace(/\D/g, '');
     if (kid) {
       const hk = db.prepare("SELECT * FROM donations WHERE provider='nedarim' AND monthly=1 AND test=0 AND ref IN (?,?) ORDER BY id DESC").get('HK' + kid, kid);
-      if (hk && !nedTrusted(req, db.prepare('SELECT * FROM campaigns WHERE id=?').get(hk.campaign_id))) { console.log('nedarim keva notice NOT trusted (address or signature)', hk.id, JSON.stringify({ ...seen, sender: ipOfReq(req), signed: !!req.headers['x-nedarim-signature'] })); return res.send('OK'); }
-      if (hk) { res.send('OK'); console.log('nedarim keva update', hk.id, JSON.stringify(seen)); try { kevaUpdate(hk, b); } catch (e) { console.error('nedarim keva update', e.message); } return; }
+      if (hk && !nedTrusted(req, db.prepare('SELECT * FROM campaigns WHERE id=?').get(hk.campaign_id))) { console.log('nedarim keva notice NOT trusted (address or signature)', hk.id, JSON.stringify({ ...seen, sender: ipOfReq(req), signed: !!req.headers['x-nedarim-signature'] })); return res.json({ WEBDocID: 0 }); }
+      if (hk) { res.json({ WEBDocID: hk.id }); console.log('nedarim keva update', hk.id, JSON.stringify(seen)); try { kevaUpdate(hk, b); } catch (e) { console.error('nedarim keva update', e.message); } return; }
     }
     // The institution Webhook "a standing order was set up": no Param, so it is tied to a waiting donation of that institution
     // by phone and monthly sum (a second road, in case the notice from the payment frame itself was lost).
@@ -2386,9 +2386,10 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
       }
     }
     // Anything else that is not ours (a charge made elsewhere, a test send from Nedarim's settings screen) is acknowledged and left alone:
-    // Nedarim treats an answer other than 2xx as a failed delivery and e-mails the institution.
+    // Nedarim treats an answer other than 2xx as a failed delivery and e-mails the institution, and it stores the WEBDocID of
+    // the answer; a plain-text "OK" is the likely cause of "תקלה ברישום הקאלבק" on their side, so every answer has the same JSON shape.
     console.log('nedarim notice: not ours, acknowledged', JSON.stringify({ ...seen, sender: NED_IPS.has(ipOfReq(req)) ? 'nedarim' : ipOfReq(req) || 'unknown', signed: !!req.headers['x-nedarim-signature'] }));
-    return res.send('OK');
+    return res.json({ WEBDocID: 0 });
   }
   // answer Nedarim at once; WEBDocID is stored on their side and comes back as CallBackId in their history (cross-check)
   res.json({ WEBDocID: d.id });
