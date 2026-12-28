@@ -1576,6 +1576,18 @@ body.mx #topbar .bellt{display:none}
 @media(max-width:900px){#bellP{top:60px!important;left:8px!important;right:8px!important;width:auto;max-height:calc(100vh - 140px)}}
 .abell label{display:block;margin-top:10px}.abl{display:grid;gap:8px}.abr{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px}.abr>div{flex:1;min-width:0}.abr small{display:block;color:#64748b;font-size:12.5px}.abr p{margin:6px 0 0;font-size:13.5px;white-space:pre-line}
 .tgn{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;margin:6px 0}.tgn span{font-size:14px;font-weight:600}.tgn input{width:90px}
+
+/* phones: nothing on the event pages may push the page wider than the screen */
+@media(max-width:760px){
+  #content{overflow-x:hidden;overflow-x:clip}
+  .evhd,.evhd>*,.evx,.evx>*,.evx-set,.evx-set>*,.evg,.evg-b,.evg-b>*,.evg-row>*,.pll,.plr,.evadd,.evadd-r>*{min-width:0;max-width:100%}
+  #content input,#content select,#content textarea{max-width:100%}
+  .evhd-n{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .evhd-n input{width:100%;flex:none}.evhd-n input:first-child{grid-column:1/-1}.evhd-n input[type=date]{width:100%;min-width:0;flex:none}
+  .evg-row{flex-wrap:wrap}.evg-row label{max-width:100%!important}
+  .evx-fr iframe{max-width:none}
+  .plx{flex-wrap:wrap}
+}
 </style>
 </head>
 <body>
@@ -3241,9 +3253,8 @@ const EVSND={chime:'פעמונים',bell:'פעמון',coins:'מטבעות',harp:
 let EVS={id:null,sub:'screen',e:null};
 const evUrl=e=>`${location.origin}/e/${e.key}`;
 const evApi=(p='',o)=>api(`/campaigns/${C.id}/events${p}`,o);
-async function newEvent(){modal(`<h3>מסך חדש לאירוע</h3><div class="grid"><div class="plvia" role="radiogroup" aria-label="סוג המסך"><label class="on"><input type="radio" name="evK" value="event" checked><b>מסך התרמה</b><small>התחייבויות ותרומות קופצות על המסך</small></label><label><input type="radio" name="evK" value="commit"><b>מסך התחייבויות שגרירים</b><small>שגריר לוקח יעד, והיעד מתעדכן גם בדף שלו ובקמפיין</small></label></div><label>שם<input id="evN" placeholder="למשל: ערב ההתרמה השנתי"></label><label>תאריך (לא חובה)<input id="evAt" type="date"></label><div class="row"><button class="b p" id="evGo">פתיחה</button><button class="b" onclick="closeModal()">ביטול</button></div></div>`);
-  $$('input[name=evK]').forEach(r=>r.onchange=()=>{$$('input[name=evK]').forEach(x=>x.closest('label').classList.toggle('on',x.checked));$('#evN').placeholder=r.value==='commit'?'למשל: ערב השגרירים':'למשל: ערב ההתרמה השנתי'});
-  $('#evN').focus();$('#evGo').onclick=async()=>{const kind=($('input[name=evK]:checked')||{}).value||'event';const r=await evApi('',{method:'POST',body:{name:$('#evN').value,at:$('#evAt').value,kind}});closeModal();EVS.id=r.id;EVS.sub=kind==='commit'?'pledges':'screen';toast(kind==='commit'?'מסך ההתחייבויות נפתח':'האירוע נפתח');pages.c_event()}}
+async function newEvent(){modal(`<h3>אירוע התרמה חדש</h3><div class="grid"><label>שם האירוע<input id="evN" placeholder="למשל: ערב ההתרמה השנתי"></label><label>תאריך (לא חובה)<input id="evAt" type="date"></label><div class="row"><button class="b p" id="evGo">פתיחת האירוע</button><button class="b" onclick="closeModal()">ביטול</button></div></div>`);
+  $('#evN').focus();$('#evGo').onclick=async()=>{const r=await evApi('',{method:'POST',body:{name:$('#evN').value,at:$('#evAt').value}});closeModal();EVS.id=r.id;EVS.sub='screen';toast('האירוע נפתח');pages.c_event()}}
 pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id===EVS.id))EVS.id=null;const cur=SYM[C.currency]||'₪';
   if(!EVS.id){setTop('אירועי התרמה',C.title,list.length?`${list.some(x=>x.pledges)?`<a class="b" href="/api/campaigns/${C.id}/pledges.xlsx" download>כל המתחייבים לאקסל</a>`:''}<button class="b p" onclick="newEvent()">+ אירוע חדש</button>`:'');
     if(!list.length){$('#content').innerHTML=`<div class="card evhero"><div class="evh-ic">📺</div><h2>מסך התרמה חי לאירוע שלכם</h2><p class="muted">פותחים אירוע, מחברים מסך או מקרן, ובוחרים עיצוב. כל התחייבות שתוסיפו וכל תרומה שנכנסת לקמפיין בזמן האירוע קופצת על המסך עם אנימציה וצליל.</p><ul class="evh-l"><li>✨ 8 עיצובי מסך, עם הלוגו והמדיה של הקמפיין</li><li>🙋 התחייבויות שמופיעות רק על המסך, בלי לשנות את סכום הקמפיין</li><li>⚡ תרומות מהאתר בזמן אמת</li><li>💬 הודעה לכל מתחייב עם קישור לתרומה או להצטרפות כשגריר</li><li>📊 ייצוא כל ההתחייבויות לאקסל</li></ul><button class="b p" onclick="newEvent()" style="min-height:48px;padding:0 28px">פתיחת אירוע חדש</button></div>`;return}
@@ -3255,12 +3266,10 @@ pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id==
   const CM=e.kind==='commit';if(EVS.sub==='send')EVS.sub='screen';const tabs=[['screen','המסך'],['pledges',`${CM?'שגרירים שהתחייבו':'מתחייבים'} <i class="bd">${pl.length}</i>`],['live','שליטה חיה']];
   $('#content').innerHTML=`
   <div class="evhd"><div class="evhd-n"><input id="evName" value="${esc(e.name)}" aria-label="שם האירוע"><input id="evAt" type="date" value="${esc(e.at||'')}" aria-label="תאריך"><span class="evlive ${e.screens?'on':''}">${e.screens?`● ${e.screens} מסכים מחוברים`:'○ אין מסך מחובר'}</span></div>
-    <div class="evkind" role="radiogroup" aria-label="סוג המסך" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0 10px"><span class="small muted">סוג המסך:</span><button type="button" class="dchip ${CM?'':'on'}" data-kind="">מסך התרמה (תרומות והתחייבויות)</button><button type="button" class="dchip ${CM?'on':''}" data-kind="commit">התחייבויות שגרירים (בוחרים שגריר ויעד)</button></div>
     ${CM?`<div class="evkpi"><div class="big"><span>סך היעדים שהשגרירים לקחו</span><b>${cur}${fmt(e.total)}</b></div><div><span>שגרירים שהתחייבו</span><b>${pl.length}</b><small>${e.goal?`מתוך יעד של ${cur}${fmt(e.goal)}`:''}</small></div></div></div>`:`<div class="evkpi"><div class="big"><span>על המסך</span><b>${cur}${fmt(e.total)}</b></div><div><span>התחייבויות</span><b>${cur}${fmt(plSum)}</b><small>${pl.length} מתחייבים</small></div><div><span>מתוכן שולם</span><b>${cur}${fmt(paidSum)}</b><small>${plSum?Math.round(paidSum/plSum*100):0}%</small></div><div><span>מהאתר בזמן האירוע</span><b>${cur}${fmt(e.liveSum)}</b><small>${e.liveCount} תרומות</small></div></div></div>`}
   <div class="seg mv evtabs">${tabs.map(([k,l])=>`<a href="#" data-s="${k}" class="${k===EVS.sub?'on':''}">${l}</a>`).join('')}</div>
   <div id="evBody"></div>`;
   $('#evBack').onclick=ev=>{ev.preventDefault();EVS.id=null;pages.c_event()};
-  $$('.evkind [data-kind]').forEach(b=>b.onclick=async()=>{const k=b.dataset.kind;if((k==='commit')===CM)return;if(k==='commit'&&pl.length&&!confirm('המסך יעבור להתחייבויות שגרירים: בוחרים שגריר ויעד, והיעד מתעדכן גם בדף שלו. ההתחייבויות שכבר במסך יישארו בו. להמשיך?'))return;await evApi('/'+e.id,{method:'PUT',body:{kind:k}});EVS.sub='pledges';toast(k==='commit'?'עכשיו בוחרים כאן שגריר ויעד':'המסך חזר למסך התרמה');pages.c_event()});
   $('#evDup').onclick=async()=>{const r=await evApi(`/${e.id}/duplicate`,{method:'POST'});EVS.id=r.id;EVS.sub='screen';toast('נוצר עותק של האירוע, בלי ההתחייבויות');pages.c_event()};
   $$('.evtabs a').forEach(a=>a.onclick=ev=>{ev.preventDefault();EVS.sub=a.dataset.s;$$('.evtabs a').forEach(x=>x.classList.toggle('on',x===a));evSub()});
   $('#evName').onchange=async()=>{await evApi('/'+e.id,{method:'PUT',body:{name:$('#evName').value}});$('#pgTitle').firstChild.textContent=$('#evName').value;toast('נשמר')};
@@ -3305,6 +3314,8 @@ function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evB
           <label class="ck"><input type="checkbox" id="evQr" ${s.showQr!==false?'checked':''}><span>קוד QR לתרומה על המסך</span></label></div></details>
         <details class="evg"><summary><b>גודל המסך</b><span>${esc(resN)}</span></summary><div class="evg-b">
           ${(()=>{const R=evResParse(s.res);return `<div class="row"><label style="flex:1">צורת המסך<select id="evAsp">${EVASP.map(([v,l])=>`<option value="${v}" ${R.a===v?'selected':''}>${l}</option>`).join('')}</select></label><label style="flex:1" id="evQL" ${R.a==='auto'||R.a==='custom'?'hidden':''}>רזולוציה<select id="evQ">${EVQ.map(([v,l])=>`<option value="${v}" ${R.q===v?'selected':''}>${l}</option>`).join('')}</select></label><label id="evResC" style="flex:1" ${R.a==='custom'?'':'hidden'}>רוחב×גובה בפיקסלים<input id="evResV" dir="ltr" placeholder="1920x1080" value="${esc(R.c||'')}"></label></div><div class="small muted" id="evResN">${R.a==='auto'?'המסך ימלא כל תצוגה שבה הוא נפתח.':'המסך ייבנה בגודל '+esc((s.res||'').replace('x',' × '))+' פיקסלים, ויותאם לתצוגה בלי לחתוך.'}</div>`})()}</div></details>
+        <details class="evg" ${e.kind==='commit'?'open':''}><summary><b>מסך שגרירים</b><span>${on(e.kind==='commit','פועל: בוחרים שגריר ויעד','כבוי')}</span></summary><div class="evg-b">
+          <label class="ck"><input type="checkbox" id="evCm" ${e.kind==='commit'?'checked':''}><span>מסך התחייבויות שגרירים: במקום מתחייב חדש בוחרים שגריר קיים ואת היעד שלקח, והיעד מתעדכן גם בדף שלו ובדף הקמפיין</span></label></div></details>
         <details class="evg"><summary><b>תרומות מהאתר</b><span>${on(s.live!==false,'קופצות על המסך','לא מוצגות')}${s.addCampaign?' · כולל כל הקמפיין':''}</span></summary><div class="evg-b">
           <label class="ck"><input type="checkbox" id="evLive" ${s.live!==false?'checked':''}><span>להקפיץ על המסך תרומות שנכנסות לקמפיין בזמן האירוע</span></label>
           <label class="ck"><input type="checkbox" id="evAdd" ${s.addCampaign?'checked':''}><span>להוסיף לסכום את כל מה שכבר גויס בקמפיין</span></label>
@@ -3330,7 +3341,7 @@ function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evB
     const evResGo=async()=>{const a=$('#evAsp').value;$('#evResC').hidden=a!=='custom';$('#evQL').hidden=a==='auto'||a==='custom';if(a==='custom')return;const r=evResMake(a,$('#evQ').value);await evSave({res:r},'גודל המסך עודכן');$('#evResN').textContent=r==='auto'?'המסך ימלא כל תצוגה שבה הוא נפתח.':'המסך ייבנה בגודל '+r.replace('x',' × ')+' פיקסלים, ויותאם לתצוגה בלי לחתוך.'};$('#evAsp').onchange=evResGo;$('#evQ').onchange=evResGo;
     $('#evLs').onclick=async ev=>{const b=ev.target.closest('.dchip');if(!b)return;$$('#evLs .dchip').forEach(x=>x.classList.toggle('on',x===b));await evSave({logoScale:+b.dataset.v},'גודל הלוגו עודכן')};$('#evLgOn').onchange=()=>evSave({logoShow:$('#evLgOn').checked},$('#evLgOn').checked?'הלוגו מוצג':'הלוגו הוסתר');
     $('#evResV').onchange=()=>{const v=$('#evResV').value.replace(/\s|×/g,'x').toLowerCase();if(/^\d{3,5}x\d{3,5}$/.test(v))evSave({res:v});else toast('כתבו למשל 1920x1080')};
-    const ck=(id,k)=>$(id).onchange=()=>evSave({[k]:$(id).checked});ck('#evAmt','showAmount');ck('#evConf','confetti');ck('#evQr','showQr');ck('#evLive','live');ck('#evAdd','addCampaign');
+    const ck=(id,k)=>$(id).onchange=()=>evSave({[k]:$(id).checked});ck('#evAmt','showAmount');ck('#evConf','confetti');ck('#evQr','showQr');ck('#evLive','live');ck('#evAdd','addCampaign');$('#evCm').onchange=async()=>{const on=$('#evCm').checked;if(on&&e.pledges.some(p=>!p.team_id)&&!confirm('המסך יעבור להתחייבויות שגרירים. ההתחייבויות שכבר במסך יישארו בו. להמשיך?')){$('#evCm').checked=false;return}await evApi('/'+e.id,{method:'PUT',body:{kind:on?'commit':''}});toast(on?'מסך השגרירים הופעל: בלשונית "שגרירים שהתחייבו" בוחרים שגריר ויעד':'מסך השגרירים כובה');pages.c_event()};
     $('#evReset').onclick=async()=>{await evSave({resetLive:true},'מעכשיו נספרות רק תרומות חדשות');pages.c_event()};
     $('#evDel').onclick=async()=>{if(!confirm('למחוק את האירוע וכל ההתחייבויות שלו? אי אפשר לשחזר.'))return;await evApi('/'+e.id,{method:'DELETE'});EVS.id=null;toast('האירוע נמחק');pages.c_event()};
   }
