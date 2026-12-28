@@ -1238,6 +1238,9 @@ function dzSync(){const mon=DZ.type==='monthly';
   try{monSum()}catch{}}
 function dzInit(s,c){DZ.maxI=c.noInst?1:(s.installments===undefined||s.installments===''?12:+s.installments)||1;DZ.mon=!(s.allowMonthly===false||c.noMonthly);DZ.pct=s.feeCover?Math.min(10,Math.max(0,+s.feePct||2.5)):0;
   $('#dzType').hidden=!DZ.mon;$('#dzInstSel').innerHTML=Array.from({length:DZ.maxI},(_,i)=>`<option value="${i+1}">${i+1===1?T('onePay'):i+1+' '+T('pays')}</option>`).join('');
+  // what the form opens with, as the campaign set it: one-time or a standing order, how many installments, how many months
+  DZ.type=s.defType==='monthly'&&DZ.mon?'monthly':'once';DZ.inst=Math.min(DZ.maxI,Math.max(1,Math.round(+s.defInst||1)));DZ.months=[3,6,10,12,18,24,36].includes(+s.defMonths)?+s.defMonths:12;
+  $('#dzInstSel').value=String(DZ.inst);$('#dzMonSel').value=String(DZ.months);
   $$('#dzType button').forEach(b=>b.onclick=()=>{DZ.type=b.dataset.v;dzSync();eq()});
   $('#dzInstSel').onchange=e=>{DZ.inst=+e.target.value||1;dzSync()};$('#dzMonSel').onchange=e=>{DZ.months=+e.target.value||12;dzSync()};$('#fFee').onchange=e=>{DZ.fee=e.target.checked;dzSync()};
   // the amount most donors picked among the buttons, when there is enough to tell
