@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS reminders(id INTEGER PRIMARY KEY AUTOINCREMENT, membe
 CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
 CREATE INDEX IF NOT EXISTS m_city ON members(city); CREATE INDEX IF NOT EXISTS m_status ON members(box_status);
 `);
+for (const c of ['welcome_at', 'optout_at', 'consent_at']) { try { db.exec(`ALTER TABLE members ADD COLUMN ${c} TEXT DEFAULT ''`); } catch {} }
 
 const app = express();
 app.set('trust proxy', 1);
@@ -43,6 +44,8 @@ app.use(cookieParser());
 // ---------- helpers ----------
 const SECRET = process.env.SECRET || (() => { const f = path.join(DATA_DIR, 'secret.txt'); try { return fs.readFileSync(f, 'utf8'); } catch { const s = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(f, s); return s; } })();
 const hmac = v => crypto.createHmac('sha256', SECRET).update(v).digest('base64url');
+const xTok = id => Number(id).toString(36) + '.' + hmac('x' + id).slice(0, 10);
+const xId = t => { const [a, h] = String(t || '').split('.'); const id = parseInt(a, 36); return id > 0 && h && h === hmac('x' + id).slice(0, 10) ? id : 0; };
 const sign = o => { const p = Buffer.from(JSON.stringify(o)).toString('base64url'); return p + '.' + hmac(p); };
 const unsign = t => { if (!t) return null; const [p, s] = String(t).split('.'); if (!p || !s || hmac(p) !== s) return null; try { const o = JSON.parse(Buffer.from(p, 'base64url')); return o.exp > Date.now() ? o : null; } catch { return null; } };
 const hashPw = pw => { const salt = crypto.randomBytes(16).toString('hex'); return salt + ':' + crypto.scryptSync(String(pw), salt, 32).toString('hex'); };
@@ -195,7 +198,7 @@ app.get('/api/admin/overview', aAuth, (req, res) => {
   });
 });
 const mFilter = (qs) => { const w = [], a = []; if (qs.q) { w.push("(first||' '||last LIKE ? OR phone LIKE ? OR street LIKE ? OR CAST(box_no AS TEXT)=?)"); const l = '%' + qs.q + '%'; a.push(l, l, l, qs.q); } if (qs.city) { w.push('city=?'); a.push(qs.city); } if (qs.region) { w.push('region=?'); a.push(qs.region); } if (qs.status) { w.push('box_status=?'); a.push(qs.status); } if (qs.courier) { w.push('courier=?'); a.push(qs.courier); } return { where: w.length ? 'WHERE ' + w.join(' AND ') : '', args: a }; };
-app.get('/api/admin/members', aAuth, (req, res) => { const { where, args } = mFilter(req.query); const t = today(); res.json(db.prepare(`SELECT id,box_no,first,last,phone,email,street,house,apt,city,region,amount,prayer,start_date,last_empty,box_status,courier,delivered_at,remind_channel,remind_time,remind_days,notes,source,created,(SELECT COUNT(*) FROM members r WHERE r.referred_by=members.id) refs FROM members ${where} ORDER BY id DESC LIMIT 2000`).all(...args).map(m => ({ ...m, balance: m.box_status === 'cancelled' ? 0 : balOf(m, t) }))); });
+app.get('/api/admin/members', aAuth, (req, res) => { const { where, args } = mFilter(req.query); const t = today(); res.json(db.prepare(`SELECT id,box_no,first,last,phone,email,street,house,apt,city,region,amount,prayer,start_date,last_empty,box_status,courier,delivered_at,remind_channel,remind_time,remind_days,notes,source,created,welcome_at,optout_at,consent_at,(SELECT COUNT(*) FROM members r WHERE r.referred_by=members.id) refs FROM members ${where} ORDER BY id DESC LIMIT 2000`).all(...args).map(m => ({ ...m, balance: m.box_status === 'cancelled' ? 0 : balOf(m, t) }))); });
 const STATUSES = ['new', 'assigned', 'out', 'delivered', 'cancelled'];
 const CHANNELS = ['sms', 'whatsapp', 'email', 'call', 'none'];
 const MAIL_OK = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -446,19 +449,21 @@ const MSG0 = {
   mail: '{שם}, בוקר טוב ☀️\nהגיע הזמן לשקל של היום בקופה של רבינו ({תפילה}).\nבזכותך עוד יהודי יזכה להגיע לאומן 🔥',
   otpSms: 'קוד האימות שלך לרבינו שלי: {קוד}',
   otpVoice: 'שלום. קוד האימות שלך לרבינו שלי הוא {קוד}. שוב. {קוד}',
+  first: 'רבינו שלי: שלום {שם}, זו הודעה ראשונה ממיזם קופות הצדקה לאומן. נרשמת אצלנו עם קופה מס׳ {קופה}, ומעכשיו נעדכן אותך כאן. לאישור או להסרה: {הסרה}',
   welcome: 'שלום {שם}, ברוך הבא לרבינו שלי!\nהקופה שלך היא מספר {קופה}.\nלאזור האישי: {קישור}\nטלפון: {טלפון}\nקוד אישי: {קוד}'
 };
-const MSG_MAX = { otpSms: 160, otpVoice: 300, sms: 400, call: 500, mailSubject: 120, mail: 1500, welcome: 600 };
+const MSG_MAX = { first: 300, otpSms: 160, otpVoice: 300, sms: 400, call: 500, mailSubject: 120, mail: 1500, welcome: 600 };
 const msgs = () => { const k = getKV('msgs'), o = {}; for (const f in MSG0) o[f] = typeof k[f] === 'string' && k[f].trim() ? k[f] : MSG0[f]; return o; };
 const siteUrl = () => (process.env.BASE_URL || '').replace(/\/+$/, '');
-const fillMsg = (t, m) => String(t).replace(/\{שם מלא\}/g, `${m.first || ''} ${m.last || ''}`.trim()).replace(/\{שם\}/g, m.first || '').replace(/\{קופה\}/g, m.box_no || '').replace(/\{תפילה\}/g, m.prayer || '').replace(/\{סכום\}/g, m.amount || 1).replace(/\{עיר\}/g, m.city || '').replace(/\{טלפון\}/g, m.phone || '').replace(/\{קישור\}/g, siteUrl() + '/me');
+const fillMsg = (t, m) => String(t).replace(/\{שם מלא\}/g, `${m.first || ''} ${m.last || ''}`.trim()).replace(/\{שם\}/g, m.first || '').replace(/\{קופה\}/g, m.box_no || '').replace(/\{תפילה\}/g, m.prayer || '').replace(/\{סכום\}/g, m.amount || 1).replace(/\{עיר\}/g, m.city || '').replace(/\{טלפון\}/g, m.phone || '').replace(/\{קישור\}/g, siteUrl() + '/me').replace(/\{הסרה\}/g, siteUrl() + '/x/' + xTok(m.id || 0));
 const noEmoji = s => String(s).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([,.!?:])/g, '$1').trim();
 const reminderText = (m, kind) => { const t = msgs(); return kind === 'mail' ? fillMsg(t.mail, m) : noEmoji(fillMsg(kind === 'call' ? t.call : t.sms, m)); };
 app.get('/api/admin/messages', aAuth, (_, res) => res.json({ ...msgs(), defaults: MSG0, max: MSG_MAX, site: siteUrl(), log: getKV('sends').list || [] }));
-app.put('/api/admin/messages', aAuth, (req, res) => { const b = req.body || {}, k = getKV('msgs'); for (const f in MSG0) if (b[f] !== undefined) { const v = String(b[f]).replace(/\r/g, '').trim().slice(0, MSG_MAX[f]); if (/^otp/.test(f) && v && !v.includes('{קוד}')) return bad(res, 'בנוסח של קוד האימות חייב להופיע {קוד}'); if (!v || v === MSG0[f]) delete k[f]; else k[f] = v; } setKV('msgs', k); res.json({ ok: true, ...msgs() }); });
+app.put('/api/admin/messages', aAuth, (req, res) => { const b = req.body || {}, k = getKV('msgs'); for (const f in MSG0) if (b[f] !== undefined) { const v = String(b[f]).replace(/\r/g, '').trim().slice(0, MSG_MAX[f]); if (/^otp/.test(f) && v && !v.includes('{קוד}')) return bad(res, 'בנוסח של קוד האימות חייב להופיע {קוד}'); if (f === 'first' && v && !v.includes('{הסרה}')) return bad(res, 'בהודעה הראשונה חייב להופיע {הסרה} – לפי החוק צריך לתת דרך להסרה'); if (!v || v === MSG0[f]) delete k[f]; else k[f] = v; } setKV('msgs', k); res.json({ ok: true, ...msgs() }); });
 // one-off SMS to a group of members, written by the office
 const SEND_TO = { all: "box_status!='cancelled'", sms: "box_status!='cancelled' AND remind_channel='sms'", delivered: "box_status='delivered'", waiting: "box_status IN ('new','out')" };
-const sendGroup = to => SEND_TO[to] ? db.prepare(`SELECT * FROM members WHERE ${SEND_TO[to]} AND phone LIKE '05%' ORDER BY id`).all() : [];
+const NOT_OUT = " AND IFNULL(optout_at,'')=''";
+const sendGroup = to => SEND_TO[to] ? db.prepare(`SELECT * FROM members WHERE ${SEND_TO[to]}${NOT_OUT} AND phone LIKE '05%' ORDER BY id`).all() : [];
 let sending = false;
 app.get('/api/admin/send/count', aAuth, (req, res) => { const o = {}; for (const k in SEND_TO) o[k] = sendGroup(k).length; res.json({ counts: o, busy: sending, smsReady: !!(unseal(getKV('mesergo').token) || getKV('sms').url) }); });
 app.post('/api/admin/send', aAuth, limit(6, 600000), async (req, res) => {
@@ -473,10 +478,43 @@ app.post('/api/admin/send', aAuth, limit(6, 600000), async (req, res) => {
   try { for (const m of list) { try { const r = await viaProvider('sms', m.phone, noEmoji(fillMsg(text, m))); if (r.status === 'sent') rec.sent++; else { rec.failed++; rec.lastError = r.info || ''; } } catch (e) { rec.failed++; rec.lastError = String(e.message).slice(0, 100); } if ((rec.sent + rec.failed) % 10 === 0) save(); await new Promise(x => setTimeout(x, 120)); } }
   finally { rec.done = true; save(); sending = false; }
 });
+// first message to people the office added by hand: who sends it, that it is the first, and a way out (Communications Law 30A)
+let firstBusy = false;
+app.post('/api/admin/members/first', aAuth, limit(10, 600000), async (req, res) => {
+  const ids = (req.body?.ids || []).map(Number).filter(Boolean).slice(0, 500); if (!ids.length) return bad(res, 'לא נבחרו קופות');
+  if (!(unseal(getKV('mesergo').token) || getKV('sms').url)) return bad(res, 'קודם מחברים ספק SMS בהגדרות');
+  if (firstBusy) return bad(res, 'שליחה קודמת עדיין רצה', 409); firstBusy = true;
+  const out = { sent: 0, failed: 0, skipped: 0, lastError: '' };
+  try {
+    for (const id of ids) {
+      const m = db.prepare('SELECT * FROM members WHERE id=?').get(id);
+      if (!m || m.optout_at || !/^05\d{8}$/.test(m.phone || '')) { out.skipped++; continue; }
+      try { const r = await viaProvider('sms', m.phone, noEmoji(fillMsg(msgs().first, m)));
+        if (r.status === 'sent') { out.sent++; db.prepare("UPDATE members SET welcome_at=datetime('now') WHERE id=?").run(m.id); } else { out.failed++; out.lastError = r.info || ''; } }
+      catch (e) { out.failed++; out.lastError = String(e.message).slice(0, 100); }
+      await new Promise(x => setTimeout(x, 120));
+    }
+  } finally { firstBusy = false; }
+  res.json({ ok: true, ...out });
+});
+const xPage = (body) => `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>רבינו שלי</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1633;color:#f3ead6;font-family:Arial,sans-serif;text-align:center;padding:24px}main{max-width:420px}img{width:120px}h1{color:#e5b64f;font-size:26px}p{font-size:17px;line-height:1.6}button{display:block;width:100%;margin:12px 0;padding:16px;border:0;border-radius:14px;font-size:18px;font-weight:700;cursor:pointer}.y{background:#e5b64f;color:#0d1633}.n{background:transparent;color:#f3ead6;box-shadow:inset 0 0 0 1px rgba(243,234,214,.5)}</style></head><body><main><img src="/logo.png" alt="רבינו שלי" onerror="this.remove()">${body}</main></body></html>`;
+app.get('/x/:t', (req, res) => {
+  const m = db.prepare('SELECT id, first, box_no, optout_at, consent_at FROM members WHERE id=?').get(xId(req.params.t)); res.setHeader('Cache-Control', 'no-store');
+  if (!m) return res.status(404).send(xPage('<h1>הקישור לא תקין</h1><p>אפשר לפנות אלינו בקו המידע.</p>'));
+  const t = req.params.t.replace(/[^\w.-]/g, '');
+  res.send(xPage(m.optout_at ? `<h1>הוסרת מרשימת התפוצה</h1><p>${m.first ? m.first.replace(/[<>&"]/g, '') + ', ' : ''}לא נשלח אליך יותר הודעות.</p><form method="post" action="/x/${t}"><input type="hidden" name="a" value="yes"><button class="y">טעות, אני רוצה לקבל עדכונים</button></form>`
+    : `<h1>שלום${m.first ? ' ' + m.first.replace(/[<>&"]/g, '') : ''}</h1><p>נרשמת למיזם "רבינו שלי" עם קופה מס׳ ${m.box_no}.${m.consent_at ? '<br>כבר אישרת לקבל מאיתנו עדכונים.' : ''}</p><form method="post" action="/x/${t}"><input type="hidden" name="a" value="yes"><button class="y">אני מאשר לקבל עדכונים</button></form><form method="post" action="/x/${t}"><input type="hidden" name="a" value="no"><button class="n">הסירו אותי</button></form>`));
+});
+app.post('/x/:t', express.urlencoded({ extended: false, limit: '2kb' }), (req, res) => {
+  const id = xId(req.params.t); if (!id) return res.status(404).send(xPage('<h1>הקישור לא תקין</h1>'));
+  if (req.body?.a === 'no') db.prepare("UPDATE members SET optout_at=datetime('now'), remind_channel='none' WHERE id=?").run(id);
+  else db.prepare("UPDATE members SET consent_at=datetime('now'), optout_at='' WHERE id=?").run(id);
+  res.send(xPage(req.body?.a === 'no' ? '<h1>הוסרת בהצלחה</h1><p>לא נשלח אליך יותר הודעות.</p>' : '<h1>תודה!</h1><p>אישרת לקבל עדכונים מ"רבינו שלי".</p>'));
+});
 async function tickReminders() {
   const now = new Date(); const hm = now.toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }); const dow = String(new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' })).getDay()); const t = today();
   if (offName(t)) return;
-  const due = db.prepare("SELECT * FROM members WHERE remind_channel!='none' AND box_status!='cancelled' AND remind_time=? AND instr(remind_days, ?)>0 AND id NOT IN (SELECT member_id FROM checkins WHERE day=?) AND id NOT IN (SELECT member_id FROM reminders WHERE day=?)").all(hm, dow, t, t);
+  const due = db.prepare("SELECT * FROM members WHERE remind_channel!='none' AND box_status!='cancelled' AND IFNULL(optout_at,'')='' AND remind_time=? AND instr(remind_days, ?)>0 AND id NOT IN (SELECT member_id FROM checkins WHERE day=?) AND id NOT IN (SELECT member_id FROM reminders WHERE day=?)").all(hm, dow, t, t);
   for (const m of due) {
     let status = 'queued', info = '';
     try {
