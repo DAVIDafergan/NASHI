@@ -3,7 +3,8 @@
 // Usage: node gen.js '{"viewers":2000,"arrivals":{"n":3000,"over":60},"donations":{"rate":50,"for":60},"slug":"loadtest"}'
 const http = require('http'), fs = require('fs');
 const cfg = Object.assign({ host: process.env.TARGET_HOST || '127.0.0.1', port: +(process.env.TARGET_PORT || 4100), w: 0, slug: 'loadtest', viewers: 0, viewersOver: 20, arrivals: null, donations: null, hold: 0, pid: 0, tag: 'run' }, JSON.parse(process.argv[2] || '{}'));
-const agent = new http.Agent({ keepAlive: true, maxSockets: 4000 });
+// page and API requests share a pool of kept-alive connections, the way Railway's edge talks to the app; each live viewer holds a socket of its own
+const agent = new http.Agent({ keepAlive: true, maxSockets: +(process.env.POOL || 96) });
 let ipn = 0; const ip = () => { ipn++; return `${11 + cfg.w}.${(ipn >> 16) & 255}.${(ipn >> 8) & 255}.${ipn & 255}`; };
 const lat = {}, err = {}, add = (k, ms) => (lat[k] ||= []).push(ms), bump = (k, why) => { err[k] ||= {}; err[k][why] = (err[k][why] || 0) + 1; };
 function req(name, method, path, { body, ipa, gzip = true } = {}) {
@@ -29,7 +30,7 @@ async function visit() {
 const sent = new Map(); let viewersUp = 0, viewersFail = 0, viewersDropped = 0; const viewerSockets = []; const got = [];
 function viewer(i) {
   return new Promise(res => {
-    const a = ip(); const r = http.request({ host: cfg.host, port: cfg.port, path: `/api/c/${cfg.slug}/stream`, headers: { 'x-forwarded-for': a, accept: 'text/event-stream' } }, s => {
+    const a = ip(); const r = http.request({ host: cfg.host, port: cfg.port, agent: false, path: `/api/c/${cfg.slug}/stream`, headers: { 'x-forwarded-for': a, accept: 'text/event-stream' } }, s => {
       if (s.statusCode !== 200) { viewersFail++; bump('stream', 'http' + s.statusCode); s.resume(); return res() }
       viewersUp++; got[i] = 0; let buf = '';
       s.setEncoding('utf8'); s.on('data', d => {
