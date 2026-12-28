@@ -2135,7 +2135,12 @@ app.all(['/pay/kesher/webhook', '/pay/kesher/webhook/:key'], limit(600, 60000), 
       if (typeof v.TransactionType === 'string' && !ttype) ttype = v.TransactionType;
       for (const k of Object.keys(v)) walk(v[k], depth + 1);
     })(body, 0);
-    if (!tag) return;
+    if (!tag) { // a charge of this account that did not start on our pages (a standing order, a terminal charge): field names only, no personal details
+      const keys = v => v && typeof v === 'object' ? Object.keys(v).slice(0, 60) : [];
+      const inner = Object.fromEntries(Object.entries(body).filter(([, v]) => v && typeof v === 'object').slice(0, 6).map(([k, v]) => [k, keys(v)]));
+      console.log('kesher hook: not ours', JSON.stringify({ ctype: String(req.headers['content-type'] || '').slice(0, 60), method: req.method, keys: keys(body), inner, hasTn: !!tn, code, status: stxt.slice(0, 40), type: ttype.slice(0, 40), accept: String(req.headers.accept || '').slice(0, 60) }));
+      return;
+    }
     const d = db.prepare("SELECT d.* FROM donations d WHERE d.id=? AND d.provider='kesher' AND d.status IN ('pending','paid')").get(+tag.slice(5));
     if (!d) return;
     const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
