@@ -1132,9 +1132,9 @@ body[data-skin="gala"] .gc .p span{max-height:5cqh!important;max-width:60%!impor
   </header>
   <main>
     <section class="center">
-      <div class="total"><small>סך הכל נאסף</small><b id="total"><span class="cur">₪</span>0</b><span class="of" id="of"></span></div>
+      <div class="total"><small id="kT">סך הכל נאסף</small><b id="total"><span class="cur">₪</span>0</b><span class="of" id="of"></span></div>
       <div class="meter" id="meter"><i id="bar"></i><span class="meter__pct" id="pct"></span></div>
-      <div class="stats"><span>תורמים <b id="count">0</b></span><span>נותרו ליעד <b id="left">0</b></span><span>תרומה ממוצעת <b id="avg">0</b></span></div>
+      <div class="stats"><span><i id="kC" style="font-style:normal">תורמים</i> <b id="count">0</b></span><span>נותרו ליעד <b id="left">0</b></span><span>תרומה ממוצעת <b id="avg">0</b></span></div>
     </section>
     <aside class="side">
       <h3 id="listTitle">התורמים האחרונים</h3>
@@ -1207,7 +1207,7 @@ function applySettings(s0){
   $('footer').style.display=s.showTicker?'':'none';
   $('ticker').innerHTML=`<span>${esc(s.ticker||'')}</span>`.repeat(6);
   $('clock').style.display=s.showClock?'':'none';
-  $('listTitle').textContent=s.latestFirst?'התורמים האחרונים':'התורמים המובילים';
+  {const L=s.lbl||{};$('kT').textContent=L.total||'סך הכל נאסף';$('kC').textContent=L.count||'תורמים';$('listTitle').textContent=L.list||(s.latestFirst?'התורמים האחרונים':'התורמים המובילים')}
   const q=$('qr');if(s.showQr&&s.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);$('qrText').textContent=s.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
   $('idle').textContent=s.idleMsg||'';{const g=$('gQr');if(g){const on=s.showQr!==false&&!!s.qrUrl;g.hidden=!on;if(on){const u='/qr.svg?m=0&d='+encodeURIComponent(s.qrUrl);if($('gQrImg').getAttribute('src')!==u)$('gQrImg').src=u}}}
 }
@@ -1375,7 +1375,7 @@ function pump(){if(busy||!queue.length)return;busy=true;const ev=queue.shift();s
 function showPop(ev,done){
   const d=ev.donation;const sk=['shtar','royal','grand'].includes(settings.skin);const tr=sk?tierOf(d.amount):0;const big=d.amount>=Number(settings.bigThreshold||1e9)||(sk&&tr===3);const cur=settings.currency||'₪';
   $('card').classList.toggle('big',big);
-  $('pk').textContent=sk?'הריני השותף':(big?'תרומה מיוחדת!':'תרומה חדשה');$('card').dataset.tier=tr;$('ptier').textContent=tr?(tierList()[tr-1].name||'שותף'):'';
+  $('pk').textContent=sk?'הריני השותף':(big?((settings.lbl||{}).popBig||'תרומה מיוחדת!'):((settings.lbl||{}).pop||'תרומה חדשה'));$('card').dataset.tier=tr;$('ptier').textContent=tr?(tierList()[tr-1].name||'שותף'):'';
   $('pn').textContent=d.donor;$('pa').innerHTML=settings.showAmount?`<span class="cur">${esc(cur)}</span>${fmt(d.amount)}`:'';
   $('pd').textContent=settings.dedicationShow?(d.dedication||''):'';$('pd').style.display=$('pd').textContent?'':'none';
   $('pb').textContent=settings.blessing||'';
