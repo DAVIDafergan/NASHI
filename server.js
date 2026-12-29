@@ -927,6 +927,15 @@ const unsubAsk = (res, o, action) => res.type('html').send(`<!doctype html><html
 </main></body></html>`);
 app.get('/x/:code', limit(120, 60000), (req, res) => { const l = db.prepare('SELECT * FROM unsub_links WHERE code=?').get(String(req.params.code || '')); if (!l) return unsubNo(res); unsubAsk(res, senderOf(l.org), '/x/' + encodeURIComponent(l.code)); });
 app.post('/x/:code', limit(60, 60000), (req, res) => { const l = unsubDo(req, false); if (!l) return unsubNo(res); unsubPage(res, senderOf(l.org), l.code, false); });
+// undo the removals made by those robots before the button: only a robot's own visit (a preview or spam checker, or the
+// out-of-date desktop Chrome that Google's checkers present), and only where nobody removed the same person by hand. Once.
+setTimeout(() => { try { if (!db.prepare("SELECT 1 FROM kv WHERE k='unsub_bot_fix'").get()) {
+  const BOT = /^(WhatsApp|antispam|facebookexternalhit|TelegramBot|Twitterbot|Slackbot|Googlebot|bingbot|LinkedInBot|Discordbot|SkypeUriPreview|Applebot|Google-|Mozilla\/5\.0 \(X11; Linux x86_64\) AppleWebKit\/537\.36 \(KHTML, like Gecko\) Chrome\/139\.0\.0\.0 Safari\/537\.36$)/i;
+  const rows = db.prepare("SELECT org,k,ua FROM consent_log WHERE act='revoke' AND src='link' AND ref!=''").all(); const by = new Map();
+  for (const r of rows) { const id = r.org + '|' + r.k, b = BOT.test(String(r.ua || '')); const v = by.get(id); by.set(id, { org: r.org, k: r.k, bot: (v ? v.bot : true) && b }); }
+  let n = 0; for (const v of by.values()) if (v.bot && db.prepare('DELETE FROM optouts WHERE org=? AND k=?').run(v.org, v.k).changes) { SPQ.log.run(v.org, v.k, 'restore', 'bot-preview', 'removal by an automatic link preview, not by the person', '', '', ''); n++; }
+  setKV('unsub_bot_fix', { at: new Date().toISOString(), restored: n }); console.log('unsub bot fix: restored', n, 'of', by.size);
+} } catch (e) { console.log('unsub bot fix failed', e.message); } }, 4000);
 
 app.post('/x/:code/all', limit(60, 60000), (req, res) => { const l = unsubDo(req, true); if (!l) return res.redirect('/x/' + encodeURIComponent(req.params.code)); unsubPage(res, senderOf(l.org), l.code, true); });
 
