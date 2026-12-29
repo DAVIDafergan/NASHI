@@ -32,12 +32,12 @@ main{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.25fr);gap:2.6c
 .prize{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:2cqmin;padding:2.6cqmin 2.2cqw;border-radius:3.4cqmin;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.14);box-shadow:0 4cqmin 9cqmin -4cqmin rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12);min-height:0;overflow:hidden}
 .prize::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 70% 55% at 50% 38%,color-mix(in srgb,var(--a) 34%,transparent),transparent 70%);pointer-events:none}
 .pimg{position:relative;min-height:0;display:grid;place-items:center}
-.pimg img{max-width:100%;max-height:100%;object-fit:contain;border-radius:2cqmin;filter:drop-shadow(0 3cqmin 5cqmin rgba(0,0,0,.55));animation:float 6s ease-in-out infinite}
-.pimg .ph{font-size:22cqmin;line-height:1;filter:drop-shadow(0 3cqmin 5cqmin rgba(0,0,0,.5));animation:float 6s ease-in-out infinite}
+.pimg img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:2cqmin;filter:drop-shadow(0 3cqmin 5cqmin rgba(0,0,0,.55));animation:float 6s ease-in-out infinite}
+.pimg .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:22cqmin;line-height:1;filter:drop-shadow(0 3cqmin 5cqmin rgba(0,0,0,.5));animation:float 6s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-1.4cqmin)}}
 .pt{position:relative;text-align:center}
 .pt .k{display:inline-block;font-weight:800;font-size:1.9cqmin;color:#1a1300;background:linear-gradient(90deg,var(--gold),#ffe9a3);padding:.6cqmin 1.8cqmin;border-radius:99px}
-#prize{font-family:var(--fd),var(--ft);font-weight:900;font-size:6.2cqmin;line-height:1.05;margin-top:1.2cqmin;text-wrap:balance}
+#prize{font-family:var(--fd),var(--ft);font-weight:900;font-size:6.2cqmin;line-height:1.12;margin-top:1.2cqmin;text-wrap:balance}
 #rtitle{color:var(--mut);font-size:2.3cqmin;margin-top:.8cqmin}
 .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:1cqmin;margin-top:1.8cqmin}
 .chip{font-size:2.1cqmin;font-weight:700;padding:.9cqmin 1.8cqmin;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);white-space:nowrap}
@@ -84,8 +84,8 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:2cqw;mi
 #cel p{font-size:4cqmin;font-weight:700;margin-top:1.6cqmin}
 #fx{position:absolute;inset:0;z-index:9;pointer-events:none}
 #off{position:absolute;top:1.4cqmin;left:50%;transform:translateX(-50%);z-index:10;background:#b91c1c;color:#fff;font-size:1.8cqmin;font-weight:700;padding:.6cqmin 1.6cqmin;border-radius:99px;display:none}#off.on{display:block}
-#unmute{position:fixed;bottom:18px;left:18px;z-index:20;border:0;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font:700 15px Heebo,sans-serif;padding:12px 18px;cursor:pointer;backdrop-filter:blur(8px)}#unmute.off{display:none}
-#fsBtn{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:20;border:0;border-radius:99px;background:rgba(255,255,255,.1);color:#fff;font:700 14px Heebo,sans-serif;padding:10px 16px;cursor:pointer;opacity:.6}
+#unmute{position:fixed;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:20;border:0;border-radius:99px;background:rgba(255,255,255,.14);color:#fff;font:700 15px Heebo,sans-serif;padding:12px 18px;cursor:pointer;backdrop-filter:blur(8px)}#unmute.off{display:none}#unmute.off~#fsBtn{display:block}
+#fsBtn{display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;border:0;border-radius:99px;background:rgba(255,255,255,.1);color:#fff;font:700 14px Heebo,sans-serif;padding:10px 16px;cursor:pointer;opacity:.6}
 body.preview #unmute,body.preview #fsBtn{display:none}
 /* standing screens */
 body.portrait main{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
@@ -144,14 +144,15 @@ function rows(){const W=S&&S.rw;const box=$('rows');if(!W){box.innerHTML='<div i
   $('more').textContent=W.count>L.length?'ועוד':'';let k=L.length;while(k>1&&box.scrollHeight>box.clientHeight+2){box.lastElementChild.remove();k--}
   $('more').textContent=W.count>k?`ועוד ${fmt(W.count-k)} ${grp?'קבוצות':'שגרירים'} בתחרות`:''}
 function render(s){S=s;apply(s.settings);const W=s.rw;
+  $('pk').hidden=!W;$('banner').hidden=true;
   if(!W){$('prize').textContent='';$('rtitle').textContent='';$('chips').innerHTML='';$('pimg').innerHTML='<div class="ph">🏆</div>';$('sub').textContent='מסך תגמולים';rows();return}
   const r=W.reward,grp=r.scope==='group';
-  $('sub').textContent=r.title||'תחרות השגרירים';$('prize').textContent=r.prize||r.title;$('rtitle').textContent=r.title&&r.prize?r.title:'';
+  $('sub').textContent=r.title||'תחרות השגרירים';{const P=r.prize||r.title||'',n=P.length;$('prize').textContent=P;$('prize').style.fontSize=n<=14?'':n<=24?'5cqmin':n<=36?'4.2cqmin':'3.6cqmin'}$('rtitle').textContent=r.title&&r.prize?r.title:'';
   $('pimg').innerHTML=r.img?`<img src="${esc(r.img)}" alt="">`:'<div class="ph">🏆</div>';
   $('pk').textContent=r.max_winners===1?'הפרס לראשון שמגיע':'הפרס';
   $('chips').innerHTML=`<span class="chip t">יעד: <b class="num">${cur}${fmt(r.target)}</b></span>`+(r.max_winners>0?`<span class="chip">${r.max_winners===1?'פרס אחד':`${fmt(r.max_winners)} פרסים`}${W.prizesLeft!==null&&W.winners?` · נותרו <b class="num">${fmt(W.prizesLeft)}</b>`:''}</span>`:`<span class="chip">לכל ${grp?'קבוצה':'שגריר'} שמגיע ליעד</span>`)+(W.winners?`<span class="chip">🏆 <b class="num">${fmt(W.winners)}</b> זכו</span>`:'')+(r.group?`<span class="chip">קבוצת ${esc(r.group)}</span>`:'');
   const b=$('banner');if(r.status==='soon'){b.hidden=false;b.className='soon';b.textContent='התחרות מתחילה ב-'+new Date(r.from_at.replace(' ','T')+'Z').toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}else if(r.status==='ended'){b.hidden=false;b.className='ended';b.textContent=W.prizesLeft===0?'כל הפרסים חולקו – תודה לכולם!':'התחרות הסתיימה – תודה לכולם!'}else b.hidden=true;
-  $('rh').textContent=W.winners&&r.status==='ended'?'הזוכים':'מי הכי קרוב לפרס';$('rc').textContent=`${fmt(W.count)} ${grp?'קבוצות':'שגרירים'} בתחרות`;
+  $('rh').textContent=W.winners&&r.status==='ended'?'הזוכים':r.status==='soon'?(grp?'הקבוצות בתחרות':'השגרירים בתחרות'):'מי הכי קרוב לפרס';$('rc').textContent=`${fmt(W.count)} ${grp?'קבוצות':'שגרירים'} בתחרות`;
   ENDS=r.endsIn?Date.now()+r.endsIn:0;tickEnd();
   // new winners since the last update: a celebration on the screen
   const now=W.rows.filter(p=>p.won).map(p=>p.id);if(won0){const fresh=W.rows.filter(p=>p.won&&!won0.includes(p.id));fresh.forEach((p,i)=>setTimeout(()=>celebrate(p,r),i*6500))}won0=now;
