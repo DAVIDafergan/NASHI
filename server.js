@@ -351,7 +351,8 @@ async function thankSms(c, d) {
 async function thankMail(c, d) {
   if (!mail.enabled() || !d.email || d.test || !autoOf(c).email) return;
   const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
-  const r = { name: d.name, amount: d.amount, email: d.email, link: '/c/' + c.slug };
+  // a standing order needs its months, its meta and its date, so the mail says per month, how many months and the next charge
+  const r = { name: d.name, amount: d.amount, email: d.email, link: '/c/' + c.slug, monthly: d.monthly, installments: d.installments, meta: d.meta, created: d.created };
   const { subject, html } = renderMail(c, 'thanks', r, process.env.BASE_URL || '');
   await mailFor(c, { to: d.email, subject, html, replyTo: owner.email });
 }
@@ -2818,8 +2819,10 @@ function renderMail(c, kind, r, baseUrl, footer = '') {
   const t = emailTpl(c, kind); const f = x => fill(x || '', r, c, baseUrl);
   // a standing order: the thank-you says so in plain words (per month, months, the next charge), whatever the template says
   if (kind === 'thanks' && r && r.monthly) { const months = Math.max(1, +r.installments || 1), per = Math.round((+r.amount || 0) / months), cur = c.currency === 'USD' ? '$' : '₪', first = !!J(r.meta || '{}').hkFirst;
-    t.body = String(t.body || '') + `\n\nהוראת קבע: ${cur}${per.toLocaleString('he-IL')} לחודש, ל-${months} חודשים${months > 1 ? ` (סה"כ ${cur}${(per * months).toLocaleString('he-IL')})` : ''}.${first ? ' החודש הראשון חויב היום' + (months > 1 ? `, והחיוב הבא יהיה ב-${hkNextDate(r.created)}` : '') + '.' : ''} על כל חיוב חודשי תישלח קבלה מנדרים פלוס.`;
-    t.body = t.body.replace(/\nסכום התרומה: ₪\{amount\}/, ''); }
+    const hk = [`🔁 הוראת קבע: ${cur}${per.toLocaleString('he-IL')} לחודש × ${months} חודשים${months > 1 ? ` (סה"כ ${cur}${(per * months).toLocaleString('he-IL')})` : ''}`, ...(first ? ['✓ החודש הראשון חויב היום', ...(months > 1 ? [`📅 החיוב הבא: ${hkNextDate(r.created)}`] : [])] : []), '🧾 על כל חיוב חודשי תישלח קבלה מנדרים פלוס'].join('\n');
+    // the default text: the order replaces the one-sum line and the receipt line; a text of the campaign's own: the order is added at the end
+    const b0 = String(t.body || ''), b1 = b0.replace(/\n\nסכום התרומה: ₪\{amount\}\nהקבלה תישלח על ידי העמותה דרך מערכת הסליקה\./, '\n\n' + hk);
+    t.body = b1 !== b0 ? b1 : b0.replace(/\n?סכום התרומה: ₪\{amount\}/, '') + '\n\n' + hk; }
   const owner = db.prepare('SELECT org_name, org FROM users WHERE id=?').get(c.user_id) || {};
   return { subject: f(t.subject), html: mail.template({ title: f(t.title), body: f(t.body), image: t.image, btnText: f(t.btnText), btnUrl: f(t.btnUrl), color: t.color, logo: c.logo ? (baseUrl + c.logo) : '', org: (J(c.settings).org || {}).name || owner.org_name || owner.org || '', footer }) };
 }
