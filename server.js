@@ -2560,9 +2560,10 @@ async function reconcileNedarim(c) {
           if (d.status === 'failed') { if (!err && !off) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id); console.log('nedarim keva restored', d.id, d.ref); } continue; }
           if (err) learnAmex(c, err);
           if (err && never) { // set up, never charged, and the card was refused: stays counted, marked for a new charge
-            hkBad++; const w = RECHARGE(err, true); if (d.note !== w) { db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(w, d.id); console.log('nedarim keva needs a new charge', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Success: x.Success, NextDate: x.NextDate })); } continue;
+            // "the charge day passed" is not a refusal: Nedarim set the first charge on a day already gone and has not tried the card yet
+            hkBad++; const w = /יום החיוב עבר/.test(err) ? '⏳ הוראת הקבע עוד לא חויבה: יום החיוב שנדרים קבעו עבר עוד לפני שההוראה הוקמה, והכרטיס עוד לא נוסה. רובוט הגבייה של נדרים (רץ כל כ-3 שעות) יחייב אותה בהרצה הבאה, או מיד בלחיצה על "שדר" בנדרים. התרומה נשארת בספירה.' : RECHARGE(err, true); if (d.note !== w) { db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(w, d.id); console.log('nedarim keva needs a new charge', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Success: x.Success, NextDate: x.NextDate })); } continue;
           }
-          if (!err && !off && +x.Success > 0 && /^(⏳ הוראת קבע הוקמה|⚠ צריך לחייב מחדש)/.test(d.note || '')) { db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (${x.Success} חיובים עד כה) ✓`, d.id); continue; }
+          if (!err && !off && +x.Success > 0 && /^(⏳ הוראת קבע הוקמה|⏳ הוראת הקבע עוד לא חויבה|⚠ צריך לחייב מחדש)/.test(d.note || '')) { db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (${x.Success} חיובים עד כה) ✓`, d.id); continue; }
           const warn = err || off ? `⚠ הוראת הקבע בנדרים ${off ? 'אינה פעילה' : 'נתקלה בסירוב'}${err ? ': ' + err.slice(0, 120) : ''}. החיוב לא עבר – בדקו בנדרים פלוס.` : '';
           if (warn) { hkBad++; if (d.note !== warn) { db.prepare('UPDATE donations SET note=?, verified=0 WHERE id=?').run(warn, d.id); console.log('nedarim keva problem', d.id, JSON.stringify({ keva: d.ref, ErrorText: err.slice(0, 120), Enabled: x.Enabled, Success: x.Success, Itra: x.Itra, NextDate: x.NextDate })); } }
           else if (/^⚠ הוראת הקבע בנדרים/.test(d.note || '')) db.prepare('UPDATE donations SET note=?, verified=1 WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id);
@@ -2746,7 +2747,7 @@ const recipients = (c, audience, byEmail = false, opts = {}) => {
   if (audience === 'ambassadors') db.prepare('SELECT name,phone,email,slug FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).forEach(t => push({ ...t, link: '/c/' + c.slug + '/' + t.slug }));
   // standing orders that Nedarim refused on the first charge: still counted, and the link lets the donor give the same
   // gift again with another card; once that one is paid, it takes the place of the refused one (it is not counted twice)
-  else if (audience === 'recharge') db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND note LIKE ? ORDER BY id DESC`).all(c.id, test, RECHARGE_LIKE)
+  else if (audience === 'recharge') db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND note LIKE ? AND note NOT LIKE '%יום החיוב עבר%' ORDER BY id DESC`).all(c.id, test, RECHARGE_LIKE)
     .forEach(d => push({ ...d, did: d.id, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
   else if (audience === 'pending' || audience === 'unfinished' || audience === 'selected') {
     const ids = audience === 'selected' ? String(opts.ids || '').split(',').map(Number).filter(Boolean) : null;
