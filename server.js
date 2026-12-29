@@ -2720,6 +2720,10 @@ const recipients = (c, audience, byEmail = false, opts = {}) => {
       .forEach(d => push({ ...d, did: d.id, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
   }
   else db.prepare("SELECT name,phone,email,amount FROM donations WHERE campaign_id=? AND status='paid' AND test=? ORDER BY id DESC").all(c.id, test).forEach(push);
+  // ambassadors are the campaign's own volunteers, added by the organisation: every one of them can get a message
+  // (their personal link, updates), without a marketing consent; only one who asked to be removed is left out.
+  // Donors still need a consent
+  if (audience === 'ambassadors') return test || opts.all ? out : out.filter(r => !optedOut(c.user_id, r));
   return test || opts.all ? out : out.filter(r => mktOk(c.user_id, r));
 };
 // a reminder went out: every unfinished attempt of that person in this campaign is marked, so the list is of people still to reach
@@ -2851,7 +2855,7 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
     if (!chOn(req.c, 'email')) return bad(res, mail.enabled() ? 'שליחת מיילים לא פתוחה לקמפיין הזה – פנו אלינו' : 'שליחת מייל עדיין לא מופעלת במערכת');
     const list = recipients(req.c, b.audience, true, { ids: b.ids });
     const remind = ['unfinished', 'selected', 'pending'].includes(b.audience) && text;
-    const foot = r => adFooter(req.c.user_id, r, 'קיבלתם את ההודעה כי אישרתם לקבל עדכונים.');
+    const foot = r => adFooter(req.c.user_id, r, b.audience === 'ambassadors' ? 'קיבלתם את ההודעה כי אתם שגרירים בקמפיין.' : 'קיבלתם את ההודעה כי אישרתם לקבל עדכונים.');
     const mkMail0 = r => remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`, foot(r)) } : renderMail(req.c, b.kind || 'update', r, base(req), foot(r));
     const mkMail = r => { const m = mkMail0(r); return { ...m, subject: adSubject(m.subject) }; };
     if (test) { if (!mail.enabled()) return bad(res, 'שליחת מייל עדיין לא מופעלת במערכת'); const r = { ...(list[0] || SAMPLE) }, { subject, html } = mkMail(r); const o = await mail.send({ to: req.user.email, subject: '[בדיקה] ' + subject, html }); return res.json({ ok: o.ok, test: true, to: req.user.email, as: r.name || '' }); }
@@ -2865,7 +2869,7 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
     for (const r of list) { try { const { subject, html } = mkMail(r); const o = await mailFor(req.c, { to: r.email, subject, html, replyTo: owner.email }); if (o.ok) { sent++; if (remind) markReminded(req.c, [r]); } else failed++; } catch { failed++; } await new Promise(x => setTimeout(x, 120)); }
     return db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   }
-  const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length && !test) return bad(res, 'אין נמענים שאישרו קבלת הודעות');
+  const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length && !test) return bad(res, b.audience === 'ambassadors' ? 'אין שגרירים עם מספר טלפון' : 'אין נמענים שאישרו קבלת הודעות');
   if (!test && needSender(res, req.c.user_id)) return;
   const ad = r => adText(req.c.user_id, r, fill(text, r, req.c, base(req)));
   const ch = b.channel === 'wa' ? 'wa' : 'sms'; const cfg = (getKV('msg')[ch]) || {}; if (!chAllowed(req.c, ch)) return bad(res, (ch === 'wa' ? 'וואטסאפ אוטומטי' : 'SMS') + ' לא פתוח לקמפיין הזה – פנו אלינו להפעלה'); if (!cfg.type) return bad(res, ch === 'wa' ? 'שליחת וואטסאפ אוטומטית עדיין לא הופעלה במערכת' : 'שליחת SMS עדיין לא הופעלה במערכת');
