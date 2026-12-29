@@ -1936,6 +1936,8 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
     const fee = Math.round(+b.fee || 0), feeOk = fee > 0 && fee <= Math.ceil(amount * 0.11) + 1;
     if (method !== 'card' || feeOk) db.prepare('UPDATE donations SET meta=? WHERE id=?').run(JSON.stringify({ ...(method !== 'card' ? { method } : {}), ...(feeOk ? { fee } : {}) }), donation.id);
     if (out.ref) db.prepare('UPDATE donations SET ref=? WHERE id=?').run(String(out.ref), donation.id);
+    // a standing order whose first month is charged at once: the notices that come back are read with that in mind
+    if (out.hkFirst) { const m0 = J(db.prepare('SELECT meta FROM donations WHERE id=?').get(donation.id)?.meta || '{}'); db.prepare('UPDATE donations SET meta=? WHERE id=?').run(JSON.stringify({ ...m0, hkFirst: 1 }), donation.id); }
     res.json({ ...out, donationId: donation.id, token, returnUrl: `${base(req)}/pay/return/${token}` });
   } catch (e) { db.prepare("UPDATE donations SET status='failed', meta=? WHERE id=?").run(JSON.stringify({ error: e.message }), donation.id); logEvent('payment.error', { level: 'error', cid: c.id, ip: req.ip, msg: `${c.title} · ${type}: ${e.message}`.slice(0, 300) }); bad(res, 'שגיאה בחיבור לספק הסליקה: ' + e.message, 502); }
 });
@@ -2428,8 +2430,28 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   const fromNed = nedTrusted(req, c), sigState = nedSig(req, String(cfg.webhookSecret || '').trim());
   console.log('nedarim callback in', d.id, d.status, JSON.stringify({ ...seen, trusted: fromNed, signature: sigState }));
   if (sigState === 'bad' || sigState === 'stale') console.log('⚠ nedarim notice with a wrong signature', d.id, sigState, ipOfReq(req));
+  // a standing order whose first month was charged at once: two notices on one donation, the charge (TransactionId) and the
+  // order for the months left (KevaId). Whichever comes first counts the donation, once; the other only completes the record.
+  const HKF = !!d.monthly && !!J(d.meta || '{}').hkFirst, kidB = String(b.KevaId || '').replace(/\D/g, ''), tidB = String(b.TransactionId || '').trim();
+  const firstNow = HKF && !!tidB && !kidB;
+  if (HKF && d.status === 'paid') {
+    if (!fromNed) return;
+    const n0 = String(d.note || '');
+    if (r.paid && kidB) {
+      db.prepare('UPDATE donations SET ref=? WHERE id=?').run('HK' + kidB, d.id);
+      db.prepare('UPDATE donations SET note=? WHERE id=?').run(`${/חויבה בהצלחה/.test(n0) ? n0.replace(/ ⏳.*$/, '') + ' ' : ''}הוראת קבע לחודשים הבאים הוקמה בנדרים (מזהה ${kidB})${b.NextDate ? ', חיוב הבא: ' + String(b.NextDate).slice(0, 20) : ''} ✓`.slice(0, 600), d.id);
+      console.log('nedarim first-month order: the order for the months left is set up', d.id, kidB); return;
+    }
+    if (r.paid && firstNow && !/חויבה בהצלחה/.test(n0)) { const k0 = /^HK\d+/.test(String(d.ref || '')) ? String(d.ref).slice(2) : ''; db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`החודש הראשון של הוראת הקבע חויבה בהצלחה מיד (עסקה ${tidB.slice(0, 14)}) ✓${k0 ? ` הוראת קבע לחודשים הבאים הוקמה בנדרים (מזהה ${k0}) ✓` : ''}`, d.id); return; }
+    if (!r.paid && !String(b.BackMessage || '').trim() && !/הוראת קבע לחודשים הבאים הוקמה/.test(n0)) {
+      const why = String(b.Message || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      db.prepare('UPDATE donations SET note=? WHERE id=?').run(`⚠ החודש הראשון חויב, אבל הוראת הקבע לחודשים הבאים לא הוקמה בנדרים${why ? ': ' + why : ''}. התרומה נשארת בספירה; יש לפנות לתורם או להקים את ההוראה בנדרים.`, d.id);
+      console.log('nedarim first-month order: the order for the months left failed', d.id, why); return;
+    }
+    return;
+  }
   if (d.status === 'paid') return;
-  const log = (note, extra = {}) => { console.log('nedarim callback not counted', d.id, note); return db.prepare("UPDATE donations SET note=?, meta=? WHERE id=?").run(note, JSON.stringify({ ...r.meta, ...extra, at: new Date().toISOString() }).slice(0, 4000), d.id); };
+  const log = (note, extra = {}) => { console.log('nedarim callback not counted', d.id, note); return db.prepare("UPDATE donations SET note=?, meta=? WHERE id=?").run(note, JSON.stringify({ ...r.meta, ...extra, ...(HKF ? { hkFirst: 1 } : {}), at: new Date().toISOString() }).slice(0, 4000), d.id); };
   if (!r.paid && String(b.BackMessage || '').trim()) return; // NEED CAPTCHA / NEED PHONE …: the donor is still in the middle, per Nedarim's document
   if (!r.paid) {
     db.prepare("UPDATE donations SET status='failed' WHERE id=? AND status='pending'").run(d.id); const why = String(b.Message || '').replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -2437,7 +2459,7 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
     if (AMEX_RE.test(why)) { const cs = J(c.settings); if (cs.noAmex === undefined) db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify({ ...cs, noAmex: true }), c.id); }
     return log('נדרים: העסקה נדחתה' + (why ? ' – ' + why : ' (' + String(b.Status || '') + ')'));
   }
-  const isHK = !!d.monthly || /^hk$/i.test(String(b.PaymentType || b.TransactionType || '')) || (!!b.KevaId && !b.TransactionId);
+  const isHK = !firstNow && (!!d.monthly || /^hk$/i.test(String(b.PaymentType || b.TransactionType || '')) || (!!b.KevaId && !b.TransactionId));
   if (!r.ref && isHK) r.ref = String(b.HKId || b.HkId || b.KevaID || b.MasavId || b.ID || b.Id || '');
   if (!r.ref && !isHK) return log('⚠ התקבל אישור ללא מספר עסקה – לא נספר. בדקו בנדרים.');
   if (r.mosad && cfg.mosadId && r.mosad !== String(cfg.mosadId)) return log('⚠ מספר מוסד לא תואם – לא נספר.');
@@ -2445,7 +2467,7 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
   const amtOk = !r.amount || Math.abs(r.amount - d.amount) <= 1 || Math.abs(r.amount - perPay) <= 1;
   if (!amtOk) return log(`⚠ סכום לא תואם (נדרים: ${r.amount}, בקשה: ${d.amount}) – לא נספר.`);
   const curN = String(b.Currency || '').trim(); if (curN && curN !== (d.currency === 'USD' ? '2' : '1')) return log(`⚠ מטבע לא תואם (נדרים: ${curN === '2' ? 'דולר' : 'שקל'}) – לא נספר.`);
-  const monN = +String(b.Month || (isHK ? b.Tashloumim : '') || '').trim(); if (isHK && monN > 0 && d.installments > 1 && monN !== +d.installments) return log(`⚠ מספר החודשים בנדרים (${monN}) שונה מהבקשה (${d.installments}) – לא נספר. בדקו את ההוראה בנדרים.`);
+  const monN = +String(b.Month || (isHK ? b.Tashloumim : '') || '').trim(); if (isHK && monN > 0 && d.installments > 1 && monN !== +d.installments && !(HKF && monN === +d.installments - 1)) return log(`⚠ מספר החודשים בנדרים (${monN}) שונה מהבקשה (${d.installments}) – לא נספר. בדקו את ההוראה בנדרים.`);
   db.prepare('UPDATE donations SET ref=? WHERE id=? AND ref=\'\'').run(r.ref, d.id);
   console.log('nedarim callback', d.id, JSON.stringify({ Status: b.Status, TransactionId: b.TransactionId, KevaId: b.KevaId, Amount: b.Amount, Mosad: b.Mosad, PaymentType: b.PaymentType }));
   // STRICT: a one-time charge is counted only after we read it back from Nedarim's own history (ApiPassword).
@@ -2454,22 +2476,22 @@ app.all('/pay/nedarim/callback', limit(120, 60000), async (req, res) => {
     // Setting up a standing order is not a charge. AuthorisationNumber full = the card company approved the order (good for the first month at least);
     // empty = nothing was checked with the card company yet, and only the first charge (within about 3 hours) will tell.
     const auth = !!String(b.AuthorisationNumber || '').trim(), next = b.NextDate ? ', חיוב ראשון: ' + String(b.NextDate).slice(0, 20) : '';
-    markPaid(d.id, { ref: r.ref ? 'HK' + String(r.ref).replace(/^HK/, '') : '', meta: { ...r.meta, verified: auth ? 1 : 0, hk: true, auth }, amount: d.amount });
+    markPaid(d.id, { ref: r.ref ? 'HK' + String(r.ref).replace(/^HK/, '') : '', meta: { ...r.meta, verified: auth ? 1 : 0, hk: true, auth, ...(HKF ? { hkFirst: 1 } : {}) }, amount: d.amount });
     return db.prepare('UPDATE donations SET verified=?, note=? WHERE id=?').run(auth ? 1 : 0, auth
       ? `הוראת קבע הוקמה בנדרים ואושרה מול חברת האשראי (מזהה ${r.ref})${next}. אם חיוב ייכשל, תופיע כאן אזהרה.`
       : `⏳ הוראת קבע הוקמה בנדרים (מזהה ${r.ref || '?'})${next}, אבל חברת האשראי עוד לא אישרה את הכרטיס. אם החיוב הראשון ייכשל, התרומה תרד מהספירה לבד ותסומן כנכשלה.`, d.id);
   }
   if (fromNed && String(b.Confirmation || '').trim()) {
-    markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, byAddress: 1 }, amount: d.amount });
-    return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('אושר בעדכון ישיר משרת נדרים ✓', d.id);
+    markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, byAddress: 1, ...(firstNow ? { hkFirst: 1, first: r.ref } : {}) }, amount: d.amount });
+    return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(firstNow ? `החודש הראשון של הוראת הקבע חויבה בהצלחה מיד (עסקה ${String(r.ref).slice(0, 14)}) ✓ ⏳ מקימים את ההוראה לחודשים הבאים` : 'אושר בעדכון ישיר משרת נדרים ✓', d.id);
   }
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const v = await providers.nedarim.verify({ cfg, transactionId: r.ref });
       if (v.found) {
         if (Math.abs(v.amount - d.amount) > 1 && Math.abs(v.amount - perPay) > 1) return log(`⚠ סכום בנדרים (${v.amount}) שונה מהבקשה (${d.amount}) – לא נספר.`);
-        markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, nedarim: v.record }, amount: d.amount });
-        return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('אומת מול שרת נדרים ✓', d.id);
+        markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1, nedarim: v.record, ...(firstNow ? { hkFirst: 1, first: r.ref } : {}) }, amount: d.amount });
+        return db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(firstNow ? `החודש הראשון של הוראת הקבע חויבה בהצלחה מיד (עסקה ${String(r.ref).slice(0, 14)}) ✓ ⏳ מקימים את ההוראה לחודשים הבאים` : 'אומת מול שרת נדרים ✓', d.id);
       }
       if (v.temporary) return log('⏳ נדרים רשמו עסקה זמנית (בלי מספר אישור מחברת האשראי) – לא נספרה עד שתחויב בפועל.');
       return log('⏳ נדרים דיווחו OK אבל העסקה עדיין לא מופיעה בהיסטוריה שלהם – לא נספרה. נבדוק שוב אוטומטית כל 5 דקות.');
@@ -2529,7 +2551,7 @@ async function reconcileNedarim(c) {
     // same phone, same monthly sum, registered within two days of the attempt, and not already used by another donation.
     let hk = 0;
     const pend = db.prepare("SELECT * FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND status='pending' AND created > datetime('now','-14 days')").all(c.id);
-    const live = db.prepare("SELECT id,ref,note,amount,installments,status,test FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND ref!='' AND (status='paid' OR (status='failed' AND note LIKE '✗ הוראת הקבע%')) AND created > datetime('now','-70 days')").all(c.id);
+    const live = db.prepare("SELECT id,ref,note,amount,installments,status,test,meta FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND ref!='' AND (status='paid' OR (status='failed' AND note LIKE '✗ הוראת הקבע%')) AND created > datetime('now','-70 days')").all(c.id);
     let hkBad = 0;
     if (pend.length || live.length) {
       try {
@@ -2556,7 +2578,7 @@ async function reconcileNedarim(c) {
         for (const d of live) {
           const x = byId.get(String(d.ref).replace(/^HK/, '')); if (!x) continue;
           const err = String(x.ErrorText || '').trim(), off = x.Enabled === false || /^(0|false|לא|no)$/i.test(String(x.Enabled ?? '').trim());
-          const never = !(+x.Success > 0);
+          const never = !(+x.Success > 0) && !J(d.meta || '{}').hkFirst; // a first month charged at once is a charge
           if (d.status === 'failed') { if (!err && !off) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id); console.log('nedarim keva restored', d.id, d.ref); } continue; }
           if (err) learnAmex(c, err);
           if (err && never) { // set up, never charged, and the card was refused: stays counted, marked for a new charge
