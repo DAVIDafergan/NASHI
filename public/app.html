@@ -1,7 +1,6 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
-<script src="/i18n.js?v=1"></script>
 <script>
   (function (w, d, s, u) {
     if (w.oaiq) return;
@@ -1597,7 +1596,7 @@ body.mx #topbar .bellt{display:none}
   <div class="art"><div><div class="logo" style="display:flex;align-items:center;gap:10px"><img src="/logo.svg" alt="" style="width:44px"><span dir="ltr" class="wmk">Give<b style="color:#7cb4ff;font-weight:900">IL</b></span></div><h1 style="margin-top:50px">קמפיין גיוס שעובד,<br>תוך חצי שעה.</h1><p>פלטפורמת קמפייני גיוס לעמותות: דף קמפיין חי, שגרירים, סליקה שלכם, מסך אירוע ומדריך חכם שמלווה אתכם.</p>
     <ul><li>הסליקה שלכם, בלי עמלת פלטפורמה</li><li>מצב בדיקה מלא לפני העלייה לאוויר</li><li>עברית, אנגלית, צרפתית, ספרדית</li><li>אימות עמותה מול רשם העמותות</li></ul></div><div class="small" style="opacity:.7;display:flex;align-items:center;gap:8px"><img src="/logo.svg" alt="" style="width:22px">GIVEIL · צדקה תציל ממוות</div></div>
   <div class="frm">
-    <form id="loginF"><div style="display:flex;justify-content:flex-end;margin-bottom:-6px"><span data-langpick></span></div><h2>כניסה לחשבון</h2><label>אימייל<input type="email" id="lEmail" autocomplete="email" dir="ltr" required></label><label>סיסמה<input type="password" id="lPass" autocomplete="current-password" required></label><div class="err" id="lErr"></div><button class="b p" type="submit">כניסה</button><div class="sw">אין לכם חשבון? <a href="#" onclick="swap('reg');return false">הרשמה חינם</a> · <a href="#" onclick="forgot();return false">שכחתי סיסמה</a></div></form>
+    <form id="loginF"><h2>כניסה לחשבון</h2><label>אימייל<input type="email" id="lEmail" autocomplete="email" dir="ltr" required></label><label>סיסמה<input type="password" id="lPass" autocomplete="current-password" required></label><div class="err" id="lErr"></div><button class="b p" type="submit">כניסה</button><div class="sw">אין לכם חשבון? <a href="#" onclick="swap('reg');return false">הרשמה חינם</a> · <a href="#" onclick="forgot();return false">שכחתי סיסמה</a></div></form>
     <form id="resetF" hidden><h2>בחירת סיסמה חדשה</h2><label>סיסמה חדשה (6+ תווים)<input type="password" id="nPass" autocomplete="new-password" required minlength="6"></label><div class="err" id="nErr"></div><button class="b p" type="submit">שמירה וכניסה</button></form>
     <form id="codeF" hidden><h2>אימות כתובת המייל</h2><p class="muted" style="margin:0 0 6px">שלחנו קוד בן 6 ספרות ל-<b id="cEmail" dir="ltr"></b>.<br>הקלידו אותו כאן כדי להמשיך.</p><label>קוד אימות<input id="cCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" style="font-size:28px;letter-spacing:12px;text-align:center;font-weight:700" required></label><div class="err" id="cErr"></div><button class="b p" type="submit" id="cGo">אימות והמשך</button><div class="sw">לא הגיע? בדקו בתיקיית הספאם, או <a href="#" id="cResend">שלחו קוד חדש</a> · <a href="#" onclick="swap('login');return false">חזרה</a></div></form>
     <form id="regF" hidden autocomplete="on" novalidate>
@@ -1670,7 +1669,7 @@ body.mx #topbar .bellt{display:none}
   <a href="#/account" data-p="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>החשבון שלי</a>
   <a href="#/team" data-p="team" id="teamNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 11v6M14 14h6"/></svg>צוות והרשאות</a>
   <a href="#/admin" data-p="admin" id="adminNav" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg>ניהול-על</a>
-  <div class="foot"><div class="u"><div class="av" id="uAv"></div><div><b id="uName"></b><span id="uOrg" class="small"></span></div></div><span data-langpick class="langpick"></span><a href="#" id="logout">יציאה</a></div>
+  <div class="foot"><div class="u"><div class="av" id="uAv"></div><div><b id="uName"></b><span id="uOrg" class="small"></span></div></div><a href="#" id="logout">יציאה</a></div>
 </aside>
 <main>
   <div class="mbar"><button class="ib" onclick="drawer(true)" aria-label="תפריט">☰</button><a class="lg" href="#/"><img src="/logo.svg" alt=""><span dir="ltr" class="wmk">Give<b style="color:#7cb4ff;font-weight:900">IL</b></span></a><span class="sp"></span><button class="ib ai" onclick="toggleGuide(true)" aria-label="המדריך">✦</button></div>
