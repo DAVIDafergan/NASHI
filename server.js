@@ -330,22 +330,24 @@ const orgMail = uid => { const cap = pricing().subMailCap; const used = db.prepa
 const mailState = c => { const cap = pricing().mailCap, used = usedOf(c.id, 'email').n; return { cap, used, left: cap ? Math.max(0, cap - used) : Infinity }; };
 // the one way a campaign sends an SMS: allowance checked, message sent, parts counted.
 // Every SMS carries a way to stop them (the law asks it of advertising, and we do it for all), and nobody who asked to stop gets one.
-async function smsFor(c, phone, text) {
+async function smsFor(c, phone, text, opt = {}) {
   if (optedOut(c.user_id, { phone })) return false;
-  if (!/להסרה/.test(text)) text = `${String(text).trimEnd()}\nלהסרה: ${unsubUrl(c.user_id, { phone })}`;
+  // a service message (a thank-you, an ambassador's link or update) goes without the removal line; anything else gets a short one
+  if (!opt.svc && !/להסרה/.test(text)) text = `${String(text).trimEnd()}\nלהסרה: ${bareUrl(unsubUrl(c.user_id, { phone }))}`;
   const u = smsUnits(text), st = smsState(c); const from = st.monthLeft >= u ? 'smsm' : st.packLeft >= u ? 'sms' : ''; if (!from) throw new Error(st.sub ? 'החבילה החודשית של המנוי נגמרה' : 'חבילת ה-SMS נגמרה'); countMsg(c.id, from, 1, u); try { await sendSms(getKV('msg').sms || {}, phone, text); } catch (e) { countMsg(c.id, from, -1, -u); throw e; } return true; }
 const mailFor = async (c, opts) => { const o = await mail.send(opts); if (o && o.ok) countMsg(c.id, 'email', 1, 1); return o; };
 // ---- what a donor gets by itself after a donation: the campaign chooses mail and/or SMS ----
-const AUTO_SMS0 = '{name}, תודה רבה! תרומתך בסך {amount} ל{campaign} התקבלה.';
-const AMB_SMS0 = { ambWelcomeSmsText: '{name}, ברוכים הבאים לשגרירי {campaign}! הקישור האישי שלך: {link}', ambDonSmsText: '{donor} תרם/ה {amount} דרך הקישור שלך! עד עכשיו גייסת {raised} מ-{count} תורמים.' };
+// written to fit one SMS (70 characters) with ordinary names and sums
+const AUTO_SMS0 = '{name}, תודה על תרומתך {amount} ל{campaign}!';
+const AMB_SMS0 = { ambWelcomeSmsText: '{name}, הקישור שלך ל{campaign}: {link}', ambDonSmsText: '{donor} תרם/ה {amount} דרכך! גייסת {raised} מ-{count} תורמים' };
 const smsClean = t => String(t).replace(/[\u2600-\u27BF\u{1F300}-\u{1FAFF}\uFE0F]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
 const autoOf = c => { const a = J(c.settings).auto || {}; return { email: a.email !== false, sms: !!a.sms, smsText: (a.smsText && String(a.smsText).trim()) || AUTO_SMS0, smsMin: Math.max(0, Math.round(+a.smsMin || 0)), smsSkipMail: !!a.smsSkipMail, ambWelcomeMail: a.ambWelcomeMail !== false, ambDonMail: a.ambDonMail !== false, ambWelcomeSms: !!a.ambWelcomeSms, ambDonSms: !!a.ambDonSms, ambWelcomeSmsText: (a.ambWelcomeSmsText && String(a.ambWelcomeSmsText).trim()) || AMB_SMS0.ambWelcomeSmsText, ambDonSmsText: (a.ambDonSmsText && String(a.ambDonSmsText).trim()) || AMB_SMS0.ambDonSmsText }; };
 async function thankSms(c, d) {
   const a = autoOf(c); if (!a.sms || d.test || !chOn(c, 'sms')) return;
   const ph = String(d.phone || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return;
   if (d.amount < a.smsMin) return; if (a.smsSkipMail && a.email && d.email && mail.enabled()) return;
-  const text = waFill(a.smsText, { name: first(d.name), fullname: d.name || '', amount: nis(d.amount, c), campaign: c.title, link: `${SITE()}/c/${c.slug}` }).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
-  try { await smsFor(c, ph, text); logEvent('sms.sent', { cid: c.id, msg: `תודה לתורם → ${ph.slice(0, 4)}…${ph.slice(-3)}`, meta: { did: d.id } }); }
+  const text = waFill(a.smsText, { name: first(d.name), fullname: d.name || '', amount: nis(d.amount, c), campaign: smsName(c), link: bareUrl(`${SITE()}/c/${c.slug}`) }).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
+  try { await smsFor(c, ph, text, { svc: true }); logEvent('sms.sent', { cid: c.id, msg: `תודה לתורם → ${ph.slice(0, 4)}…${ph.slice(-3)}`, meta: { did: d.id } }); }
   catch (e) { logEvent('sms.error', { level: 'warn', cid: c.id, msg: `תודה לתורם: ${e.message}`.slice(0, 200), meta: { did: d.id } }); }
 }
 async function thankMail(c, d) {
@@ -709,7 +711,14 @@ function unsubCode(oid, r) {
 }
 const unsubUrl = (oid, r) => `${CANON}/x/${unsubCode(oid, r)}`;
 const adSubject = s => (/^\s*פרסומת/.test(s) ? s : 'פרסומת: ' + s);
-const adText = (oid, r, text) => { const o = senderOf(oid); const t = String(text || '').trim(); return `${/^\s*פרסומת/.test(t) ? '' : `פרסומת מ${o.name || 'העמותה'}:\n`}${t}\nלהסרה: ${unsubUrl(oid, r)}`; };
+// SMS are paid by the part (70 Hebrew characters), so they carry only what is needed: links without https://, the campaign's
+// short name, the organisation without "(ע"ר)". An advertisement still opens with "פרסומת" and ends with a way to stop them;
+// a service message (to the campaign's own ambassadors, a standing order to charge again) has neither, and opt-outs are still kept.
+const bareUrl = u => String(u || '').replace(/^https?:\/\//, '');
+const smsName = c => { const s = String(J(c.settings).shortName || '').trim(); if (s) return s.slice(0, 30); const t = String(c.title || '').split(/\s+[-–|:]\s+/)[0].trim(); return t.length <= 24 ? t : t.slice(0, 24).replace(/\s+\S*$/, ''); };
+const orgShort = n => String(n || '').replace(/\s*\(?\s*ע["״~'׳]?ר\s*\)?\s*$/, '').trim();
+const SVC_AUD = new Set(['ambassadors', 'recharge']);
+const adText = (oid, r, text, svc) => { const t = String(text || '').trim(); if (svc) return t; const o = senderOf(oid); return `${/^\s*פרסומת/.test(t) ? '' : `פרסומת מ${orgShort(o.name) || 'העמותה'}:\n`}${t}\nלהסרה: ${bareUrl(unsubUrl(oid, r))}`; };
 const tailOut = (oid, r) => `\nלהסרה מהודעות: ${unsubUrl(oid, r)}`;
 const adFooter = (oid, r, why) => { const o = senderOf(oid), e = mail.esc; return `${why ? e(why) + ' ' : ''}נשלח על ידי ${e(o.name || 'העמותה')}${o.phone ? ' · ' + e(o.phone) : ''}${o.email ? ' · ' + e(o.email) : ''}. <a href="${unsubUrl(oid, r)}" style="color:#6b6762">להסרה מרשימת התפוצה</a>`; };
 // the undertaking every organisation accepts before it sends: it is the sender, it writes only to people who agreed, and it carries the claims
@@ -2064,7 +2073,7 @@ async function ambassadorFlow(c, d) { // called after a donation is paid
     const t = db.prepare('SELECT * FROM teams WHERE id=?').get(d.team_id); if (!t || optedOut(c.user_id, t)) return;
     const p = teamProgress(t, d.test); const v = { donor: d.anonymous ? 'תורם/ת אנונימי/ת' : first(d.name), amount: nis(d.amount, c), raised: nis(p.s, c), ofgoal: t.goal ? ` מתוך ${nis(t.goal, c)}` : '', count: p.n, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}`, name: first(t.name), campaign: c.title };
     if (wa && t.phone) await waSend(c, t.phone, pre + waFill(waTpl(c, 'donation'), v) + tailOut(c.user_id, t), 'עדכון לשגריר');
-    if (A.ambDonSms && !d.test && t.phone && chOn(c, 'sms')) smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambDonSmsText, v)) + tailOut(c.user_id, t)).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `עדכון לשגריר: ${e.message}`.slice(0, 200) }));
+    if (A.ambDonSms && !d.test && t.phone && chOn(c, 'sms')) smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambDonSmsText, { ...v, campaign: smsName(c), link: bareUrl(v.link), area: bareUrl(v.area) })), { svc: true }).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `עדכון לשגריר: ${e.message}`.slice(0, 200) }));
     if (A.ambDonMail && t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`, adFooter(c.user_id, t)) }).catch(() => { });
   }
 }
@@ -2075,7 +2084,7 @@ async function welcomeAmbassador(c, t) {
   const v = { name: first(t.name), campaign: c.title, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}` };
   if (optedOut(c.user_id, t)) return;
   if (t.phone && waOn(c)) await waSend(c, t.phone, waFill(waTpl(c, 'welcome'), v) + tailOut(c.user_id, t), 'ברוכים הבאים לשגריר');
-  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c) && ambSmsGate(c.id)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, v)) + tailOut(c.user_id, t)).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
+  const A = autoOf(c); if (A.ambWelcomeSms && t.phone && chOn(c, 'sms') && !isTest(c) && ambSmsGate(c.id)) await smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambWelcomeSmsText, { ...v, campaign: smsName(c), link: bareUrl(v.link), area: bareUrl(v.area) })), { svc: true }).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `ברוכים הבאים לשגריר: ${e.message}`.slice(0, 200) }));
 }
 function newTeam(c, { name, phone, email = '', goal = 0, descr = '', fromDonation = null }) {
   let slug = slugify(name); while (db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND slug=?').get(c.id, slug)) slug += crypto.randomBytes(1).toString('hex');
@@ -2974,7 +2983,7 @@ app.get('/api/admin/usage', auth, adm, (req, res) => {
 });
 app.post('/api/admin/campaigns/:id/sms-pack', auth, admOnly, (req, res) => { const qty = Math.round(+req.body?.qty || 0); if (!(qty > 0 && qty <= 1000000)) return bad(res, 'כמה הודעות להוסיף?'); const c = db.prepare('SELECT id,user_id FROM campaigns WHERE id=?').get(+req.params.id); if (!c) return bad(res, 'not found', 404); smsPackAdd(c.user_id, c.id, null, 0, qty, 'admin'); ev(req, 'admin.sms', { cid: c.id, msg: `נוספו ${qty} הודעות SMS ידנית` }); res.json({ ok: true }); });
 app.post('/api/admin/users/:id/sms-pack', auth, admOnly, (req, res) => { const qty = Math.round(+req.body?.qty || 0); if (!(qty > 0 && qty <= 1000000)) return bad(res, 'כמה הודעות להוסיף?'); if (!db.prepare('SELECT 1 FROM users WHERE id=?').get(+req.params.id)) return bad(res, 'not found', 404); smsPackAdd(+req.params.id, null, null, 0, qty, 'admin'); res.json({ ok: true }); });
-app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, ambDefaults: AMB_SMS0, wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
+app.get('/api/campaigns/:id/auto-msg', auth, own, (req, res) => { const s = J(req.c.settings); res.json({ ...autoOf(req.c), smsDefault: AUTO_SMS0, ambDefaults: AMB_SMS0, smsName: smsName(req.c), shortName: String(s.shortName || ''), wa: s.waFlow !== false, channels: { email: { allowed: chAllowed(req.c, 'email'), ready: chReady('email') }, sms: { allowed: chAllowed(req.c, 'sms'), ready: chReady('sms') }, wa: { allowed: chAllowed(req.c, 'wa'), ready: chReady('wa') } } }); });
 app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
   const b = req.body || {}, s = J(req.c.settings), a = { ...(s.auto || {}) };
   if (['sms', 'ambWelcomeMail', 'ambDonMail', 'ambWelcomeSms', 'ambDonSms', 'wa'].some(k => b[k] === true) && needSender(res, req.c.user_id)) return;
@@ -2986,6 +2995,7 @@ app.put('/api/campaigns/:id/auto-msg', auth, own, (req, res) => {
   for (const k of ['ambWelcomeMail', 'ambDonMail']) if (b[k] !== undefined) a[k] = !!b[k];
   for (const k of ['ambWelcomeSms', 'ambDonSms']) if (b[k] !== undefined) { if (b[k] && !chAllowed(req.c, 'sms')) return bad(res, 'SMS לא פתוח לקמפיין הזה – אפשר להפעיל חבילת SMS'); a[k] = !!b[k]; }
   for (const k of ['ambWelcomeSmsText', 'ambDonSmsText']) if (b[k] !== undefined) { const t = String(b[k]).replace(/\r/g, '').trim().slice(0, 400); if (!t || t === AMB_SMS0[k]) delete a[k]; else a[k] = t; }
+  if (b.shortName !== undefined) { const n = String(b.shortName).replace(/\s+/g, ' ').trim().slice(0, 30); if (n) s.shortName = n; else delete s.shortName; }
   s.auto = a; if (b.wa !== undefined) s.waFlow = !!b.wa;
   db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(s), req.c.id);
   logEvent('campaign.update', { uid: req.user.id, cid: req.c.id, msg: `הודעות אוטומטיות לתורם עודכנו · ${req.c.title}` });
@@ -2998,7 +3008,8 @@ app.get('/api/msg-channels', auth, (_, res) => { const m = getKV('msg'); res.jso
 app.get('/api/me/sms', auth, (req, res) => { const u = db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id); const c = J(u.sms); res.json({ ...c, token: c.token ? '••••' : '' }); });
 app.put('/api/me/sms', auth, (req, res) => { const b = req.body || {}; const cur = J(db.prepare('SELECT sms FROM users WHERE id=?').get(req.user.id).sms); const next = { type: b.type || '', sid: b.sid || '', token: b.token && b.token !== '••••' ? b.token : cur.token || '', from: b.from || '', url: b.url || '', method: b.method || 'GET', intl: !!b.intl }; db.prepare('UPDATE users SET sms=? WHERE id=?').run(JSON.stringify(next), req.user.id); res.json({ ok: true }); });
 const MSG_TESTS = new Map(); const msgTestGate = uid => { const now = Date.now(), a = (MSG_TESTS.get(uid) || []).filter(t => now - t < 600000); if (a.length >= 8) return false; a.push(now); MSG_TESTS.set(uid, a); return true; };
-app.get('/api/campaigns/:id/recipients', auth, own, (req, res) => res.json(recipients(req.c, req.query.audience, req.query.channel === 'email', { ids: req.query.ids }).map(r => ({ ...r, text: adText(req.c.user_id, r, fill(req.query.text || '', r, req.c, base(req))) }))));
+app.get('/api/campaigns/:id/recipients', auth, own, (req, res) => { const svc = SVC_AUD.has(String(req.query.audience || '')), sms = req.query.channel === 'sms';
+  res.json(recipients(req.c, req.query.audience, req.query.channel === 'email', { ids: req.query.ids }).map(r => { const text = adText(req.c.user_id, r, sms ? fill(req.query.text || '', r, { ...req.c, title: smsName(req.c) }, bareUrl(base(req))) : fill(req.query.text || '', r, req.c, base(req)), svc); return { ...r, text, ...(sms ? { units: smsUnits(text) } : {}) }; })); });
 app.get('/api/campaigns/:id/messages', auth, own, (req, res) => res.json(db.prepare('SELECT * FROM messages WHERE campaign_id=? ORDER BY id DESC LIMIT 50').all(req.c.id)));
 app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
   const b = req.body || {}; const text = String(b.text || '').trim().slice(0, 600); if (!text && b.channel !== 'email') return bad(res, 'טקסט');
@@ -3025,18 +3036,20 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
   }
   const list = recipients(req.c, b.audience, false, { ids: b.ids }); if (!list.length && !test) return bad(res, b.audience === 'ambassadors' ? 'אין שגרירים עם מספר טלפון' : 'אין נמענים שאישרו קבלת הודעות');
   if (!test && needSender(res, req.c.user_id)) return;
-  const ad = r => adText(req.c.user_id, r, fill(text, r, req.c, base(req)));
+  // SMS: links without https:// and the campaign's short name; to the campaign's own ambassadors (and standing orders to charge again) a service message
+  const svc = SVC_AUD.has(String(b.audience || '')), sms = b.channel !== 'wa';
+  const ad = r => adText(req.c.user_id, r, sms ? fill(text, r, { ...req.c, title: smsName(req.c) }, bareUrl(base(req))) : fill(text, r, req.c, base(req)), svc);
   const ch = b.channel === 'wa' ? 'wa' : 'sms'; const cfg = (getKV('msg')[ch]) || {}; if (!chAllowed(req.c, ch)) return bad(res, (ch === 'wa' ? 'וואטסאפ אוטומטי' : 'SMS') + ' לא פתוח לקמפיין הזה – פנו אלינו להפעלה'); if (!cfg.type) return bad(res, ch === 'wa' ? 'שליחת וואטסאפ אוטומטית עדיין לא הופעלה במערכת' : 'שליחת SMS עדיין לא הופעלה במערכת');
   if (test) { const ph = String(b.testPhone || '').replace(/\D/g, ''); if (ph.length < 9 || ph.length > 13) return bad(res, 'נא להזין מספר טלפון לבדיקה');
     const r = list[0] || SAMPLE, t = ad(r);
-    try { if (ch === 'sms') await smsFor(req.c, ph, t); else { await sendSms(cfg, ph, t); countMsg(req.c.id, 'wa', 1, 1); } return res.json({ ok: true, test: true, to: ph, as: r.name || '', units: ch === 'sms' ? smsUnits(t) : 1 }); }
+    try { if (ch === 'sms') await smsFor(req.c, ph, t, { svc }); else { await sendSms(cfg, ph, t); countMsg(req.c.id, 'wa', 1, 1); } return res.json({ ok: true, test: true, to: ph, as: r.name || '', units: ch === 'sms' ? smsUnits(t) : 1 }); }
     catch (e) { return res.json({ ok: false, test: true, error: String(e.message || '').slice(0, 160) }); } }
   if (list.length > 5000) return bad(res, 'עד 5000 נמענים בשליחה אחת');
   if (ch === 'sms') { const need = list.reduce((a, r) => a + smsUnits(ad(r)), 0), st = smsState(req.c); if (need > st.left) return bad(res, `השליחה צריכה ${need.toLocaleString('he-IL')} הודעות SMS ובחבילה נשארו ${st.left.toLocaleString('he-IL')}. אפשר לקצר את הנוסח או להוסיף חבילה`, 402); }
   const m = db.prepare('INSERT INTO messages(campaign_id,user_id,channel,audience,text,total) VALUES(?,?,?,?,?,?)').run(req.c.id, req.user.id, ch, b.audience || 'donors', text, list.length);
   let sent = 0, failed = 0, firstErr = '';
   const isRem = ['unfinished', 'selected', 'pending'].includes(b.audience);
-  for (const r of list) { try { if (ch === 'sms') await smsFor(req.c, r.phone, ad(r)); else { await sendSms(cfg, r.phone, ad(r)); countMsg(req.c.id, 'wa', 1, 1); } sent++; if (isRem) markReminded(req.c, [r]); } catch (e) { failed++; if (!firstErr) firstErr = e.message; } }
+  for (const r of list) { try { if (ch === 'sms') await smsFor(req.c, r.phone, ad(r), { svc }); else { await sendSms(cfg, r.phone, ad(r)); countMsg(req.c.id, 'wa', 1, 1); } sent++; if (isRem) markReminded(req.c, [r]); } catch (e) { failed++; if (!firstErr) firstErr = e.message; } }
   db.prepare('UPDATE messages SET sent=?,failed=? WHERE id=?').run(sent, failed, m.lastInsertRowid);
   res.json({ ok: true, sent, failed, error: firstErr });
 });
