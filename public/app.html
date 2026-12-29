@@ -1379,6 +1379,7 @@ body.mx[data-pg=overview] #content{display:flex;flex-direction:column}body.mx[da
 .evx{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:18px;align-items:start}
 .evx-pv{position:sticky;top:12px;order:2;display:grid;gap:10px}
 .evx-fr{position:relative;width:100%;aspect-ratio:16/9;background:#0b0f1a;border-radius:14px;overflow:hidden;box-shadow:0 12px 30px -18px rgba(16,24,40,.6)}
+.evx-pvon{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;border:0;background:radial-gradient(ellipse at 50% 40%,#1e293b,#0b0f1a);color:#fff;font:inherit;cursor:pointer;padding:16px;text-align:center}.evx-pvon b{font-size:15px;display:flex;align-items:center;gap:8px}.evx-pvon b::before{content:'▶';display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#2563eb;font-size:13px}.evx-pvon span{font-size:12px;opacity:.7}
 .evx-fr iframe{position:absolute;top:0;inset-inline-start:0;border:0;transform-origin:top right;pointer-events:none;background:#000}
 html[dir=ltr] .evx-fr iframe{transform-origin:top left}
 .evx-pva{display:flex;gap:8px;flex-wrap:wrap}.evx-pva .b{flex:1 1 auto;width:auto;justify-content:center}
@@ -3275,13 +3276,15 @@ pages.c_event=async()=>{const list=await evApi();if(EVS.id&&!list.some(x=>x.id==
   $('#evName').onchange=async()=>{await evApi('/'+e.id,{method:'PUT',body:{name:$('#evName').value}});$('#pgTitle').firstChild.textContent=$('#evName').value;toast('נשמר')};
   $('#evAt').onchange=async()=>{await evApi('/'+e.id,{method:'PUT',body:{at:$('#evAt').value}});toast('נשמר')};
   evSub()};
+// phones (and tablets): the live preview is a full-size screen (1920×1080, blur and effects); on an iPhone it can make Safari reload the page again and again, so it loads only on a tap
+const EVLITE=()=>matchMedia('(max-width:900px),(pointer:coarse)').matches;
 const evSave=async(b,msg='נשמר – המסך מתעדכן')=>{await evApi('/'+EVS.e.id,{method:'PUT',body:b});Object.assign(EVS.e.settings,b);toast(msg);if(window._evPvReload&&$('#evPv'))window._evPvReload()};
 function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evBody');
   if(EVS.sub==='screen'){const st=EVSTY.some(x=>x[0]===s.style)?s.style:'stage';
     const stN=(EVSTY.find(x=>x[0]===st)||EVSTY[0])[1],bgN={style:'הרקע של העיצוב',campaign:'תמונת הקמפיין',own:'מדיה משלכם',color:s.bgColor2?'שני צבעים':'צבע אחיד'}[s.bg||'style'],resN=(EVASP.find(x=>x[0]===evResParse(s.res).a)||EVASP[0])[1].replace(/\s*\(.*\)/,'');
     const on=(v,t,f)=>v?t:f,goalV=+s.goal||+C.goal||0;
     B.innerHTML=`<div class="evx">
-      <div class="evx-pv"><div class="evx-fr" id="evFr"><iframe id="evPv" title="תצוגה חיה של המסך" src="/e/${e.key}?preview=1" tabindex="-1"></iframe></div>
+      <div class="evx-pv"><div class="evx-fr" id="evFr">${EVLITE()?`<iframe id="evPv" title="תצוגה חיה של המסך" data-src="/e/${e.key}?preview=1" tabindex="-1" hidden></iframe><button type="button" class="evx-pvon" id="evPvOn"><b>תצוגה חיה של המסך</b><span>בטלפון היא נטענת רק בלחיצה, כדי שהדף לא ייתקע</span></button>`:`<iframe id="evPv" title="תצוגה חיה של המסך" src="/e/${e.key}?preview=1" tabindex="-1"></iframe>`}</div>
         <div class="evx-pva"><a class="b p" href="${evUrl(e)}" target="_blank">פתיחת המסך</a><button class="b" type="button" onclick="navigator.clipboard.writeText('${evUrl(e)}');toast('הקישור למסך הועתק')">העתקת קישור</button><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(evUrl(e))}">QR</a></div>
         <p class="evx-tip">פותחים את הקישור במחשב שמחובר למסך ולוחצים עליו פעם אחת להפעלת צליל. כל שינוי כאן מגיע למסך תוך שניות.</p></div>
       <div class="evx-set">
@@ -3324,7 +3327,8 @@ function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evB
       </div></div>`;
     {const fr=$('#evFr'),pv=$('#evPv');const fit=()=>{if(!fr||!pv)return;const R=evResParse(EVS.e.settings.res),r=R.a==='auto'?'1920x1080':(R.c||evResMake(R.a,R.q)),[w,h]=r.split('x').map(Number),W=fr.clientWidth;pv.style.width=w+'px';pv.style.height=h+'px';pv.style.transform=`scale(${W/w})`;fr.style.height=Math.round(W*h/w)+'px'};fit();
       if(window._evRo)window._evRo.disconnect();window._evRo=new ResizeObserver(fit);window._evRo.observe(fr);
-      window._evPvReload=()=>{clearTimeout(window._evPvT);window._evPvT=setTimeout(()=>{const f=$('#evPv');if(f){fit();f.src=f.src.split('#')[0]}},350)}}
+      window._evPvReload=()=>{clearTimeout(window._evPvT);window._evPvT=setTimeout(()=>{const f=$('#evPv');if(f&&f.getAttribute('src')){fit();f.src=f.src.split('#')[0]}},350)};
+      if($('#evPvOn'))$('#evPvOn').onclick=()=>{pv.hidden=false;pv.src=pv.dataset.src;$('#evPvOn').remove();fit()}}
     $$('.evg').forEach((d,i)=>{d.ontoggle=()=>{try{const o=JSON.parse(localStorage.getItem('gv_evg')||'{}');o[i]=d.open;localStorage.setItem('gv_evg',JSON.stringify(o))}catch{}};try{const o=JSON.parse(localStorage.getItem('gv_evg')||'{}');if(o[i])d.open=true}catch{}});
     $$('.evs').forEach(b=>b.onclick=async()=>{await evSave({style:b.dataset.st},'העיצוב הוחלף');evSub()});
     $('#evBg').value=s.bg||'style';$('#evBg').onchange=async()=>{const v=$('#evBg').value;if(v==='color')return bgApply();await evSave({bg:v});evSub()};
@@ -3413,7 +3417,7 @@ function evSub(){const e=EVS.e,s=e.settings,cur=SYM[C.currency]||'₪',B=$('#evB
   }}
 
 // ---- commitments screen: an ambassador takes a goal on stage; the goal becomes the ambassador's own goal ----
-async function evCommit(B,e,cur){const ps=e.pledges.filter(p=>p.status!=='cancelled');const s=e.settings;let AM=[];try{AM=await evApi(`/${e.id}/ambassadors`)}catch{}
+async function evCommit(B,e,cur){const ps=e.pledges.filter(p=>p.status!=='cancelled');const s=e.settings;let AM=[],AMx=0;try{AM=await evApi(`/${e.id}/ambassadors`)}catch{AMx=1}
   const byT=Object.fromEntries(AM.map(a=>[a.id,a]));let sel=null,hi=0;
   const norm=t=>String(t||'').toLowerCase().replace(/[\u0591-\u05C7'"״׳\-_.]/g,'').replace(/ך/g,'כ').replace(/ם/g,'מ').replace(/ן/g,'נ').replace(/ף/g,'פ').replace(/ץ/g,'צ').replace(/\s+/g,' ').trim();
   B.innerHTML=`<style>.cmq{position:relative}.cml{position:absolute;inset-inline:0;top:100%;z-index:30;background:#fff;border:1px solid var(--line,#e5e7eb);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.14);max-height:320px;overflow:auto;margin-top:4px;padding:4px}.cml button{display:flex;width:100%;justify-content:space-between;gap:10px;align-items:center;text-align:start;background:none;border:0;border-radius:9px;padding:9px 10px;font:inherit;cursor:pointer}.cml button.on,.cml button:hover{background:#f3f4f6}.cml small{color:#6b7280;font-size:12px}.cml .tk{font-size:11px;font-weight:700;color:#166534;background:#dcfce7;border-radius:99px;padding:2px 8px;white-space:nowrap}.cmsel{margin-top:8px;font-size:13px}.cmr .pla small{display:block}.cmbar{height:6px;border-radius:9px;background:#eef0f3;overflow:hidden;margin-top:4px;width:140px}.cmbar i{display:block;height:100%;background:var(--brand,#5C0A1E)}</style>
@@ -3425,7 +3429,7 @@ async function evCommit(B,e,cur){const ps=e.pledges.filter(p=>p.status!=='cancel
       <div id="cmSel" class="cmsel muted" aria-live="polite"></div>
       <div class="qa" style="margin-top:10px">${[1000,1800,2500,3600,5000,7200,10000,18000].map(v=>`<button class="b s" data-qa="${v}">${cur}${fmt(v)}</button>`).join('')}</div>
       <p class="small muted" style="margin:10px 0 0">היעד נשמר כיעד האישי של השגריר: ברשימת השגרירים, בדף התרומה שלו ובדף הקמפיין. אם תבטלו את ההתחייבות, השגריר יחזור ליעד שהיה לו קודם.</p>`
-      :`<div class="empty"><b>עוד אין שגרירים בקמפיין</b>מוסיפים שגרירים בעמוד השגרירים, והם יופיעו כאן לבחירה.</div>`}</div>
+      :(AMx?`<div class="empty"><b>רשימת השגרירים לא נטענה</b>ייתכן שלמשתמש הזה אין הרשאה לשגרירים בקמפיין. מרעננים את הדף, ואם זה חוזר מבקשים ממנהל הקמפיין הרשאה לשגרירים.</div>`:`<div class="empty"><b>עוד אין שגרירים בקמפיין</b>מוסיפים שגרירים בעמוד השגרירים, והם יופיעו כאן לבחירה.</div>`)}</div>
     <div class="pll" style="margin-top:12px">${ps.length?ps.map(p=>{const a=byT[p.team_id]||{},r=a.raised||0,pc=p.amount?Math.min(100,Math.round(r/p.amount*100)):0;return `<div class="plr cmr"><div class="pli"><b>${esc(p.name)}</b>${p.hidden?'<span class="plb">מוסתר מהמסך</span>':''}<span class="plm"><span>גייס עד כה ${cur}${fmt(r)}${a.donors?` · ${a.donors} תורמים`:''}</span></span><div class="cmbar" aria-hidden="true"><i style="width:${pc}%"></i></div></div>
       <div class="pla"><b>${cur}${fmt(p.amount)}</b><small>יעד שלקח · ${pc}%</small></div>
       <div class="plx"><button class="b s" data-show="${p.id}">להציג שוב</button><button class="b s" data-ed="${p.id}">שינוי יעד</button><button class="b s" data-del="${p.id}" style="color:#b91c1c">ביטול</button></div></div>`}).join(''):`<div class="empty"><b>עוד אף שגריר לא התחייב</b>בוחרים שגריר, כותבים את היעד שלקח, והוא קופץ על המסך.</div>`}</div>`;
