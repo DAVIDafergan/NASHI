@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
+<script src="/i18n.js?v=1"></script>
 <script>
   (function (w, d, s, u) {
     if (w.oaiq) return;
@@ -1596,7 +1597,7 @@ body.mx #topbar .bellt{display:none}
   <div class="art"><div><div class="logo" style="display:flex;align-items:center;gap:10px"><img src="/logo.svg" alt="" style="width:44px"><span dir="ltr" class="wmk">Give<b style="color:#7cb4ff;font-weight:900">IL</b></span></div><h1 style="margin-top:50px">קמפיין גיוס שעובד,<br>תוך חצי שעה.</h1><p>פלטפורמת קמפייני גיוס לעמותות: דף קמפיין חי, שגרירים, סליקה שלכם, מסך אירוע ומדריך חכם שמלווה אתכם.</p>
     <ul><li>הסליקה שלכם, בלי עמלת פלטפורמה</li><li>מצב בדיקה מלא לפני העלייה לאוויר</li><li>עברית, אנגלית, צרפתית, ספרדית</li><li>אימות עמותה מול רשם העמותות</li></ul></div><div class="small" style="opacity:.7;display:flex;align-items:center;gap:8px"><img src="/logo.svg" alt="" style="width:22px">GIVEIL · צדקה תציל ממוות</div></div>
   <div class="frm">
-    <form id="loginF"><h2>כניסה לחשבון</h2><label>אימייל<input type="email" id="lEmail" autocomplete="email" dir="ltr" required></label><label>סיסמה<input type="password" id="lPass" autocomplete="current-password" required></label><div class="err" id="lErr"></div><button class="b p" type="submit">כניסה</button><div class="sw">אין לכם חשבון? <a href="#" onclick="swap('reg');return false">הרשמה חינם</a> · <a href="#" onclick="forgot();return false">שכחתי סיסמה</a></div></form>
+    <form id="loginF"><div style="display:flex;justify-content:flex-end;margin-bottom:-6px"><span data-langpick></span></div><h2>כניסה לחשבון</h2><label>אימייל<input type="email" id="lEmail" autocomplete="email" dir="ltr" required></label><label>סיסמה<input type="password" id="lPass" autocomplete="current-password" required></label><div class="err" id="lErr"></div><button class="b p" type="submit">כניסה</button><div class="sw">אין לכם חשבון? <a href="#" onclick="swap('reg');return false">הרשמה חינם</a> · <a href="#" onclick="forgot();return false">שכחתי סיסמה</a></div></form>
     <form id="resetF" hidden><h2>בחירת סיסמה חדשה</h2><label>סיסמה חדשה (6+ תווים)<input type="password" id="nPass" autocomplete="new-password" required minlength="6"></label><div class="err" id="nErr"></div><button class="b p" type="submit">שמירה וכניסה</button></form>
     <form id="codeF" hidden><h2>אימות כתובת המייל</h2><p class="muted" style="margin:0 0 6px">שלחנו קוד בן 6 ספרות ל-<b id="cEmail" dir="ltr"></b>.<br>הקלידו אותו כאן כדי להמשיך.</p><label>קוד אימות<input id="cCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" style="font-size:28px;letter-spacing:12px;text-align:center;font-weight:700" required></label><div class="err" id="cErr"></div><button class="b p" type="submit" id="cGo">אימות והמשך</button><div class="sw">לא הגיע? בדקו בתיקיית הספאם, או <a href="#" id="cResend">שלחו קוד חדש</a> · <a href="#" onclick="swap('login');return false">חזרה</a></div></form>
     <form id="regF" hidden autocomplete="on" novalidate>
@@ -1669,7 +1670,7 @@ body.mx #topbar .bellt{display:none}
   <a href="#/account" data-p="account"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>החשבון שלי</a>
   <a href="#/team" data-p="team" id="teamNav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 11v6M14 14h6"/></svg>צוות והרשאות</a>
   <a href="#/admin" data-p="admin" id="adminNav" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/></svg>ניהול-על</a>
-  <div class="foot"><div class="u"><div class="av" id="uAv"></div><div><b id="uName"></b><span id="uOrg" class="small"></span></div></div><a href="#" id="logout">יציאה</a></div>
+  <div class="foot"><div class="u"><div class="av" id="uAv"></div><div><b id="uName"></b><span id="uOrg" class="small"></span></div></div><span data-langpick class="langpick"></span><a href="#" id="logout">יציאה</a></div>
 </aside>
 <main>
   <div class="mbar"><button class="ib" onclick="drawer(true)" aria-label="תפריט">☰</button><a class="lg" href="#/"><img src="/logo.svg" alt=""><span dir="ltr" class="wmk">Give<b style="color:#7cb4ff;font-weight:900">IL</b></span></a><span class="sp"></span><button class="ib ai" onclick="toggleGuide(true)" aria-label="המדריך">✦</button></div>
@@ -2844,7 +2845,7 @@ async function editDon(id){const d=await api(`/campaigns/${C.id}/donations/${id}
   $('#xDup').onclick=async()=>{const b=donBody();const r=await api(`/campaigns/${C.id}/donations`,{method:'POST',body:{...b,installments:b.kind==='one'?1:b.months,monthly:b.kind==='monthly'}});await api(`/campaigns/${C.id}/donations/${r.id}`,{method:'PATCH',body:b});closeModal();toast('שוכפל ✓');pages.c_donations.reload()}}
 
 // ---- campaign: teams ----
-pages.c_teams=async()=>{C=await api('/campaigns/'+C.id);setTop('שגרירים',C.title,`<a class="b" href="/api/campaigns/${C.id}/teams.xlsx">ייצוא לאקסל</a><button class="b" onclick="teamImport()">ייבוא מאקסל</button><button class="b" onclick="groupForm()">+ קבוצה</button><button class="b p" onclick="teamForm()">+ שגריר</button>`);const cur=SYM[C.currency];
+pages.c_teams=async()=>{C=await api('/campaigns/'+C.id);setTop('שגרירים',C.title,`<a class="b" href="/api/campaigns/${C.id}/teams.xlsx">ייצוא לאקסל</a><button class="b" onclick="teamPoster()">🏆 פוסטר מובילים</button><button class="b" onclick="teamImport()">ייבוא מאקסל</button><button class="b" onclick="groupForm()">+ קבוצה</button><button class="b p" onclick="teamForm()">+ שגריר</button>`);const cur=SYM[C.currency];
   const TS=C.teamStats.map(t=>({...t,tm:C.teams.find(x=>x.id===t.id)||{}})),GRS=C.groups||[],sumT=TS.reduce((a,t)=>a+t.total,0),act=TS.filter(t=>t.n>0).length,hit=TS.filter(t=>t.goal&&t.total>=t.goal).length;
   window.TMF=window.TMF||{q:'',f:'all',o:'sum',g:'',open:{}};TMF.open=TMF.open||{};if(TMF.g&&TMF.g!=='none'&&!GRS.some(g=>g.id===+TMF.g))TMF.g='';if(!GRS.length)TMF.g='';
   const inG=t=>GRS.some(g=>g.id===t.group_id),gName=id=>(GRS.find(g=>g.id===id)||{}).name||'';
@@ -2959,6 +2960,76 @@ function groupForm(g={}){const T0=C.teams||[],gn=id=>((C.groups||[]).find(x=>x.i
   $('#gGo').onclick=async()=>{const b={name:$('#gName').value.trim(),goal:$('#gGoal').value,photo:g.photo||'',descr:g.descr||'',pos:g.pos||0};if(!b.name){toast('נא להזין שם לקבוצה');$('#gName').focus();return}
     if($('#gPick'))b.members=$$('#gPick input:checked').map(x=>+x.value);
     try{if(g.id)await api(`/campaigns/${C.id}/groups/${g.id}`,{method:'PUT',body:b});else await api(`/campaigns/${C.id}/groups`,{method:'POST',body:b});closeModal();toast(g.id?'הקבוצה נשמרה':'הקבוצה נוצרה');pages.c_teams()}catch(e){toast(e.message)}}}
+// ---- a leaders poster: the top 10 ambassadors as an image to post in WhatsApp groups and statuses ----
+const PSTL=['כל שיתוף מקרב אותנו ליעד. שתפו עכשיו את הקישור האישי שלכם!','מי עולה לטבלה בשעה הקרובה? עוד שיתוף אחד וזה יכול להיות אתם','עוד דחיפה קטנה וכולנו ביעד. שתפו בסטטוס ובכל הקבוצות','תודה לשגרירים המדהימים! ממשיכים לשתף עד הרגע האחרון'];
+window.PSF=window.PSF||{fmt:'story',g:'',line:PSTL[0],amt:true};
+async function teamPoster(){const cur=SYM[C.currency]||'₪',GRS=C.groups||[];
+  modal(`<h3>פוסטר השגרירים המובילים</h3>
+    <div class="pst"><div class="pst-pv"><canvas id="psC"></canvas></div><div class="pst-f grid">
+      <label>גודל<select id="psFmt"><option value="story">סטטוס וואטסאפ (לאורך)</option><option value="post">פוסט (מרובע-לאורך)</option></select></label>
+      ${GRS.length?`<label>מי בטבלה<select id="psG"><option value="">כל השגרירים</option>${GRS.map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>`:''}
+      <label>שורה ממריצה<textarea id="psL" rows="3" maxlength="110"></textarea></label>
+      <div class="qa" id="psQ">${PSTL.map((t,i)=>`<button type="button" class="b s" data-i="${i}">${['ליעד','מי עולה','דחיפה','תודה'][i]}</button>`).join('')}</div>
+      <label style="display:flex;gap:8px;align-items:center;flex-direction:row"><input type="checkbox" id="psA" style="width:auto"><span>להציג את הסכומים שגייסו</span></label>
+      <div class="row"><button class="b p" id="psGo">שיתוף / הורדה</button><button class="b" type="button" onclick="closeModal()">סגירה</button></div>
+      <p class="small muted" style="margin:0">הטבלה לפי מה שגייסו עד עכשיו. כדאי ליצור פוסטר חדש לפני כל שליחה, כדי שהסכומים יהיו עדכניים.</p></div></div>
+    <style>.pst{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:18px;align-items:start}.pst-pv canvas{width:100%;height:auto;border-radius:14px;box-shadow:0 10px 30px -12px rgba(0,0,0,.45);display:block}@media(max-width:700px){.pst{grid-template-columns:1fr}.pst-pv{max-width:260px;margin:auto}}</style>`,'760px');
+  $('#psFmt').value=PSF.fmt;if($('#psG'))$('#psG').value=PSF.g;$('#psL').value=PSF.line;$('#psA').checked=PSF.amt;
+  try{await document.fonts.load('900 80px Heebo');await document.fonts.load('500 40px Heebo')}catch{}
+  let logo=null;if(C.logo){logo=new Image();logo.src=C.logo;try{await logo.decode()}catch{logo=null}}
+  const draw=()=>{PSF.fmt=$('#psFmt').value;PSF.g=$('#psG')?$('#psG').value:'';PSF.line=$('#psL').value;PSF.amt=$('#psA').checked;
+    const W=1080,H=PSF.fmt==='story'?1920:1350,cv=$('#psC');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.direction='rtl';
+    const base=/^#[0-9a-f]{6}$/i.test(C.color||'')?C.color:'#1d4ed8';
+    const mix=(h,t,a)=>{const n=i=>parseInt(h.substr(i,2),16),m=i=>parseInt(t.substr(i,2),16);return '#'+[1,3,5].map(i=>Math.round(n(i)*(1-a)+m(i)*a).toString(16).padStart(2,'0')).join('')};
+    const dark=mix(base,'#0a0f1f',.72),deep=mix(base,'#05070f',.86);
+    let gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,dark);gr.addColorStop(1,deep);x.fillStyle=gr;x.fillRect(0,0,W,H);
+    // light from above, and a thin frame
+    gr=x.createRadialGradient(W/2,-H*.1,40,W/2,-H*.1,H*.75);gr.addColorStop(0,'rgba(255,255,255,.18)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,W,H);
+    x.strokeStyle='rgba(255,255,255,.14)';x.lineWidth=3;x.strokeRect(28,28,W-56,H-56);
+    const F=(w,s)=>`${w} ${s}px Heebo, sans-serif`,R=W-90,L=90;
+    const fit=(t,max,w,s)=>{x.font=F(w,s);if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
+    const story=PSF.fmt==='story';let y=story?150:110;
+    if(logo){const lh=story?110:86,lw=Math.min(320,logo.width*lh/logo.height);x.drawImage(logo,(W-lw)/2,y-20,lw,lh);y+=lh+28}
+    x.textAlign='center';x.fillStyle='rgba(255,255,255,.72)';{let fs=story?38:32;x.font=F(600,fs);while(fs>24&&x.measureText(C.title).width>W-200){fs--;x.font=F(600,fs)}x.fillText(fit(C.title,W-200,600,fs),W/2,y)}y+=story?100:84;
+    x.fillStyle='#fff';x.font=F(900,story?104:88);x.fillText('השגרירים המובילים',W/2,y);y+=story?30:22;
+    const g=PSF.g?GRS.find(z=>z.id===+PSF.g):null;
+    const ts=(C.teamStats||[]).filter(t=>!g||t.group_id===g.id).filter(t=>t.total>0).sort((a,b)=>b.total-a.total).slice(0,10);
+    if(g){y+=50;x.fillStyle='rgba(255,255,255,.8)';x.font=F(700,story?44:38);x.fillText(fit(g.name,W-200,700,story?44:38),W/2,y)}
+    {const st=C.stats||{},sum=g?ts.reduce((a,t)=>a+t.total,0):(st.total||0);y+=story?64:52;x.fillStyle='#f8d36b';x.font=F(700,story?40:34);x.direction='rtl';x.fillText((g?'הקבוצה גייסה ':'יחד גייסנו ')+cur+fmt(sum)+(!g&&st.goal?' מתוך '+cur+fmt(st.goal):''),W/2,y)}
+    y+=story?62:44;
+    // the list: the first three on gold, silver and bronze
+    const M=[['#f8d36b','#b8860b'],['#e5e7eb','#9ca3af'],['#f0b27a','#a0522d']];
+    const by0=H-(story?330:250),gap=story?16:10,room=by0-(story?90:70)-y,rowH=Math.max(54,Math.min(story?124:92,ts.length?(room-gap*(ts.length-1))/ts.length:0));
+    if(!ts.length){x.fillStyle='rgba(255,255,255,.7)';x.font=F(500,40);x.fillText('עוד אין תרומות דרך השגרירים',W/2,y+80)}
+    ts.forEach((t,i)=>{const top=y+i*(rowH+gap);
+      x.fillStyle=i<3?'rgba(255,255,255,.13)':'rgba(255,255,255,.06)';x.beginPath();x.roundRect(L-20,top,W-2*L+40,rowH,22);x.fill();
+      const cy=top+rowH/2,cr=rowH*.32,cx=R-cr+4;
+      if(i<3){const mg=x.createLinearGradient(cx,cy-cr,cx,cy+cr);mg.addColorStop(0,M[i][0]);mg.addColorStop(1,M[i][1]);x.fillStyle=mg}else x.fillStyle='rgba(255,255,255,.14)';
+      x.beginPath();x.arc(cx,cy,cr,0,Math.PI*2);x.fill();
+      x.fillStyle=i<3?'#1f1300':'#fff';x.textAlign='center';x.textBaseline='middle';x.font=F(900,cr*1.05);x.fillText(String(i+1),cx,cy+2);
+      const nameR=cx-cr-26,amtW=PSF.amt?(story?300:270):0,ns=i<3?(story?46:38):(story?40:33);
+      x.textAlign='right';x.fillStyle='#fff';const nm=fit(t.name||'',nameR-L-amtW-10,i<3?800:600,ns);x.font=F(i<3?800:600,ns);
+      const hasBar=t.goal>0,ny=hasBar?cy-rowH*.12:cy;x.fillText(nm,nameR,ny);
+      if(hasBar){const bw=Math.min(380,nameR-L-amtW-10),bx=nameR-bw,by=cy+rowH*.2,p=Math.min(1,t.total/t.goal);
+        x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.roundRect(bx,by-5,bw,10,5);x.fill();
+        x.fillStyle=i<3?M[i][0]:'rgba(255,255,255,.75)';x.beginPath();x.roundRect(nameR-Math.max(10,bw*p),by-5,Math.max(10,bw*p),10,5);x.fill();
+        x.fillStyle='rgba(255,255,255,.6)';x.font=F(500,story?24:21);x.textAlign='right';x.direction='ltr';x.fillText(Math.round(t.total/t.goal*100)+'%',bx-12,by+1);x.direction='rtl'}
+      if(PSF.amt){x.textAlign='left';x.fillStyle=i<3?M[i][0]:'#fff';x.font=F(800,i<3?(story?46:38):(story?40:33));x.direction='ltr';x.fillText(cur+fmt(t.total),L,cy+2);x.direction='rtl'}
+      x.textBaseline='alphabetic'});
+    // the line, and the way to the campaign
+    x.textAlign='center';x.fillStyle='#fff';
+    const words=String(PSF.line||'').trim().split(/\s+/),lines=[];let ln='';x.font=F(800,story?52:44);
+    words.forEach(w=>{const tt=ln?ln+' '+w:w;if(x.measureText(tt).width>W-220&&ln){lines.push(ln);ln=w}else ln=tt});if(ln)lines.push(ln);
+    lines.slice(0,3).forEach((l,k)=>x.fillText(l,W/2,by0+k*(story?66:56)));
+    x.fillStyle='rgba(255,255,255,.65)';x.font=F(500,story?32:28);x.direction='ltr';x.fillText(location.host+'/c/'+C.slug,W/2,H-(story?110:84));x.direction='rtl';
+    const now=new Date();x.fillStyle='rgba(255,255,255,.45)';x.font=F(400,story?26:23);x.fillText('מעודכן ל-'+now.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' בשעה '+now.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}),W/2,H-(story?66:46));
+  };
+  draw();['psFmt','psG','psA'].forEach(i=>{if($('#'+i))$('#'+i).onchange=draw});$('#psL').oninput=draw;
+  $$('#psQ [data-i]').forEach(b=>b.onclick=()=>{$('#psL').value=PSTL[+b.dataset.i];draw()});
+  $('#psGo').onclick=()=>$('#psC').toBlob(async b=>{const f=new File([b],`leaders-${C.slug}.png`,{type:'image/png'});
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:PSF.line+'\n'+location.origin+'/c/'+C.slug});return}}catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('הפוסטר ירד למחשב')},'image/png');
+}
 async function delGroup(id){const g=(C.groups||[]).find(x=>x.id===id);if(!confirm(`למחוק את הקבוצה "${g?g.name:''}"? השגרירים והתרומות שלהם יישארו, רק בלי קבוצה.`))return;try{await api(`/campaigns/${C.id}/groups/${id}`,{method:'DELETE'});toast('הקבוצה נמחקה');pages.c_teams()}catch(e){toast(e.message)}}
 async function delTeam(id){if(!confirm('למחוק שגריר? התרומות שלו יישארו בקמפיין.'))return;await api(`/campaigns/${C.id}/teams/${id}`,{method:'DELETE'});pages.c_teams()}
 
