@@ -1589,6 +1589,10 @@ body.mx #topbar .bellt{display:none}
   .evx-fr iframe{max-width:none}
   .plx{flex-wrap:wrap}
 }
+.cbx{position:relative}.cbx-in{width:100%}.cbx-x{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:16px;line-height:1;padding:8px;cursor:pointer;color:#888}
+.cbx-l{position:absolute;z-index:20;inset-inline:0;top:calc(100% + 4px);max-height:240px;overflow:auto;background:#fff;border:1px solid rgba(0,0,0,.14);border-radius:12px;box-shadow:0 14px 34px -12px rgba(0,0,0,.35);padding:4px}
+.cbx-l button{display:block;width:100%;text-align:start;border:0;background:none;padding:11px 12px;border-radius:8px;font:inherit;font-size:15px;color:#111;cursor:pointer}.cbx-l button:hover,.cbx-l button.on{background:rgba(0,0,0,.06)}.cbx-l button.on{font-weight:700}
+.cbx-no{padding:12px;color:#888;font-size:14px}
 </style>
 </head>
 <body>
@@ -2817,18 +2821,31 @@ function donForm(d={}){const kind=d.monthly?'monthly':(d.installments>1?'install
 <div class="row"><label>שגריר<select id="xTeam"><option value="">ללא</option>${(C.teams||[]).map(t=>`<option value="${t.id}" ${d.team_id==t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label><label>אסמכתא<input id="xRef" value="${esc(d.ref||'')}" dir="ltr"></label></div>
 <label>הערה פנימית (לא מוצגת לתורם)<input id="xNote" value="${esc(d.note||'')}"></label>
 <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="xAnon" ${d.anonymous?'checked':''}>להציג כאנונימי בדף</label></div>`}
-// a search box above a long ambassador list: type part of a name and the list shows only the matches, the first one picked
-function selFind(sel,ph){if(!sel)return;const all=[...sel.options].map(o=>({v:o.value,t:o.textContent}));sel._all=all;let inp=sel._find;
-  if(all.length<9){if(inp)inp.hidden=true;return}
-  if(!inp){inp=document.createElement('input');inp.type='search';inp.className='selfind';inp.placeholder=ph||'חיפוש שגריר לפי שם…';inp.autocomplete='off';inp.setAttribute('enterkeyhint','search');sel.parentNode.insertBefore(inp,sel);sel._find=inp;
-    const nz=s=>String(s||'').toLowerCase().replace(/["'״׳`\-.()]/g,'').replace(/[אהיו]/g,c=>c==='א'||c==='ה'?'א':c).replace(/\s+/g,' ').trim();
-    const ex=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-    inp.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
-    inp.oninput=()=>{const q=nz(inp.value),cur=sel.value,ws=q.split(' ').filter(Boolean);const L=sel._all.filter((o,i)=>i===0||!ws.length||ws.every(w=>nz(o.t).includes(w)));
-      sel.innerHTML=L.map(o=>`<option value="${ex(o.v)}">${ex(o.t)}</option>`).join('')+(ws.length&&L.length<2?`<option disabled>לא נמצא שגריר בשם הזה</option>`:'');
-      if(ws.length&&L.length>1)sel.value=L[1].v;else if(L.some(o=>o.v===cur))sel.value=cur;else sel.value='';
-      sel.dispatchEvent(new Event('change'))}}
-  inp.hidden=false;inp.value=''}
+// the ambassador list as one field: type part of a name, the matching ambassadors open under it, tap one to pick it
+function selFind(sel,ph){if(!sel)return;const all=[...sel.options].filter(o=>o.value).map(o=>({v:o.value,t:o.textContent}));sel._all=all;
+  if(all.length<9){if(sel._cbx){sel._cbx.hidden=true;sel.hidden=false}return}
+  const nz=s=>String(s||'').toLowerCase().replace(/["'״׳`\-.()]/g,'').replace(/[אה]/g,'א').replace(/\s+/g,' ').trim();
+  const ex=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let w=sel._cbx;
+  if(!w){w=document.createElement('div');w.className='cbx';w.innerHTML=`<input type="text" class="cbx-in" autocomplete="off" enterkeyhint="done" placeholder="${ex(ph||'הקלידו שם שגריר…')}"><button type="button" class="cbx-x" aria-label="ניקוי" hidden>✕</button><div class="cbx-l" role="listbox" hidden></div>`;sel.parentNode.insertBefore(w,sel);sel._cbx=w;
+    const inp=w.querySelector('.cbx-in'),x=w.querySelector('.cbx-x'),l=w.querySelector('.cbx-l');
+    const name=()=>{const o=sel._all.find(o=>o.v===sel.value);return o?o.t:''};
+    // the list stays a moment after a tap, so the tap does not fall through to the checkbox under it
+    sel._sync=()=>{inp.value=name();x.hidden=!sel.value;if(l.dataset.tap){delete l.dataset.tap;l.style.pointerEvents='none';l.style.opacity='0';setTimeout(()=>{l.hidden=true;l.style.pointerEvents='';l.style.opacity=''},400)}else l.hidden=true};
+    l.addEventListener('touchend',e=>{if(l.dataset.tap||e.target.closest('button[data-v]'))e.cancelable&&e.preventDefault()},{passive:false});
+    const pick=v=>{sel.value=v;sel.dispatchEvent(new Event('change'));sel._sync();inp.blur()};
+    const show=()=>{const q=nz(inp.value===name()?'':inp.value),ws=q.split(' ').filter(Boolean);const L=sel._all.filter(o=>!ws.length||ws.every(k=>nz(o.t).includes(k)));
+      l.innerHTML=L.length?L.slice(0,60).map(o=>`<button type="button" role="option" data-v="${ex(o.v)}" class="${o.v===sel.value?'on':''}">${ex(o.t)}</button>`).join(''):`<div class="cbx-no">לא נמצא שגריר בשם הזה</div>`;l.hidden=false;l.scrollTop=0;return L};
+    inp.onfocus=()=>{inp.select&&inp.select();show();setTimeout(()=>{try{w.scrollIntoView({block:'start',behavior:'smooth'})}catch{}},250)};
+    inp.oninput=()=>{show()};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const L=show();if(L.length)pick(L[0].v)}if(e.key==='Escape'){sel._sync();inp.blur()}};
+    // a tap picks a name, a swipe only scrolls the list
+    let dn=null;inp.onblur=()=>setTimeout(()=>{if(document.activeElement!==inp&&!dn)sel._sync()},200);
+    l.addEventListener('pointerdown',e=>{dn={x:e.clientX,y:e.clientY,b:e.target.closest('button[data-v]')};if(e.pointerType==='mouse')e.preventDefault()});
+    l.addEventListener('pointercancel',()=>{dn=null;if(document.activeElement!==inp)sel._sync()});
+    l.addEventListener('pointerup',e=>{const d=dn;dn=null;if(d&&d.b&&Math.abs(e.clientX-d.x)<12&&Math.abs(e.clientY-d.y)<12){l.dataset.tap=1;pick(d.b.dataset.v)}else if(document.activeElement!==inp)sel._sync()});
+    x.onclick=()=>{pick('')}}
+  w.hidden=false;sel.hidden=true;sel._sync()}
 function donFormWire(){const cur=SYM[C.currency]||'₪';selFind($('#xTeam'));
   const up=()=>{const k=$('#xKind').value;let m=Math.min(120,Math.max(1,Math.round(+$('#xMon').value||1))),a=+$('#xAmt').value||0;
     $('#xMonL').hidden=k==='one';$('#xAmtL').textContent=k==='monthly'?`סכום לחודש (${cur})`:`סכום כולל (${cur})`;$('#xMonT').textContent=k==='monthly'?'כמה חודשים':'מספר תשלומים';
