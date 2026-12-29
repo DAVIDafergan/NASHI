@@ -704,6 +704,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
  #stepForm #pay{position:sticky;bottom:0;z-index:3;min-height:50px!important;margin-top:8px!important;box-shadow:0 -12px 14px 6px var(--card,#fff)}
  #stepAmt #amtGo{min-height:50px!important}
 }
+.selfind{margin-bottom:6px}
 .amtErr{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:14px;text-align:center}</style>
 </head>
 <style>
@@ -936,6 +937,18 @@ function renderContact(){const s=(D.campaign.settings)||{};const box=$('#contact
 // ---- selling letters in a Torah scroll ----
 // the buttons in the donate window: every level, or - when the donor came through the Torah button - only the Torah units
 let TORMODE=false;
+// a search box above a long ambassador list: type part of a name and the list shows only the matches, the first one picked
+function selFind(sel,ph){if(!sel)return;const all=[...sel.options].map(o=>({v:o.value,t:o.textContent}));sel._all=all;let inp=sel._find;
+  if(all.length<9){if(inp)inp.hidden=true;return}
+  if(!inp){inp=document.createElement('input');inp.type='search';inp.className='selfind';inp.placeholder=ph||'חיפוש שגריר לפי שם…';inp.autocomplete='off';inp.setAttribute('enterkeyhint','search');sel.parentNode.insertBefore(inp,sel);sel._find=inp;
+    const nz=s=>String(s||'').toLowerCase().replace(/["'״׳`\-.()]/g,'').replace(/[אהיו]/g,c=>c==='א'||c==='ה'?'א':c).replace(/\s+/g,' ').trim();
+    const ex=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    inp.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+    inp.oninput=()=>{const q=nz(inp.value),cur=sel.value,ws=q.split(' ').filter(Boolean);const L=sel._all.filter((o,i)=>i===0||!ws.length||ws.every(w=>nz(o.t).includes(w)));
+      sel.innerHTML=L.map(o=>`<option value="${ex(o.v)}">${ex(o.t)}</option>`).join('')+(ws.length&&L.length<2?`<option disabled>לא נמצא שגריר בשם הזה</option>`:'');
+      if(ws.length&&L.length>1)sel.value=L[1].v;else if(L.some(o=>o.v===cur))sel.value=cur;else sel.value='';
+      sel.dispatchEvent(new Event('change'))}}
+  inp.hidden=false;inp.value=''}
 function rLv(){const only=TORMODE&&TOR();
   // a donor who chose one-time does not see the monthly levels: tapping one of them made a standing order
   const L=(only?D.levels.filter(l=>l.kind):D.levels).filter(l=>only||!(typeof DZ!=='undefined'&&DZ.type==='once'&&l.monthly));$('#levels').classList.toggle('tor',!!only);
@@ -1154,7 +1167,7 @@ async function load(){
   // form options
   if(s.allowJoin!==false&&!c.ended){$('#teams').hidden=false;$('#joinBtn').hidden=false;$('#joinChip').hidden=false}
   if((D.groups||[]).length){$('#jGrp').innerHTML=`<option value="">${esc(T('grpNone'))}</option>`+D.groups.slice().sort((a,b)=>(a.pos||0)-(b.pos||0)||a.id-b.id).map(g=>`<option value="${g.id}">${esc(g.name)}</option>`).join('');$('#jGrpW').hidden=false}
-  if(D.teams.length){$('#teams').hidden=false;$('#navTeams').hidden=false;$('#teamsChip').hidden=false;$('#teamSelWrap').hidden=false;$('#fTeam').innerHTML=`<option value="">${T('none')}</option>`+D.teams.map(t=>`<option value="${t.id}" ${D.team&&D.team.id===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}
+  if(D.teams.length){$('#teams').hidden=false;$('#navTeams').hidden=false;$('#teamsChip').hidden=false;$('#teamSelWrap').hidden=false;$('#fTeam').innerHTML=`<option value="">${T('none')}</option>`+D.teams.map(t=>`<option value="${t.id}" ${D.team&&D.team.id===t.id?'selected':''}>${esc(t.name)}</option>`).join('');selFind($('#fTeam'))}
   const maxI=c.noInst?1:(s.installments===undefined||s.installments===''?12:+s.installments)||1;if(maxI>1){$('#instWrap').hidden=false;$('#fInst').innerHTML=Array.from({length:maxI},(_,i)=>`<option value="${i+1}">${i+1===1?T('onePay'):i+1+' '+T('pays')}</option>`).join('');$('#fInst').value=String(Math.min(maxI,3))}
   $('#monthlyWrap').hidden=s.allowMonthly===false||!!c.noMonthly;$('#anonWrap').hidden=s.allowAnon===false;dzInit(s,c);
   const url=location.origin+location.pathname;$('#shWa').href=$('#shWa2').href=$('#shWaTop').href=`https://wa.me/?text=${encodeURIComponent(c.title+'\n'+url)}`;if(s.s46)$('#s46').hidden=false;
@@ -1291,7 +1304,7 @@ function openJoin(e){if(e)e.preventDefault();$('#jForm').hidden=false;$('#jDone'
 $('#joinBtn').onclick=openJoin;$('#joinChip').onclick=openJoin;
 $('#jGo').onclick=async()=>{const b=$('#jGo');b.disabled=true;$('#jErr').textContent='';try{const r=await fetch(`/api/c/${slug}/join`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#jName').value,phone:$('#jPhone').value,email:$('#jEmail').value,goal:$('#jGoal').value,descr:$('#jDescr').value,mkt:$('#jMkt').checked,group_id:+$('#jGrp').value||null})});const j=await r.json();if(!r.ok){$('#jErr').textContent=j.error||'שגיאה';return}
   const u=`${location.origin}/c/${slug}/${j.slug}`;$('#jLink').textContent=u;$('#jWa').href=`https://wa.me/?text=${encodeURIComponent(T('joinMsg',{t:D.campaign.title,u}))}`;$('#jOpen').href=u;$('#jCopy').onclick=()=>{navigator.clipboard?.writeText(u);toast(T('copied'))};$('#jForm').hidden=true;$('#jDone').hidden=false;
-  const ts=await fetch(`/api/c/${slug}`).then(r=>r.json());D.groups=ts.groups||[];renderTeams(ts.teams);$('#navTeams').hidden=false;$('#teamsChip').hidden=false;$('#teamSelWrap').hidden=false;$('#fTeam').innerHTML=`<option value="">${T('none')}</option>`+ts.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('')}catch{$('#jErr').textContent=T('netErr')}finally{b.disabled=false}};
+  const ts=await fetch(`/api/c/${slug}`).then(r=>r.json());D.groups=ts.groups||[];renderTeams(ts.teams);$('#navTeams').hidden=false;$('#teamsChip').hidden=false;$('#teamSelWrap').hidden=false;$('#fTeam').innerHTML=`<option value="">${T('none')}</option>`+ts.teams.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');selFind($('#fTeam'))}catch{$('#jErr').textContent=T('netErr')}finally{b.disabled=false}};
 $('#pay').onclick=async()=>{const b=$('#pay');b.disabled=true;$('#err').textContent='';
   {const l=tLevel();if(l&&l.kind==='portion'&&!(($('#fPar')||{}).value||'')){$('#err').textContent='נא לבחור פרשה';fieldErr('פרשה');b.disabled=false;const s=$('#fPar');if(s)s.focus();return}}
 

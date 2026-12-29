@@ -2817,7 +2817,19 @@ function donForm(d={}){const kind=d.monthly?'monthly':(d.installments>1?'install
 <div class="row"><label>שגריר<select id="xTeam"><option value="">ללא</option>${(C.teams||[]).map(t=>`<option value="${t.id}" ${d.team_id==t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label><label>אסמכתא<input id="xRef" value="${esc(d.ref||'')}" dir="ltr"></label></div>
 <label>הערה פנימית (לא מוצגת לתורם)<input id="xNote" value="${esc(d.note||'')}"></label>
 <label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="xAnon" ${d.anonymous?'checked':''}>להציג כאנונימי בדף</label></div>`}
-function donFormWire(){const cur=SYM[C.currency]||'₪';
+// a search box above a long ambassador list: type part of a name and the list shows only the matches, the first one picked
+function selFind(sel,ph){if(!sel)return;const all=[...sel.options].map(o=>({v:o.value,t:o.textContent}));sel._all=all;let inp=sel._find;
+  if(all.length<9){if(inp)inp.hidden=true;return}
+  if(!inp){inp=document.createElement('input');inp.type='search';inp.className='selfind';inp.placeholder=ph||'חיפוש שגריר לפי שם…';inp.autocomplete='off';inp.setAttribute('enterkeyhint','search');sel.parentNode.insertBefore(inp,sel);sel._find=inp;
+    const nz=s=>String(s||'').toLowerCase().replace(/["'״׳`\-.()]/g,'').replace(/[אהיו]/g,c=>c==='א'||c==='ה'?'א':c).replace(/\s+/g,' ').trim();
+    const ex=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    inp.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+    inp.oninput=()=>{const q=nz(inp.value),cur=sel.value,ws=q.split(' ').filter(Boolean);const L=sel._all.filter((o,i)=>i===0||!ws.length||ws.every(w=>nz(o.t).includes(w)));
+      sel.innerHTML=L.map(o=>`<option value="${ex(o.v)}">${ex(o.t)}</option>`).join('')+(ws.length&&L.length<2?`<option disabled>לא נמצא שגריר בשם הזה</option>`:'');
+      if(ws.length&&L.length>1)sel.value=L[1].v;else if(L.some(o=>o.v===cur))sel.value=cur;else sel.value='';
+      sel.dispatchEvent(new Event('change'))}}
+  inp.hidden=false;inp.value=''}
+function donFormWire(){const cur=SYM[C.currency]||'₪';selFind($('#xTeam'));
   const up=()=>{const k=$('#xKind').value;let m=Math.min(120,Math.max(1,Math.round(+$('#xMon').value||1))),a=+$('#xAmt').value||0;
     $('#xMonL').hidden=k==='one';$('#xAmtL').textContent=k==='monthly'?`סכום לחודש (${cur})`:`סכום כולל (${cur})`;$('#xMonT').textContent=k==='monthly'?'כמה חודשים':'מספר תשלומים';
     const P=$('#xPer');P.hidden=k==='one'||!a;if(k==='monthly')P.innerHTML=`${m} חודשים × ${cur}${fmt(a)} = <b>${cur}${fmt(Math.round(a*m*100)/100)}</b> · זה הסכום שיירשם ויוצג בקמפיין`;else if(k==='installments')P.innerHTML=`סה״כ ${cur}${fmt(a)} ב-${m} תשלומים של ${cur}${fmt(Math.round(a/m*100)/100)}`};
