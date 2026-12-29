@@ -2540,12 +2540,22 @@ try {
 // Nedarim's list of standing orders, kept for four minutes: the report is limited to 20 calls an hour
 const KEVA_CACHE = new Map(); const KEVA_TTL = Math.max(200, +process.env.KEVA_TTL_MS || 240000);
 async function kevaList(c, cfg) { const hit = KEVA_CACHE.get(c.id); if (hit && Date.now() - hit.at < KEVA_TTL) return hit.k; const k = await providers.nedarim.fetchKeva({ cfg }); KEVA_CACHE.set(c.id, { at: Date.now(), k }); return k; }
+// the first month charged at once as a regular payment (not part of the order's history at Nedarim)
+const hkFirstAmt = (d, mm) => !mm.hkFirst ? 0 : mm.hkFirstAmt !== undefined ? +mm.hkFirstAmt || 0 : Math.round((+d.amount || 0) / Math.max(1, +d.installments || 1));
+// what Nedarim has on the order now, for the edit form: monthly sum, charges done and left, the next charge, the sum charged so far
+app.get('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) => {
+  const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404);
+  if (d.provider !== 'nedarim' || !d.monthly || !/^HK\d+$/.test(String(d.ref || ''))) return bad(res, 'זו לא הוראת קבע של נדרים פלוס');
+  const cfg = PV_(req.c.provider); if (cfg.type !== 'nedarim' || !cfg.apiPassword) return bad(res, 'צריך מפתח API של נדרים (ApiPassword) בהגדרות הסליקה של הקמפיין');
+  try { const i = await providers.nedarim.kevaInfo({ cfg, kevaId: String(d.ref).replace(/^HK/, '') }); const mm = J(d.meta || '{}'), first = hkFirstAmt(d, mm);
+    res.json({ ...i, charged: Math.round((+i.charged || 0) + first), done: (+i.success || 0) + (mm.hkFirst ? 1 : 0) }); } catch (e) { bad(res, 'לא הצלחנו לקרוא את ההוראה בנדרים: ' + e.message); }
+});
 // A standing order cancelled, frozen or switched back on from the donation's card (Nedarim's DeleteKeva / DisableKeva / EnableKevaNew).
 // Cancelling counts the donation at what was really charged: what Nedarim charged on the order, plus the first month when it was
 // charged at once as a regular payment. Nothing charged at all = the donation is cancelled and leaves the count. Freezing keeps the count.
 app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) => {
   const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404);
-  const act = ['cancel', 'freeze', 'resume'].includes(req.body && req.body.action) ? req.body.action : ''; if (!act) return bad(res, 'פעולה לא מוכרת');
+  const act = ['cancel', 'freeze', 'resume', 'edit'].includes(req.body && req.body.action) ? req.body.action : ''; if (!act) return bad(res, 'פעולה לא מוכרת');
   if (d.provider !== 'nedarim' || !d.monthly || !/^HK\d+$/.test(String(d.ref || ''))) return bad(res, 'זו לא הוראת קבע של נדרים פלוס');
   const cfg = PV_(req.c.provider); if (cfg.type !== 'nedarim' || !cfg.apiPassword) return bad(res, 'כדי לבטל או להקפיא מכאן צריך מפתח API של נדרים (ApiPassword) בהגדרות הסליקה של הקמפיין');
   const mm = J(d.meta || '{}'), off = mm.kevaOff || null, kid = String(d.ref).replace(/^HK/, '');
@@ -2554,6 +2564,28 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
   if (act === 'resume' && !(off && off.act === 'freeze')) return bad(res, 'הוראת הקבע לא מוקפאת');
   let info; try { info = await providers.nedarim.kevaInfo({ cfg, kevaId: kid }); } catch (e) { return bad(res, 'לא הצלחנו לקרוא את ההוראה בנדרים: ' + e.message); }
   if (info.status === 3 && act !== 'cancel') return bad(res, 'ההוראה כבר נמחקה בנדרים. אפשר לסמן אותה כמבוטלת');
+  const cur0 = req.c.currency === 'USD' ? '$' : '₪';
+  if (act === 'edit') {
+    // the monthly sum, the charges left and the next charge date; the donation is then counted as what was charged + what is left
+    const b = req.body || {}, per = Math.round(+b.per || 0), left = Math.round(+b.left || 0), nx = String(b.next || '').trim();
+    if (!(per >= 1 && per <= 1e6)) return bad(res, 'נא להזין סכום חודשי');
+    if (!(left >= 1 && left <= 120)) return bad(res, 'נא להזין כמה חיובים נשארו (1 עד 120). כדי לעצור לגמרי – ביטול הוראת הקבע');
+    let next; if (nx) { const m = nx.match(/^(\d{4})-(\d{2})-(\d{2})$/) || []; const y = +m[1], mo = +m[2], dd = +m[3]; if (!y || dd > 28) return bad(res, 'יום החיוב יכול להיות 1 עד 28 בחודש'); const t = Date.UTC(y, mo - 1, dd); if (t < Date.now() - 864e5) return bad(res, 'תאריך החיוב הבא כבר עבר'); next = `${String(dd).padStart(2, '0')}/${String(mo).padStart(2, '0')}/${y}`; }
+    const ch = {}; if (per !== Math.round(info.amount)) ch.amount = per; if (left !== info.left) ch.left = left; if (next) ch.next = next;
+    if (!Object.keys(ch).length) return bad(res, 'לא שיניתם כלום');
+    try { await providers.nedarim.kevaEdit({ cfg, kevaId: kid, ...ch }); } catch (e) { return bad(res, 'נדרים לא עדכנו את ההוראה: ' + e.message.replace(/^נדרים:\s*/, '')); }
+    const first = hkFirstAmt(d, mm), charged = Math.max(0, Math.round((+info.charged || 0) + first)), done = (+info.success || 0) + (mm.hkFirst ? 1 : 0);
+    if (mm.hkFirst) mm.hkFirstAmt = first; // kept: after the edit the donation's sum no longer tells what the first month was
+    const amount = charged + per * left, months = done + left, day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40);
+    mm.kevaEdits = [...(mm.kevaEdits || []), { at: new Date().toISOString(), by: who, from: { per: Math.round(info.amount), left: info.left, next: info.next, amount: d.amount }, to: { per, left, next: next || info.next, amount } }].slice(-20);
+    const what = [ch.amount !== undefined ? `סכום חודשי ${cur0}${per.toLocaleString('he-IL')}` : '', ch.left !== undefined ? `${left} חיובים נשארו` : '', ch.next ? `חיוב הבא ${next}` : ''].filter(Boolean).join(', ');
+    db.prepare('UPDATE donations SET amount=?, installments=?, meta=?, note=? WHERE id=?').run(amount, Math.max(1, months), JSON.stringify(mm), `✏️ הוראת הקבע עודכנה בנדרים ב-${day} (${who}): ${what}. נגבו עד עכשיו ${cur0}${charged.toLocaleString('he-IL')}; התרומה נספרת עכשיו ב-${cur0}${amount.toLocaleString('he-IL')}.`, d.id);
+    KEVA_CACHE.delete(req.c.id);
+    logEvent('donation.keva', { cid: req.c.id, msg: `עריכת הוראת קבע #${d.id} (${kid}) · ${req.c.title}`, meta: { did: d.id, keva: kid, act, by: req.user.id, ch, amount } });
+    console.log('nedarim keva action', d.id, JSON.stringify({ keva: kid, act, before: { amount: d.amount, months: d.installments }, nedarim: info, change: ch, after: { amount, months } }));
+    emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) });
+    return res.json({ ok: true, amount, months, charged, per, left, next: next || info.next });
+  }
   let r = { ok: true };
   if (!(act === 'cancel' && info.status === 3)) { try { r = await providers.nedarim.kevaAct({ cfg, kevaId: kid, act: act === 'cancel' ? 'delete' : act }); } catch (e) { return bad(res, 'נדרים לא ביצעו את הפעולה: ' + e.message.replace(/^נדרים:\s*/, '')); } }
   const cur = req.c.currency === 'USD' ? '$' : '₪', day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40), at = new Date().toISOString();
@@ -2564,7 +2596,7 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
   else if (act === 'resume') { delete mm.kevaOff;
     db.prepare('UPDATE donations SET meta=?, note=? WHERE id=?').run(JSON.stringify(mm), `▶ הוראת הקבע הופעלה שוב בנדרים ב-${day} (${who})${r.next ? `. החיוב הבא: ${r.next}` : ''}.`, d.id); }
   else {
-    const first = mm.hkFirst ? per : 0, charged = Math.max(0, Math.round((+info.charged || 0) + first)), n = (+info.success || 0) + (mm.hkFirst ? 1 : 0);
+    const first = hkFirstAmt(d, mm), charged = Math.max(0, Math.round((+info.charged || 0) + first)), n = (+info.success || 0) + (mm.hkFirst ? 1 : 0);
     mm.kevaOff = { act: 'cancel', at, by: who, prevAmount: d.amount, prevMonths: months0, charged, charges: n };
     if (charged > 0) {
       db.prepare("UPDATE donations SET amount=?, installments=?, meta=?, note=? WHERE id=?").run(charged, Math.max(1, n), JSON.stringify(mm), `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}). נגבו בפועל ${cur}${charged.toLocaleString('he-IL')} (${n} ${n === 1 ? 'חיוב' : 'חיובים'}) מתוך ${cur}${(+d.amount).toLocaleString('he-IL')}; התרומה נספרת עכשיו ב-${cur}${charged.toLocaleString('he-IL')}.`, d.id);
