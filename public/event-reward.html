@@ -8,7 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;600;800;900&family=Rubik:wght@500;700;900&family=Assistant:wght@400;600;800&family=Secular+One&family=Suez+One&family=Frank+Ruhl+Libre:wght@500;700;900&family=David+Libre:wght@500;700&family=Bellefair&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{--a:#d9b46a;--a2:#f3dfa8;--gold:#f5c542;--ink:#fff;--mut:rgba(255,255,255,.64);--line:rgba(255,255,255,.12);--card:rgba(255,255,255,.06);--bg1:#0b1022;--bg2:#1a1f3d;--fd:"Heebo";--ft:"Heebo"}
-*{margin:0;padding:0;box-sizing:border-box}
+*{margin:0;padding:0;box-sizing:border-box}[hidden]{display:none!important}
 html,body{height:100%;background:#000;overflow:hidden}
 body{font-family:var(--ft),system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;cursor:none}
 #frame{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 70% 20%,var(--bg2),var(--bg1) 70%);container-type:size;transform-origin:top left}
@@ -93,6 +93,51 @@ body.portrait .pimg{height:30cqmin}
 body.portrait .prize{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);grid-template-rows:1fr;align-items:center}
 body.portrait #prize{font-size:5cqmin}
 body.wide main{grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr)}
+
+/* phones: a page of its own, in readable sizes, that scrolls - not the TV screen shrunk down */
+html.phone,html.phone body{overflow:auto;height:auto;cursor:auto}
+html.phone #frame{position:relative;min-height:100vh;container-type:normal;overflow:visible}
+html.phone .glow{position:fixed}
+html.phone #app{position:relative;inset:auto;display:block;padding:18px 14px 96px}
+html.phone header{min-height:0;gap:12px;margin-bottom:16px}
+html.phone #logo{height:42px;max-width:96px}
+html.phone #title{font-size:20px;white-space:normal;line-height:1.2}
+html.phone #sub{font-size:13.5px;white-space:normal;margin-top:3px}
+html.phone #clock{display:none}
+html.phone main{display:block}
+html.phone .prize{display:block;padding:20px 16px;border-radius:22px;margin-bottom:22px}
+html.phone .pimg{height:190px;margin-bottom:14px}
+html.phone .pimg .ph{font-size:120px}
+html.phone .pt .k{font-size:12.5px;padding:5px 14px}
+html.phone #prize{font-size:26px!important;margin-top:10px;line-height:1.2}
+html.phone #rtitle{font-size:14px;margin-top:6px}
+html.phone .chips{gap:6px;margin-top:14px}
+html.phone .chip{font-size:13px;padding:7px 12px}
+html.phone #banner{font-size:14px;padding:9px 14px;border-radius:12px;margin-top:14px}
+html.phone .race{display:block}
+html.phone .rh{margin-bottom:12px;align-items:center}
+html.phone .rh h2{font-size:20px}
+html.phone .rh span{font-size:12.5px}
+html.phone #rows{display:grid;gap:8px;overflow:visible}
+html.phone .row{grid-template-columns:28px 40px minmax(0,1fr) auto;gap:10px;padding:10px 12px;border-radius:14px}
+html.phone .row .rk{width:28px;height:28px;font-size:13px}
+html.phone .row .av{width:40px;height:40px;font-size:14px}
+html.phone .row .nm{font-size:15px}
+html.phone .row .tr{height:7px;margin-top:7px}
+html.phone .row .vl{min-width:0}
+html.phone .row .vl b{font-size:15.5px}
+html.phone .row .vl small{font-size:11.5px;margin-top:2px}
+html.phone #more{font-size:13px;margin-top:12px}
+html.phone #empty{font-size:16px;padding:24px}
+html.phone footer{display:grid;gap:12px;min-height:0;margin-top:22px}
+html.phone .qr{display:none!important}
+html.phone #endsIn{font-size:14px;text-align:center}html.phone #endsIn b{font-size:20px}
+#give{display:none}
+html.phone #give{display:block;position:fixed;z-index:6;bottom:max(14px,env(safe-area-inset-bottom));inset-inline:14px;text-align:center;text-decoration:none;font:800 17px var(--ft),Heebo,sans-serif;color:#1a1300;background:linear-gradient(90deg,var(--gold),#ffe9a3);padding:15px;border-radius:16px;box-shadow:0 10px 24px -10px rgba(245,197,66,.6)}
+html.phone #unmute,html.phone #fsBtn{display:none!important}
+html.phone #cel{position:fixed}html.phone #cel .tro{font-size:96px}html.phone #cel h1{font-size:32px;padding:0 16px}html.phone #cel p{font-size:18px}
+html.phone #fx{position:fixed}
+html.phone #off{position:fixed;font-size:13px;padding:5px 12px;top:10px}
 </style>
 </head>
 <body>
@@ -105,7 +150,7 @@ body.wide main{grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr)}
         <div class="pt"><span class="k" id="pk">הפרס</span><div id="prize"></div><div id="rtitle"></div><div class="chips" id="chips"></div><div id="banner" hidden></div></div></section>
       <section class="race"><div class="rh"><h2 id="rh">מי הכי קרוב לפרס</h2><span id="rc"></span></div><div id="rows"></div><div id="more"></div></section>
     </main>
-    <footer><div class="qr" id="qr" hidden><img id="qrImg" alt=""><div><b id="qrT"></b><small id="qrU"></small></div></div><div id="endsIn" class="num"></div></footer>
+    <footer><div class="qr" id="qr" hidden><img id="qrImg" alt=""><div><b id="qrT"></b><small id="qrU"></small></div></div><div id="endsIn" class="num"></div><a id="give" href="#">לתרומה – בחרו את השגריר שלכם</a></footer>
   </div>
   <div id="cel"><div class="in"><div class="tro">🏆</div><h1 id="celN"></h1><p id="celP"></p></div></div>
   <canvas id="fx"></canvas><div id="off">אין חיבור – מנסה שוב…</div>
@@ -120,7 +165,7 @@ const fmt=n=>Math.round(+n||0).toLocaleString('he-IL');
 const FONTS={heebo:['Heebo','Heebo'],rubik:['Rubik','Rubik'],assistant:['Assistant','Assistant'],secular:['Secular One','Assistant'],suez:['Suez One','Assistant'],frank:['Frank Ruhl Libre','Assistant'],david:['David Libre','Assistant'],bellefair:['Bellefair','Assistant']};
 function fit(){const f=$('frame'),r=st.res||'auto';let W=innerWidth,H=innerHeight;
   if(/^\d+x\d+$/.test(r)){const [w,h]=r.split('x').map(Number);const k=Math.min(innerWidth/w,innerHeight/h);f.style.cssText=`width:${w}px;height:${h}px;inset:auto;left:${(innerWidth-w*k)/2}px;top:${(innerHeight-h*k)/2}px;transform:scale(${k})`;W=w;H=h}else f.style.cssText='';
-  const ar=W/H;document.body.classList.toggle('portrait',ar<.9);document.body.classList.toggle('wide',ar>2.3);const c=$('fx');c.width=W;c.height=H;if(S)rows()}
+  const ar=W/H;document.documentElement.classList.toggle('phone',r==='auto'&&innerWidth<700);document.body.classList.toggle('portrait',ar<.9);document.body.classList.toggle('wide',ar>2.3);const c=$('fx');c.width=innerWidth<700?innerWidth:W;c.height=innerWidth<700?innerHeight:H;if(S)rows()}
 addEventListener('resize',fit);
 const mix=h=>{const n=parseInt(h.slice(1),16),f=v=>Math.round(v+(255-v)*.45).toString(16).padStart(2,'0');return '#'+f(n>>16)+f(n>>8&255)+f(n&255)};
 function apply(s){st=s||{};cur=st.currency||'₪';const R=document.documentElement.style;
@@ -130,18 +175,18 @@ function apply(s){st=s||{};cur=st.currency||'₪';const R=document.documentEleme
   const bg=$('bg');if(st.bgVideo)bg.innerHTML=`<video src="${esc(st.bgVideo)}" autoplay muted loop playsinline></video>`;else if(st.bgImage)bg.innerHTML=`<img src="${esc(st.bgImage)}" alt="">`;else if(st.bgColor){bg.innerHTML=`<div style="position:absolute;inset:0;background:${st.bgColor2?`linear-gradient(135deg,${st.bgColor},${st.bgColor2})`:st.bgColor}"></div>`}else bg.innerHTML='';bg.classList.toggle('plain',!st.bgImage&&!st.bgVideo);
   const l=$('logo');if(st.logo){l.src=st.logo;l.hidden=false}else l.hidden=true;R.setProperty('--ls',st.logoScale||1);
   $('title').textContent=st.title||'';
-  const q=$('qr');if(st.showQr!==false&&st.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(st.qrUrl);$('qrT').textContent=st.qrText&&st.qrText!=='סרקו ותרמו'?st.qrText:'סרקו ותרמו – בחרו את השגריר שלכם';$('qrU').textContent=st.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;
+  const q=$('qr');if(st.showQr!==false&&st.qrUrl){q.hidden=false;$('qrImg').src='/qr.svg?m=0&d='+encodeURIComponent(st.qrUrl);$('qrT').textContent=st.qrText&&st.qrText!=='סרקו ותרמו'?st.qrText:'סרקו ותרמו – בחרו את השגריר שלכם';$('qrU').textContent=st.qrUrl.replace(/^https?:\/\//,'')}else q.hidden=true;if(st.qrUrl)$('give').href=st.qrUrl;
   fit()}
 const ini=n=>String(n||'').replace(/[^\p{L}\s]/gu,' ').trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('');
 function rows(){const W=S&&S.rw;const box=$('rows');if(!W){box.innerHTML='<div id="empty">לא נבחר תגמול למסך הזה.<br>בוחרים אותו בניהול, בהגדרות המסך.</div>';$('more').textContent='';return}
-  const n=16;
+  const PH=document.documentElement.classList.contains('phone'),n=PH?60:16;
   // winners first, then the closest; whoever is shown keeps their place in the order
   const L=W.rows.slice(0,n);const grp=W.reward.scope==='group';
   box.innerHTML=L.map(p=>`<div class="row ${p.won?'won':''}" data-id="${p.id}"><div class="rk num">${p.won?'🏆':p.rank}</div><div class="av">${p.photo?`<img src="${esc(p.photo)}" alt="">`:esc(ini(p.name))}</div>
     <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="tr"><div class="fl" style="width:${p.pct}%"></div></div></div>
     <div class="vl num"><b>${cur}${fmt(p.raised)}</b><small>${p.won?'זכה בפרס! 🎉':p.reached?'הגיע ליעד ✓':p.raised?`חסרים ${cur}${fmt(p.left)}`:'עוד לא התחיל'}</small></div></div>`).join('')||`<div id="empty">${grp?'אין עדיין קבוצות בקמפיין':'אין עדיין שגרירים בתחרות'}</div>`;
   // as many rows as fit the screen, none cut in half
-  $('more').textContent=W.count>L.length?'ועוד':'';let k=L.length;while(k>1&&box.scrollHeight>box.clientHeight+2){box.lastElementChild.remove();k--}
+  $('more').textContent=W.count>L.length?'ועוד':'';let k=L.length;while(!PH&&k>1&&box.scrollHeight>box.clientHeight+2){box.lastElementChild.remove();k--}
   $('more').textContent=W.count>k?`ועוד ${fmt(W.count-k)} ${grp?'קבוצות':'שגרירים'} בתחרות`:''}
 function render(s){S=s;apply(s.settings);const W=s.rw;
   $('pk').hidden=!W;$('banner').hidden=true;
