@@ -130,7 +130,7 @@ const SUB_RULES = [
   ['GET', /^\/api\/campaigns\/\d+\/(channels|updates)$/, ''],
   ['POST|DELETE', /^\/api\/campaigns\/\d+\/updates(\/\d+)?$/, 'messages'],
   ['GET', /^\/api\/campaigns\/\d+\/donations$/, ''],
-  ['GET|POST|PATCH|DELETE', /^\/api\/campaigns\/\d+\/(donations(\.xlsx|\.csv|\/import|\/bulk|\/\d+)?|unfinished|clear-test|reconcile)$/, 'donations'],
+  ['GET|POST|PATCH|DELETE', /^\/api\/campaigns\/\d+\/(donations(\.xlsx|\.csv|\/import|\/bulk|\/\d+(\/keva)?)?|unfinished|clear-test|reconcile)$/, 'donations'],
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/(teams(\.xlsx|\/\d+)?|groups(\/\d+)?)$/, 'teams'],
   ['GET|POST', /^\/api\/campaigns\/\d+\/(recipients|messages|messages\/log|mail-preview|mail-test)$/, 'messages'], ['GET', /^\/api\/msg-channels$/, 'messages'],
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/events(\/\d+(\/(pledges(\.xlsx|\/\d+(\/show)?)?|screen|duplicate))?)?$/, 'donations'],
@@ -1515,8 +1515,10 @@ app.post('/api/campaigns/:id/donations/import', auth, own, limit(10, 60000), (re
   ev(req, 'donation.import', { cid: req.c.id, msg: `${req.c.title}: ${added} תרומות · ₪${sum}${skipped ? ` · ${skipped} דולגו` : ''}` });
   res.json({ ok: true, added, skipped, sum, live: !isTest(req.c) });
 });
-app.get('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.id=? AND d.campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404); res.json({ ...d, how: payWay(d), meta: undefined }); });
+app.get('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.id=? AND d.campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404); res.json({ ...d, how: payWay(d), meta: undefined, keva_off: J(d.meta || '{}').kevaOff || null }); });
 function donUpdate(c, d, b, user) {
+  // a standing order cancelled at Nedarim is counted at what was charged: its sum and months are not edited by hand afterwards
+  if ((J(d.meta || '{}').kevaOff || {}).act === 'cancel') { for (const k of ['amount', 'kind', 'months', 'installments', 'monthly', 'per']) delete b[k]; }
   if (b.status === 'paid' && d.status !== 'paid') { markPaid(d.id, { ref: b.ref || d.ref || 'manual', meta: { ...J(d.meta), manualBy: user.email, manualAt: new Date().toISOString(), verified: 1 } }); if (!b.note) b.note = `אושר ידנית על ידי ${user.email}`; delete b.status; }
   const f = {};
   if (b.name !== undefined) f.name = String(b.name).trim().slice(0, 80) || 'תורם';
@@ -2538,6 +2540,45 @@ try {
 // Nedarim's list of standing orders, kept for four minutes: the report is limited to 20 calls an hour
 const KEVA_CACHE = new Map(); const KEVA_TTL = Math.max(200, +process.env.KEVA_TTL_MS || 240000);
 async function kevaList(c, cfg) { const hit = KEVA_CACHE.get(c.id); if (hit && Date.now() - hit.at < KEVA_TTL) return hit.k; const k = await providers.nedarim.fetchKeva({ cfg }); KEVA_CACHE.set(c.id, { at: Date.now(), k }); return k; }
+// A standing order cancelled, frozen or switched back on from the donation's card (Nedarim's DeleteKeva / DisableKeva / EnableKevaNew).
+// Cancelling counts the donation at what was really charged: what Nedarim charged on the order, plus the first month when it was
+// charged at once as a regular payment. Nothing charged at all = the donation is cancelled and leaves the count. Freezing keeps the count.
+app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) => {
+  const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404);
+  const act = ['cancel', 'freeze', 'resume'].includes(req.body && req.body.action) ? req.body.action : ''; if (!act) return bad(res, 'פעולה לא מוכרת');
+  if (d.provider !== 'nedarim' || !d.monthly || !/^HK\d+$/.test(String(d.ref || ''))) return bad(res, 'זו לא הוראת קבע של נדרים פלוס');
+  const cfg = PV_(req.c.provider); if (cfg.type !== 'nedarim' || !cfg.apiPassword) return bad(res, 'כדי לבטל או להקפיא מכאן צריך מפתח API של נדרים (ApiPassword) בהגדרות הסליקה של הקמפיין');
+  const mm = J(d.meta || '{}'), off = mm.kevaOff || null, kid = String(d.ref).replace(/^HK/, '');
+  if (off && off.act === 'cancel') return bad(res, 'הוראת הקבע הזו כבר בוטלה');
+  if (act === 'freeze' && off && off.act === 'freeze') return bad(res, 'הוראת הקבע כבר מוקפאת');
+  if (act === 'resume' && !(off && off.act === 'freeze')) return bad(res, 'הוראת הקבע לא מוקפאת');
+  let info; try { info = await providers.nedarim.kevaInfo({ cfg, kevaId: kid }); } catch (e) { return bad(res, 'לא הצלחנו לקרוא את ההוראה בנדרים: ' + e.message); }
+  if (info.status === 3 && act !== 'cancel') return bad(res, 'ההוראה כבר נמחקה בנדרים. אפשר לסמן אותה כמבוטלת');
+  let r = { ok: true };
+  if (!(act === 'cancel' && info.status === 3)) { try { r = await providers.nedarim.kevaAct({ cfg, kevaId: kid, act: act === 'cancel' ? 'delete' : act }); } catch (e) { return bad(res, 'נדרים לא ביצעו את הפעולה: ' + e.message.replace(/^נדרים:\s*/, '')); } }
+  const cur = req.c.currency === 'USD' ? '$' : '₪', day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40), at = new Date().toISOString();
+  const months0 = Math.max(1, +d.installments || 1), per = Math.round((+d.amount || 0) / months0);
+  let out = { ok: true, status: d.status, amount: d.amount };
+  if (act === 'freeze') { mm.kevaOff = { act: 'freeze', at, by: who };
+    db.prepare('UPDATE donations SET meta=?, note=? WHERE id=?').run(JSON.stringify(mm), `⏸ הוראת הקבע הוקפאה בנדרים ב-${day} (${who}). לא ייגבו חיובים עד שתופעל שוב. התרומה נשארת בספירה.`, d.id); }
+  else if (act === 'resume') { delete mm.kevaOff;
+    db.prepare('UPDATE donations SET meta=?, note=? WHERE id=?').run(JSON.stringify(mm), `▶ הוראת הקבע הופעלה שוב בנדרים ב-${day} (${who})${r.next ? `. החיוב הבא: ${r.next}` : ''}.`, d.id); }
+  else {
+    const first = mm.hkFirst ? per : 0, charged = Math.max(0, Math.round((+info.charged || 0) + first)), n = (+info.success || 0) + (mm.hkFirst ? 1 : 0);
+    mm.kevaOff = { act: 'cancel', at, by: who, prevAmount: d.amount, prevMonths: months0, charged, charges: n };
+    if (charged > 0) {
+      db.prepare("UPDATE donations SET amount=?, installments=?, meta=?, note=? WHERE id=?").run(charged, Math.max(1, n), JSON.stringify(mm), `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}). נגבו בפועל ${cur}${charged.toLocaleString('he-IL')} (${n} ${n === 1 ? 'חיוב' : 'חיובים'}) מתוך ${cur}${(+d.amount).toLocaleString('he-IL')}; התרומה נספרת עכשיו ב-${cur}${charged.toLocaleString('he-IL')}.`, d.id);
+      out = { ok: true, status: d.status, amount: charged, charged, charges: n };
+    } else {
+      db.prepare("UPDATE donations SET status='cancelled', meta=?, note=? WHERE id=?").run(JSON.stringify(mm), `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}) לפני שנגבה בה חיוב. התרומה ירדה מהספירה (הייתה ${cur}${(+d.amount).toLocaleString('he-IL')}).`, d.id);
+      out = { ok: true, status: 'cancelled', amount: d.amount, charged: 0, charges: 0 };
+    }
+  }
+  KEVA_CACHE.delete(req.c.id);
+  logEvent('donation.keva', { cid: req.c.id, msg: `${{ cancel: 'ביטול', freeze: 'הקפאה', resume: 'הפעלה' }[act]} הוראת קבע #${d.id} (${kid}) · ${req.c.title}`, meta: { did: d.id, keva: kid, act, by: req.user.id, ...out } });
+  console.log('nedarim keva action', d.id, JSON.stringify({ keva: kid, act, before: { amount: d.amount, months: months0, status: d.status }, nedarim: info, after: out }));
+  emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json(out);
+});
 // Reconcile: pull Nedarim history and match it against our donations (missed callbacks, unverified rows)
 async function reconcileNedarim(c) {
   const cfg = PV_(c.provider); if (cfg.type !== 'nedarim' || !cfg.apiPassword) throw new Error('סנכרון דורש נדרים פלוס עם ApiPassword');
@@ -2592,6 +2633,7 @@ async function reconcileNedarim(c) {
         const byId = new Map(k.rows.map(x => [String(x.KevaId || x.KevaID || x.ID || ''), x]));
         for (const d of live) {
           const x = byId.get(String(d.ref).replace(/^HK/, '')); if (!x) continue;
+          if (J(d.meta || '{}').kevaOff) continue; // cancelled or frozen from here on purpose: no warning about an order that is off
           const err = String(x.ErrorText || '').trim(), off = x.Enabled === false || /^(0|false|לא|no)$/i.test(String(x.Enabled ?? '').trim());
           const never = !(+x.Success > 0) && !J(d.meta || '{}').hkFirst; // a first month charged at once is a charge
           if (d.status === 'failed') { if (!err && !off) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run('הוראת הקבע חזרה לפעול בנדרים ✓', d.id); console.log('nedarim keva restored', d.id, d.ref); } continue; }
