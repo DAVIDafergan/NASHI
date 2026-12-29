@@ -672,6 +672,13 @@ try {
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS unsub_ok ON unsub_links(org, keys)");
 } catch { }
 for (const t of ['donations', 'teams']) { try { db.exec(`ALTER TABLE ${t} ADD COLUMN mkt INTEGER DEFAULT 0`); } catch { } }
+// a standing order that Nedarim refused on its very first charge: it stays counted, and the donor can be sent a link to give it again
+const RECHARGE_LIKE = '⚠ צריך לחייב מחדש%';
+const needsRecharge = d => !!d && d.status === 'paid' && String(d.note || '').startsWith('⚠ צריך לחייב מחדש');
+// the new gift is paid: it takes the place of the refused one, so the campaign counts the donor once
+try { db.exec(`CREATE TRIGGER IF NOT EXISTS recharge_replaced AFTER UPDATE OF status ON donations
+  WHEN NEW.status='paid' AND OLD.status!='paid' AND NEW.resumed_from IS NOT NULL
+  BEGIN UPDATE donations SET status='failed', reminded_at=datetime('now'), note='הוחלפה בתרומה #' || NEW.id || ' – הוראת הקבע הראשונה נדחתה בנדרים והתורם תרם שוב' WHERE id=NEW.resumed_from AND status='paid' AND note LIKE '⚠ צריך לחייב מחדש%'; END`); } catch (e) { console.error('recharge trigger', e.message); }
 try { db.exec("ALTER TABLE users ADD COLUMN sender_terms TEXT DEFAULT ''"); } catch { }
 const phKey = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('972')) d = '0' + d.slice(3); return d.length >= 9 ? 'p:' + d : ''; };
 const mlKey = m => { const e = String(m || '').trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? 'm:' + e : ''; };
@@ -886,14 +893,18 @@ app.post('/api/dbook/preview', auth, needDonors, limit(240, 600000), (req, res) 
   res.json({ subject: adSubject(fillDonor(String(b.subject || '').slice(0, 140), d, org)), to: d.name || '', html: donorMail(String(b.text || '').slice(0, 3000), d, org, base(req), req.user.oid, b.design ? cleanDesign(b.design) : null) }); });
 // one click, no login: the donor is off this nonprofit's list from now on.
 // /u/ is where uploaded pictures live, so the old address answers only a real, signed token and lets every file through.
-app.get(['/unsub/:tok', '/u/:tok'], (req, res, next) => {
+const unsubTokH = (req, res, next) => {
   const [p, sig] = String(req.params.tok || '').split('.'); let oid = 0, k = '';
   try { const raw = Buffer.from(p, 'base64url').toString(); const i = raw.indexOf('|'); oid = +raw.slice(0, i); k = raw.slice(i + 1); } catch { }
   const page = t => res.type('html').send(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><div dir=rtl style="font-family:system-ui,sans-serif;max-width:460px;margin:18vh auto;padding:0 22px;text-align:center;line-height:1.7"><h2 style="margin:0 0 8px">${t[0]}</h2><p style="color:#666;margin:0">${t[1]}</p></div>`);
   if (!oid || !k || unsubTok(oid, k) !== req.params.tok) { if (req.path.startsWith('/u/')) return next(); return page(['הקישור לא תקין', 'אפשר להשיב למייל שקיבלתם ולבקש הסרה.']); }
-  db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k); SPQ.log.run(oid, k, 'revoke', 'link', '', String(req.ip || ''), '', '');
+  // opening only asks (mail services open links by themselves to check them); the button, or the mail app's own
+  // one-click removal, which sends a POST, removes
+  if (req.method !== 'POST') return unsubAsk(res, senderOf(oid), req.originalUrl.split('?')[0]);
+  db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(oid, k); SPQ.log.run(oid, k, 'revoke', 'link', '', String(req.ip || ''), String(req.get('user-agent') || '').slice(0, 200), '');
   page(['הוסרתם מרשימת התפוצה', 'לא תקבלו יותר הודעות מהעמותה הזו. תודה על התרומה.']);
-});
+};
+app.get(['/unsub/:tok', '/u/:tok'], unsubTokH); app.post(['/unsub/:tok', '/u/:tok'], unsubTokH);
 const unsubPage = (res, o, code, all, done) => res.type('html').send(`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>הסרה מרשימת התפוצה</title><meta name="robots" content="noindex">
 <body style="margin:0;background:#f5f5f4;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#1c1917"><main style="max-width:470px;margin:12vh auto;padding:0 20px;text-align:center;line-height:1.7">
 <div style="width:58px;height:58px;border-radius:50%;background:#dcfce7;color:#15803d;display:grid;place-items:center;margin:0 auto 14px;font-size:28px">✓</div>
@@ -905,7 +916,18 @@ ${all ? '' : `<form method="post" action="/x/${code}/all" style="margin:0 0 22px
 const unsubDo = (req, all) => { const l = db.prepare('SELECT * FROM unsub_links WHERE code=?').get(String(req.params.code || '')); if (!l) return null;
   const keys = J(l.keys) || []; for (const k of keys) { db.prepare('INSERT OR IGNORE INTO optouts(org,k) VALUES(?,?)').run(all ? 0 : l.org, k); SPQ.log.run(all ? 0 : l.org, k, 'revoke', all ? 'link-all' : 'link', '', String(req.ip || ''), String(req.get('user-agent') || '').slice(0, 200), l.code); }
   return l; };
-app.get('/x/:code', limit(120, 60000), (req, res) => { const l = unsubDo(req, false); if (!l) return res.status(404).type('html').send('<!doctype html><meta charset=utf-8><div dir=rtl style="font-family:system-ui;max-width:440px;margin:18vh auto;text-align:center;padding:0 20px"><h2>הקישור לא נמצא</h2><p style="color:#666">אפשר להשיב להודעה שקיבלתם ולבקש הסרה, והיא תטופל.</p></div>'); unsubPage(res, senderOf(l.org), l.code, false); });
+// Opening the link only asks; the press on the button removes. Phones, WhatsApp and mail services open every link in a
+// message by themselves to draw a preview or check it for spam (Google's servers opened dozens of these within a minute
+// of one SMS round), and a removal on opening took people off the list who never asked for it. Those robots don't press buttons.
+const unsubNo = res => res.status(404).type('html').send('<!doctype html><meta charset=utf-8><div dir=rtl style="font-family:system-ui;max-width:440px;margin:18vh auto;text-align:center;padding:0 20px"><h2>הקישור לא נמצא</h2><p style="color:#666">אפשר להשיב להודעה שקיבלתם ולבקש הסרה, והיא תטופל.</p></div>');
+const unsubAsk = (res, o, action) => res.type('html').send(`<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>הסרה מרשימת התפוצה</title><meta name="robots" content="noindex">
+<body style="margin:0;background:#f5f5f4;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#1c1917"><main style="max-width:470px;margin:14vh auto;padding:0 20px;text-align:center;line-height:1.7">
+<h1 style="font-size:23px;margin:0 0 8px">הסרה מרשימת התפוצה</h1><p style="margin:0 0 22px;color:#57534e">לחיצה על הכפתור תסיר אתכם מההודעות של ${mail.esc(o.name || 'העמותה')}: מייל, SMS ווואטסאפ.</p>
+<form method="post" action="${action}" style="margin:0"><button style="font:inherit;font-size:17px;font-weight:700;background:#1c1917;color:#fff;border:0;border-radius:999px;padding:14px 30px;cursor:pointer">הסירו אותי</button></form>
+</main></body></html>`);
+app.get('/x/:code', limit(120, 60000), (req, res) => { const l = db.prepare('SELECT * FROM unsub_links WHERE code=?').get(String(req.params.code || '')); if (!l) return unsubNo(res); unsubAsk(res, senderOf(l.org), '/x/' + encodeURIComponent(l.code)); });
+app.post('/x/:code', limit(60, 60000), (req, res) => { const l = unsubDo(req, false); if (!l) return unsubNo(res); unsubPage(res, senderOf(l.org), l.code, false); });
+
 app.post('/x/:code/all', limit(60, 60000), (req, res) => { const l = unsubDo(req, true); if (!l) return res.redirect('/x/' + encodeURIComponent(req.params.code)); unsubPage(res, senderOf(l.org), l.code, true); });
 
 // ---- saved clearing connections: connect a provider once, use it in any campaign (subscription only) ----
@@ -1890,7 +1912,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (isMonthly && monthlyOff(c)) return bad(res, 'הוראת קבע עדיין לא נתמכת בספק הסליקה של הקמפיין – אפשר לתרום חד-פעמי או בתשלומים');
   // Bit, PayBox and the phone wallets take one payment (every provider's documentation says so); standing orders and instalments go by card
   if (method !== 'card' && method !== 'paypal' && (isMonthly || inst > 1)) return bad(res, 'בביט ובארנקים דיגיטליים התרומה היא בתשלום אחד. להוראת קבע או לתשלומים בחרו כרטיס אשראי.');
-  const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND status IN ('pending','failed')").get(String(b.resume), c.id) : null;
+  const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND (status IN ('pending','failed') OR (status='paid' AND note LIKE ?))").get(String(b.resume), c.id, RECHARGE_LIKE) : null;
   const token = crypto.randomBytes(16).toString('hex');
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
   const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null);
@@ -2044,13 +2066,13 @@ app.post('/api/d/:token/ambassador', limit(10, 600000), (req, res) => {
   res.json({ ok: true, slug: t.slug, key: teamKey(t), link: `/c/${c.slug}/${t.slug}`, area: `/c/${c.slug}/${t.slug}` });
 });
 app.get('/r/:token', (req, res) => {
-  const d = db.prepare('SELECT d.status, d.token, d.team_id, c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return res.redirect('/');
-  if (d.status === 'paid') return res.redirect(`/c/${d.slug}?thanks=${d.token}`);
+  const d = db.prepare('SELECT d.status, d.token, d.team_id, d.note, c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return res.redirect('/');
+  if (d.status === 'paid' && !needsRecharge(d)) return res.redirect(`/c/${d.slug}?thanks=${d.token}`);
   const t = d.team_id ? db.prepare('SELECT slug FROM teams WHERE id=?').get(d.team_id) : null;
   res.redirect(`/c/${d.slug}${t ? '/' + t.slug : ''}?resume=${d.token}`);
 });
 app.get('/api/resume/:token', (req, res) => {
-  const d = db.prepare('SELECT * FROM donations WHERE token=?').get(req.params.token); if (!d || d.status === 'paid') return bad(res, 'not found', 404);
+  const d = db.prepare('SELECT * FROM donations WHERE token=?').get(req.params.token); if (!d || (d.status === 'paid' && !needsRecharge(d))) return bad(res, 'not found', 404);
   res.json({ name: d.name, phone: d.phone, email: d.email, dedication: d.dedication, anonymous: !!d.anonymous, team_id: d.team_id, level_id: d.level_id, monthly: !!d.monthly, months: d.installments, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount });
 });
 app.get('/a/:key', (req, res) => { const x = ambGet(req.params.key); res.redirect(x ? `/c/${encodeURIComponent(x.c.slug)}/${encodeURIComponent(x.t.slug)}` : '/'); });
@@ -2713,6 +2735,10 @@ const recipients = (c, audience, byEmail = false, opts = {}) => {
   const test = isTest(c) ? 1 : 0; const seen = new Set(); const out = [];
   const push = r => { const ph = String(r.phone || '').replace(/\D/g, ''); const em = String(r.email || '').trim().toLowerCase(); const k = byEmail ? em : ph; if (byEmail ? !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em) : ph.length < 9) return; if (seen.has(k)) return; seen.add(k); out.push({ name: r.name, phone: ph, email: em, amount: r.amount || 0, link: r.link || '', did: r.did || undefined }); };
   if (audience === 'ambassadors') db.prepare('SELECT name,phone,email,slug FROM teams WHERE campaign_id=? ORDER BY pos,id').all(c.id).forEach(t => push({ ...t, link: '/c/' + c.slug + '/' + t.slug }));
+  // standing orders that Nedarim refused on the first charge: still counted, and the link lets the donor give the same
+  // gift again with another card; once that one is paid, it takes the place of the refused one (it is not counted twice)
+  else if (audience === 'recharge') db.prepare(`SELECT id,name,phone,email,amount,monthly,installments,token FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND note LIKE ? ORDER BY id DESC`).all(c.id, test, RECHARGE_LIKE)
+    .forEach(d => push({ ...d, did: d.id, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount, link: '/r/' + d.token }));
   else if (audience === 'pending' || audience === 'unfinished' || audience === 'selected') {
     const ids = audience === 'selected' ? String(opts.ids || '').split(',').map(Number).filter(Boolean) : null;
     // someone already reminded leaves the waiting list; picking donations by hand can still reach them again
@@ -2723,7 +2749,8 @@ const recipients = (c, audience, byEmail = false, opts = {}) => {
   // ambassadors are the campaign's own volunteers, added by the organisation: every one of them can get a message
   // (their personal link, updates), without a marketing consent; only one who asked to be removed is left out.
   // Donors still need a consent
-  if (audience === 'ambassadors') return test || opts.all ? out : out.filter(r => !optedOut(c.user_id, r));
+  // the same for a donor whose own standing order was refused: a message about their own payment is a service message
+  if (audience === 'ambassadors' || audience === 'recharge') return test || opts.all ? out : out.filter(r => !optedOut(c.user_id, r));
   return test || opts.all ? out : out.filter(r => mktOk(c.user_id, r));
 };
 // a reminder went out: every unfinished attempt of that person in this campaign is marked, so the list is of people still to reach
@@ -2854,7 +2881,7 @@ app.post('/api/campaigns/:id/messages', auth, own, async (req, res) => {
   if (b.channel === 'email') {
     if (!chOn(req.c, 'email')) return bad(res, mail.enabled() ? 'שליחת מיילים לא פתוחה לקמפיין הזה – פנו אלינו' : 'שליחת מייל עדיין לא מופעלת במערכת');
     const list = recipients(req.c, b.audience, true, { ids: b.ids });
-    const remind = ['unfinished', 'selected', 'pending'].includes(b.audience) && text;
+    const remind = ['unfinished', 'selected', 'pending', 'recharge'].includes(b.audience) && text;
     const foot = r => adFooter(req.c.user_id, r, b.audience === 'ambassadors' ? 'קיבלתם את ההודעה כי אתם שגרירים בקמפיין.' : 'קיבלתם את ההודעה כי אישרתם לקבל עדכונים.');
     const mkMail0 = r => remind ? { subject: `השלמת התרומה ל${req.c.title}`, html: mail.layout(`${(r.name || '').split(' ')[0] || 'שלום'}, נשאר רק עוד צעד קטן 💙`, `<p style="white-space:pre-line">${mail.esc(fill(text, r, req.c, base(req)).replace(base(req) + r.link, '').trim())}</p><p><a href="${base(req)}${r.link}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">להשלמת התרומה ←</a></p>`, foot(r)) } : renderMail(req.c, b.kind || 'update', r, base(req), foot(r));
     const mkMail = r => { const m = mkMail0(r); return { ...m, subject: adSubject(m.subject) }; };
