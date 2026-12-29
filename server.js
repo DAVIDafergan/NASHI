@@ -134,6 +134,7 @@ const SUB_RULES = [
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/(teams(\.xlsx|\/\d+)?|groups(\/\d+)?)$/, 'teams'],
   ['GET|POST', /^\/api\/campaigns\/\d+\/(recipients|messages|messages\/log|mail-preview|mail-test)$/, 'messages'], ['GET', /^\/api\/msg-channels$/, 'messages'],
   ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/events(\/\d+(\/(pledges(\.xlsx|\/\d+(\/show)?)?|screen|duplicate))?)?$/, 'donations'],
+  ['GET|POST|PUT|DELETE', /^\/api\/campaigns\/\d+\/rewards(\/\d+)?$/, 'donations|teams'],
   ['GET', /^\/api\/campaigns\/\d+\/report\.xlsx$/, 'donations'], ['GET', /^\/api\/reports\/income\.xlsx$/, 'donations'],
   ['GET', /^\/api\/me\/bell$/, ''], ['POST', /^\/api\/me\/bell\/seen$/, ''],
   ['POST', /^\/api\/assist$/, ''], ['POST', /^\/api\/me\/password$/, ''], ['POST', /^\/api\/me\/logout-all$/, ''], ['PUT', /^\/api\/me$/, ''], ['POST', /^\/api\/upload$/, '']
