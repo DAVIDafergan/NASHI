@@ -2975,54 +2975,82 @@ async function teamPoster(){const cur=SYM[C.currency]||'₪',GRS=C.groups||[];
       <p class="small muted" style="margin:0">הטבלה לפי מה שגייסו עד עכשיו. כדאי ליצור פוסטר חדש לפני כל שליחה, כדי שהסכומים יהיו עדכניים.</p></div></div>
     <style>.pst{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:18px;align-items:start}.pst-pv canvas{width:100%;height:auto;border-radius:14px;box-shadow:0 10px 30px -12px rgba(0,0,0,.45);display:block}@media(max-width:700px){.pst{grid-template-columns:1fr}.pst-pv{max-width:260px;margin:auto}}</style>`,'760px');
   $('#psFmt').value=PSF.fmt;if($('#psG'))$('#psG').value=PSF.g;$('#psL').value=PSF.line;$('#psA').checked=PSF.amt;
-  try{await document.fonts.load('900 80px Heebo');await document.fonts.load('500 40px Heebo')}catch{}
-  let logo=null;if(C.logo){logo=new Image();logo.src=C.logo;try{await logo.decode()}catch{logo=null}}
+  try{await Promise.all(['900 80px Heebo','800 40px Heebo','700 40px Heebo','500 40px Heebo'].map(f=>document.fonts.load(f)))}catch{}
+  const img=async src=>{if(!src)return null;const i=new Image();i.src=src;try{await i.decode();return i}catch{return null}};
+  const [gLogo,cLogo]=await Promise.all([img('/logo.svg'),img(C.logo)]);
   const draw=()=>{PSF.fmt=$('#psFmt').value;PSF.g=$('#psG')?$('#psG').value:'';PSF.line=$('#psL').value;PSF.amt=$('#psA').checked;
-    const W=1080,H=PSF.fmt==='story'?1920:1350,cv=$('#psC');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.direction='rtl';
-    const base=/^#[0-9a-f]{6}$/i.test(C.color||'')?C.color:'#1d4ed8';
-    const mix=(h,t,a)=>{const n=i=>parseInt(h.substr(i,2),16),m=i=>parseInt(t.substr(i,2),16);return '#'+[1,3,5].map(i=>Math.round(n(i)*(1-a)+m(i)*a).toString(16).padStart(2,'0')).join('')};
-    const dark=mix(base,'#0a0f1f',.72),deep=mix(base,'#05070f',.86);
-    let gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,dark);gr.addColorStop(1,deep);x.fillStyle=gr;x.fillRect(0,0,W,H);
-    // light from above, and a thin frame
-    gr=x.createRadialGradient(W/2,-H*.1,40,W/2,-H*.1,H*.75);gr.addColorStop(0,'rgba(255,255,255,.18)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,W,H);
-    x.strokeStyle='rgba(255,255,255,.14)';x.lineWidth=3;x.strokeRect(28,28,W-56,H-56);
-    const F=(w,s)=>`${w} ${s}px Heebo, sans-serif`,R=W-90,L=90;
-    const fit=(t,max,w,s)=>{x.font=F(w,s);if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
-    const story=PSF.fmt==='story';let y=story?150:110;
-    if(logo){const lh=story?110:86,lw=Math.min(320,logo.width*lh/logo.height);x.drawImage(logo,(W-lw)/2,y-20,lw,lh);y+=lh+28}
-    x.textAlign='center';x.fillStyle='rgba(255,255,255,.72)';{let fs=story?38:32;x.font=F(600,fs);while(fs>24&&x.measureText(C.title).width>W-200){fs--;x.font=F(600,fs)}x.fillText(fit(C.title,W-200,600,fs),W/2,y)}y+=story?100:84;
-    x.fillStyle='#fff';x.font=F(900,story?104:88);x.fillText('השגרירים המובילים',W/2,y);y+=story?30:22;
+    const story=PSF.fmt==='story',W=1080,H=story?1920:1350,cv=$('#psC');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.direction='rtl';
+    const F=(w,s)=>`${w} ${s}px Heebo, sans-serif`,K=story?1:.8;
+    const fit=(t,max,w,s)=>{x.font=F(w,s);t=String(t||'');if(x.measureText(t).width<=max)return t;while(t.length>1&&x.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'};
+    const rr=(X,Y,w,h,r)=>{x.beginPath();x.roundRect(X,Y,w,h,r)};
+    const BR=['#7c5cff','#22d3ee','#a3ff6f'],brand=(X0,X1)=>{const g=x.createLinearGradient(X0,0,X1,0);g.addColorStop(0,BR[0]);g.addColorStop(.55,BR[1]);g.addColorStop(1,BR[2]);return g};
+    // background: deep night with soft light blobs in the brand colours
+    x.fillStyle='#0b1022';x.fillRect(0,0,W,H);
+    const blob=(cx,cy,r,c)=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,c);g.addColorStop(1,'rgba(11,16,34,0)');x.fillStyle=g;x.fillRect(0,0,W,H)};
+    blob(W*.15,H*.08,W*.75,'rgba(124,92,255,.55)');blob(W*.95,H*.35,W*.7,'rgba(34,211,238,.28)');blob(W*.2,H*.95,W*.8,'rgba(124,92,255,.30)');blob(W*.9,H*1.02,W*.5,'rgba(163,255,111,.16)');
+    // a fine dotted texture
+    x.fillStyle='rgba(255,255,255,.035)';for(let yy=20;yy<H;yy+=36)for(let xx=20;xx<W;xx+=36){x.beginPath();x.arc(xx,yy,1.6,0,7);x.fill()}
+    // GiveIL on top
+    let y=story?96:72;
+    {x.direction='ltr';x.font=F(800,44*K);const tw=x.measureText('GiveIL').width,lg=58*K,gap=14,tot=lg+gap+tw,sx=(W-tot)/2;
+      if(gLogo)x.drawImage(gLogo,sx,y-lg*.5,lg,lg);x.textAlign='left';x.textBaseline='middle';x.fillStyle='#fff';x.font=F(800,44*K);x.fillText('Give',sx+lg+gap,y+2);
+      const gw=x.measureText('Give').width;x.fillStyle=brand(sx+lg+gap+gw,sx+tot);x.fillText('IL',sx+lg+gap+gw,y+2);x.textBaseline='alphabetic';x.direction='rtl'}
+    y+=story?96:70;
+    if(cLogo){const lh=story?96:72,lw=Math.min(300,cLogo.width*lh/cLogo.height);x.fillStyle='rgba(255,255,255,.92)';rr((W-lw)/2-18,y-12,lw+36,lh+24,20);x.fill();x.drawImage(cLogo,(W-lw)/2,y,lw,lh);y+=lh+(story?70:52)}
+    x.textAlign='center';x.fillStyle='rgba(255,255,255,.7)';{let fs=story?36:30;x.font=F(600,fs);while(fs>22&&x.measureText(C.title).width>W-180){fs--;x.font=F(600,fs)}x.fillText(fit(C.title,W-180,600,fs),W/2,y)}
+    y+=story?104:80;x.fillStyle='#fff';x.font=F(900,story?100:82);x.fillText('השגרירים המובילים',W/2,y);
     const g=PSF.g?GRS.find(z=>z.id===+PSF.g):null;
     const ts=(C.teamStats||[]).filter(t=>!g||t.group_id===g.id).filter(t=>t.total>0).sort((a,b)=>b.total-a.total).slice(0,10);
-    if(g){y+=50;x.fillStyle='rgba(255,255,255,.8)';x.font=F(700,story?44:38);x.fillText(fit(g.name,W-200,700,story?44:38),W/2,y)}
-    {const st=C.stats||{},sum=g?ts.reduce((a,t)=>a+t.total,0):(st.total||0);y+=story?64:52;x.fillStyle='#f8d36b';x.font=F(700,story?40:34);x.direction='rtl';x.fillText((g?'הקבוצה גייסה ':'יחד גייסנו ')+cur+fmt(sum)+(!g&&st.goal?' מתוך '+cur+fmt(st.goal):''),W/2,y)}
-    y+=story?62:44;
-    // the list: the first three on gold, silver and bronze
-    const M=[['#f8d36b','#b8860b'],['#e5e7eb','#9ca3af'],['#f0b27a','#a0522d']];
-    const by0=H-(story?330:250),gap=story?16:10,room=by0-(story?90:70)-y,rowH=Math.max(54,Math.min(story?124:92,ts.length?(room-gap*(ts.length-1))/ts.length:0));
-    if(!ts.length){x.fillStyle='rgba(255,255,255,.7)';x.font=F(500,40);x.fillText('עוד אין תרומות דרך השגרירים',W/2,y+80)}
-    ts.forEach((t,i)=>{const top=y+i*(rowH+gap);
-      x.fillStyle=i<3?'rgba(255,255,255,.13)':'rgba(255,255,255,.06)';x.beginPath();x.roundRect(L-20,top,W-2*L+40,rowH,22);x.fill();
-      const cy=top+rowH/2,cr=rowH*.32,cx=R-cr+4;
-      if(i<3){const mg=x.createLinearGradient(cx,cy-cr,cx,cy+cr);mg.addColorStop(0,M[i][0]);mg.addColorStop(1,M[i][1]);x.fillStyle=mg}else x.fillStyle='rgba(255,255,255,.14)';
-      x.beginPath();x.arc(cx,cy,cr,0,Math.PI*2);x.fill();
-      x.fillStyle=i<3?'#1f1300':'#fff';x.textAlign='center';x.textBaseline='middle';x.font=F(900,cr*1.05);x.fillText(String(i+1),cx,cy+2);
-      const nameR=cx-cr-26,amtW=PSF.amt?(story?300:270):0,ns=i<3?(story?46:38):(story?40:33);
-      x.textAlign='right';x.fillStyle='#fff';const nm=fit(t.name||'',nameR-L-amtW-10,i<3?800:600,ns);x.font=F(i<3?800:600,ns);
-      const hasBar=t.goal>0,ny=hasBar?cy-rowH*.12:cy;x.fillText(nm,nameR,ny);
-      if(hasBar){const bw=Math.min(380,nameR-L-amtW-10),bx=nameR-bw,by=cy+rowH*.2,p=Math.min(1,t.total/t.goal);
-        x.fillStyle='rgba(255,255,255,.16)';x.beginPath();x.roundRect(bx,by-5,bw,10,5);x.fill();
-        x.fillStyle=i<3?M[i][0]:'rgba(255,255,255,.75)';x.beginPath();x.roundRect(nameR-Math.max(10,bw*p),by-5,Math.max(10,bw*p),10,5);x.fill();
-        x.fillStyle='rgba(255,255,255,.6)';x.font=F(500,story?24:21);x.textAlign='right';x.direction='ltr';x.fillText(Math.round(t.total/t.goal*100)+'%',bx-12,by+1);x.direction='rtl'}
-      if(PSF.amt){x.textAlign='left';x.fillStyle=i<3?M[i][0]:'#fff';x.font=F(800,i<3?(story?46:38):(story?40:33));x.direction='ltr';x.fillText(cur+fmt(t.total),L,cy+2);x.direction='rtl'}
-      x.textBaseline='alphabetic'});
-    // the line, and the way to the campaign
-    x.textAlign='center';x.fillStyle='#fff';
-    const words=String(PSF.line||'').trim().split(/\s+/),lines=[];let ln='';x.font=F(800,story?52:44);
-    words.forEach(w=>{const tt=ln?ln+' '+w:w;if(x.measureText(tt).width>W-220&&ln){lines.push(ln);ln=w}else ln=tt});if(ln)lines.push(ln);
-    lines.slice(0,3).forEach((l,k)=>x.fillText(l,W/2,by0+k*(story?66:56)));
-    x.fillStyle='rgba(255,255,255,.65)';x.font=F(500,story?32:28);x.direction='ltr';x.fillText(location.host+'/c/'+C.slug,W/2,H-(story?110:84));x.direction='rtl';
-    const now=new Date();x.fillStyle='rgba(255,255,255,.45)';x.font=F(400,story?26:23);x.fillText('מעודכן ל-'+now.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' בשעה '+now.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}),W/2,H-(story?66:46));
+    // the total, as a pill with a thin bar
+    {const st=C.stats||{},sum=g?ts.reduce((a,t)=>a+t.total,0):(st.total||0),goal=g?0:(st.goal||0);y+=story?46:34;
+      const ph=story?92:74,pw=W-2*(story?150:140),px=(W-pw)/2;x.fillStyle='rgba(255,255,255,.08)';rr(px,y,pw,ph,ph/2);x.fill();x.strokeStyle='rgba(255,255,255,.14)';x.lineWidth=2;x.stroke();
+      x.fillStyle='#fff';x.font=F(800,story?38:31);x.fillText((g?g.name+' · ':'')+'יחד גייסנו '+cur+fmt(sum)+(goal?'  ·  '+Math.round(sum/goal*100)+'% מהיעד':''),W/2,y+ph*(goal?.47:.62));
+      if(goal){const bw=pw-120,bx=px+60,by=y+ph*.72;x.fillStyle='rgba(255,255,255,.14)';rr(bx,by,bw,8,4);x.fill();const pv=Math.max(.02,Math.min(1,sum/goal));x.fillStyle=brand(bx+bw,bx+bw-bw*pv);rr(bx+bw-bw*pv,by,bw*pv,8,4);x.fill()}
+      y+=ph+(story?64:40)}
+    if(!ts.length){x.fillStyle='rgba(255,255,255,.75)';x.font=F(600,40);x.fillText('עוד אין תרומות דרך השגרירים',W/2,y+120)}
+    const ini=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('');
+    // the podium: 1 in the middle, 2 on the right, 3 on the left
+    const MED=[['#ffe08a','#f5b40b'],['#f1f5f9','#a8b3c3'],['#ffc49b','#d9783a']];
+    const pod=ts.slice(0,3),cw=story?292:250,cg=story?26:20,ch=[story?420:290,story?370:256,story?350:240];
+    const slots=[W/2,W/2+cw+cg,W/2-cw-cg],base=y+ch[0];
+    pod.forEach((t,i)=>{const cx=slots[i],top=base-ch[i],X=cx-cw/2;
+      const cg2=x.createLinearGradient(0,top,0,base);cg2.addColorStop(0,i===0?'rgba(255,255,255,.17)':'rgba(255,255,255,.11)');cg2.addColorStop(1,'rgba(255,255,255,.04)');
+      x.fillStyle=cg2;rr(X,top,cw,ch[i],34);x.fill();x.strokeStyle=i===0?'rgba(255,224,138,.55)':'rgba(255,255,255,.16)';x.lineWidth=i===0?3:2;x.stroke();
+      const ar=(i===0?(story?78:52):(story?66:44)),ay=top+ar+(story?34:20);
+      const ag=x.createLinearGradient(cx-ar,ay-ar,cx+ar,ay+ar);ag.addColorStop(0,MED[i][0]);ag.addColorStop(1,MED[i][1]);x.fillStyle=ag;x.beginPath();x.arc(cx,ay,ar,0,7);x.fill();
+      x.fillStyle='#2a1a00';x.font=F(900,ar*.78);x.textBaseline='middle';x.fillText(ini(t.name),cx,ay+3);
+      // rank chip
+      const rr2=story?26:22;x.fillStyle='#0b1022';x.beginPath();x.arc(cx+ar*.74,ay+ar*.74,rr2+5,0,7);x.fill();x.fillStyle=ag;x.beginPath();x.arc(cx+ar*.74,ay+ar*.74,rr2,0,7);x.fill();
+      x.fillStyle='#2a1a00';x.font=F(900,rr2*1.15);x.fillText(String(i+1),cx+ar*.74,ay+ar*.74+2);x.textBaseline='alphabetic';
+      // the name on up to two lines
+      const nf=story?(i===0?42:36):(i===0?34:29),words=String(t.name||'').split(/\s+/),L2=[];let ln='';x.font=F(800,nf);
+      words.forEach(w=>{const tt=ln?ln+' '+w:w;if(x.measureText(tt).width>cw-36&&ln){L2.push(ln);ln=w}else ln=tt});if(ln)L2.push(ln);
+      let ny=ay+ar+(story?62:42);x.fillStyle='#fff';L2.slice(0,2).forEach((l,k)=>{x.fillText(fit(l,cw-30,800,nf),cx,ny+k*nf*1.18)});ny+=Math.min(2,L2.length)*nf*1.18;
+      if(PSF.amt){x.direction='ltr';x.font=F(900,story?(i===0?50:42):(i===0?40:34));x.fillStyle=ag;x.fillText(cur+fmt(t.total),cx,Math.min(base-(story?34:26),ny+(story?22:16)));x.direction='rtl'}
+    });
+    if(pod.length)y=base+(story?40:28);
+    // places 4 to 10
+    // the bottom, worked out first: the date, the address, and the band with the line
+    const dateY=H-(story?58:40),addrY=dateY-(story?44:34),lfs=story?46:38;let bLines=[];
+    {const words=String(PSF.line||'').trim().split(/\s+/).filter(Boolean);let ln='';x.font=F(800,lfs);
+      words.forEach(w=>{const tt=ln?ln+' '+w:w;if(x.measureText(tt).width>W-300&&ln){bLines.push(ln);ln=w}else ln=tt});if(ln)bLines.push(ln);bLines=bLines.slice(0,3)}
+    const bh=bLines.length?bLines.length*lfs*1.3+(story?56:36):0,bBot=addrY-(story?60:44),bTop=bBot-bh;
+    const rest=ts.slice(3),lineTop=bTop-(story?20:8),gap=story?14:8,room=lineTop-y-(story?30:20),rowH=rest.length?Math.max(44,Math.min(story?104:70,(room-gap*(rest.length-1))/rest.length)):0,L=86,R=W-86;
+    rest.forEach((t,k)=>{const i=k+3,top=y+k*(rowH+gap),cy=top+rowH/2;
+      x.fillStyle='rgba(255,255,255,.07)';rr(L,top,R-L,rowH,rowH/2.4);x.fill();
+      const nr=rowH*.34,nx=R-nr-18;x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.arc(nx,cy,nr,0,7);x.fill();
+      x.fillStyle='#fff';x.font=F(800,nr*1.05);x.textBaseline='middle';x.fillText(String(i+1),nx,cy+2);
+      const amtW=PSF.amt?(story?260:230):0,nameR=nx-nr-22,fs=story?38:31;x.textAlign='right';x.font=F(700,fs);
+      const hasBar=t.goal>0;x.fillText(fit(t.name,nameR-L-amtW-24,700,fs),nameR,hasBar?cy-rowH*.11:cy+1);
+      if(hasBar){const bw=Math.min(340,nameR-L-amtW-40),bx=nameR-bw,by=cy+rowH*.24,pv=Math.max(.03,Math.min(1,t.total/t.goal));x.fillStyle='rgba(255,255,255,.13)';rr(bx,by-4,bw,8,4);x.fill();x.fillStyle=brand(nameR,nameR-bw*pv);rr(nameR-bw*pv,by-4,bw*pv,8,4);x.fill()}
+      if(PSF.amt){x.textAlign='left';x.direction='ltr';x.fillStyle='#fff';x.font=F(800,fs);x.fillText(cur+fmt(t.total),L+30,cy+1);x.direction='rtl'}
+      x.textAlign='center';x.textBaseline='alphabetic'});
+    // the line that urges sharing, on a brand-coloured band, then the address
+    {const ls=bLines,fs=lfs,bt=bTop,bx=story?110:100;
+      if(ls.length){const bg=x.createLinearGradient(W-bx,0,bx,0);bg.addColorStop(0,'rgba(124,92,255,.95)');bg.addColorStop(1,'rgba(34,211,238,.9)');x.fillStyle=bg;rr(bx,bt,W-2*bx,bh,36);x.fill();
+        x.fillStyle='#fff';x.font=F(800,fs);ls.forEach((l,k)=>x.fillText(l,W/2,bt+(story?28:18)+fs*1.0+k*fs*1.3))}
+      const ay=addrY;x.direction='ltr';x.font=F(700,story?32:27);const u=location.host+'/c/'+C.slug;x.fillStyle='rgba(255,255,255,.9)';x.fillText(u,W/2,ay);x.direction='rtl';
+      const now=new Date();x.fillStyle='rgba(255,255,255,.45)';x.font=F(500,story?24:21);x.fillText('מעודכן ל-'+now.toLocaleDateString('he-IL',{day:'numeric',month:'numeric'})+' בשעה '+now.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}),W/2,dateY)}
   };
   draw();['psFmt','psG','psA'].forEach(i=>{if($('#'+i))$('#'+i).onchange=draw});$('#psL').oninput=draw;
   $$('#psQ [data-i]').forEach(b=>b.onclick=()=>{$('#psL').value=PSTL[+b.dataset.i];draw()});
