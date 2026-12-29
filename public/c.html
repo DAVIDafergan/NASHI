@@ -684,6 +684,14 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
  #stepAmt .lv{gap:8px!important}
  #stepAmt .lv button{padding:11px 12px!important;border-radius:14px!important}
  #stepAmt .lv button p,#stepAmt .lv button small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ /* the levels as short rows, so the one-time / monthly choice and all the levels fit one screen */
+ .pnl{max-height:90vh}
+ #stepAmt .lv:not(.tor){grid-template-columns:1fr!important;gap:6px!important;margin:8px 0 4px!important}
+ #stepAmt .lv:not(.tor) button{grid-template-columns:auto 1fr!important;align-items:center!important;align-content:center!important;padding:8px 12px!important;gap:0 12px!important;min-height:0}
+ #stepAmt .lv:not(.tor) b{grid-row:1/3!important;font-size:18px!important;white-space:nowrap}
+ #stepAmt .lv:not(.tor) span:not(.st){font-size:13px!important;font-weight:700;line-height:1.35}
+ #stepAmt .lv:not(.tor) .lds{display:none!important}
+ #stepAmt .lv:not(.tor) .st{font-size:10.5px!important;padding:1px 8px!important}
  #stepAmt .dz-h{margin-bottom:10px}
  /* the details step: tighter, so name, contact, dedication and the pay button fit one screen */
  #stepForm h3{margin:0 0 8px!important;font-size:18px}
@@ -928,9 +936,12 @@ function renderContact(){const s=(D.campaign.settings)||{};const box=$('#contact
 // ---- selling letters in a Torah scroll ----
 // the buttons in the donate window: every level, or - when the donor came through the Torah button - only the Torah units
 let TORMODE=false;
-function rLv(){const only=TORMODE&&TOR();const L=only?D.levels.filter(l=>l.kind):D.levels;$('#levels').classList.toggle('tor',!!only);
+function rLv(){const only=TORMODE&&TOR();
+  // a donor who chose one-time does not see the monthly levels: tapping one of them made a standing order
+  const L=(only?D.levels.filter(l=>l.kind):D.levels).filter(l=>only||!(typeof DZ!=='undefined'&&DZ.type==='once'&&l.monthly));$('#levels').classList.toggle('tor',!!only);
+  if(!L.length)$('#levels').innerHTML='';
   if(L.length){$('#levels').innerHTML=L.map(l=>{const V=lvShow(l,cur);const left=l.stock?l.stock-l.used:null;return `<button data-id="${l.id}" data-a="${l.monthly?l.amount*(l.months||12):l.amount}" class="${left!==null&&left<=0?'off':''}"><b>${V.big}</b><span><i class="lnm" style="font-style:normal">${esc(l.name)}</i>${V.small?' · '+V.small:''}</span>${l.descr?`<small class="lds">${esc(l.descr)}</small>`:''}${left!==null?`<span class="st">${left>0?T('left',{n:fmt(left)}):T('soldOut')}</span>`:''}</button>`}).join('');
-    $$('#levels button').forEach(b=>b.onclick=()=>{sel=+b.dataset.a;selLevel=+b.dataset.id;TQ=1;PARSEL='';TNAME='';$$('.amt').forEach(x=>x.classList.remove('on'));$('#custAmt').value='';eq();go1()})}}
+    $$('#levels button').forEach(b=>b.onclick=()=>{sel=+b.dataset.a;selLevel=+b.dataset.id;{const lv=D.levels.find(x=>x.id==b.dataset.id);$$('input[name=how]').forEach(r=>r.checked=r.value===(lv&&lv.monthly?'monthly':'once'))}TQ=1;PARSEL='';TNAME='';$$('.amt').forEach(x=>x.classList.remove('on'));$('#custAmt').value='';eq();go1()})}}
 let TQ=1, DEDK='', PARSEL='', TNAME='', REALTRY=false;
 const TOR=()=>(D&&D.torah)||null;
 const tLevel=()=>(D.levels||[]).find(l=>l.id===selLevel)||null;
@@ -1254,7 +1265,7 @@ function dzInit(s,c){DZ.maxI=c.noInst?1:(s.installments===undefined||s.installme
   // what the form opens with, as the campaign set it: one-time or a standing order, how many installments, how many months
   DZ.type=s.defType==='monthly'&&DZ.mon?'monthly':'once';DZ.inst=Math.min(DZ.maxI,Math.max(1,Math.round(+s.defInst||1)));DZ.months=[3,6,10,12,18,24,36].includes(+s.defMonths)?+s.defMonths:12;
   $('#dzInstSel').value=String(DZ.inst);$('#dzMonSel').value=String(DZ.months);
-  $$('#dzType button').forEach(b=>b.onclick=()=>{DZ.type=b.dataset.v;dzSync();eq()});
+  $$('#dzType button').forEach(b=>b.onclick=()=>{DZ.type=b.dataset.v;{const l=selLevel&&D.levels.find(x=>x.id==selLevel);if(l&&l.monthly&&DZ.type==='once'){selLevel=null;sel=0;$$('.amt').forEach(x=>x.classList.remove('on'))}}rLv();$('#levelsCard').hidden=!$('#levels').children.length;dzSync();eq()});
   $('#dzInstSel').onchange=e=>{DZ.inst=+e.target.value||1;dzSync()};$('#dzMonSel').onchange=e=>{DZ.months=+e.target.value||12;dzSync()};$('#fFee').onchange=e=>{DZ.fee=e.target.checked;dzSync()};
   // the amount most donors picked among the buttons, when there is enough to tell
   const pr=[...$$('#amtsM .amt')].map(b=>+b.dataset.a),cnt={};(D.donations||[]).forEach(d=>{if(pr.includes(+d.amount))cnt[+d.amount]=(cnt[+d.amount]||0)+1});
@@ -1262,7 +1273,7 @@ function dzInit(s,c){DZ.maxI=c.noInst?1:(s.installments===undefined||s.installme
   dzSync()}
 function dzSum(){const mon=DZ.type==='monthly'&&!selLevel,f=dzFeeAmt();let t=mon?T('dzSumM',{a:cur+fmt(sel+f),m:DZ.months}):DZ.inst>1&&!selLevel?T('dzSumI',{a:cur+fmt(sel+f),n:DZ.inst}):cur+fmt(sel+f);if(f)t+=' · '+T('dzWithFee',{a:cur+fmt(f)});return t}
 function showStep(n){['stepAmt','stepForm','stepPay','stepThx'].forEach((id,i)=>$('#'+id).hidden=i!==n);$('#mod').classList.add('on');document.body.style.overflow='hidden';embPost({top:1})}
-function go0(){rLv();$('#stepAmt').classList.toggle('tormode',!!(TORMODE&&TOR()));$('#tormH').textContent='מה תרצו להקדיש בספר התורה?';showStep(0);$('#levelsCard').hidden=!D.levels.length;if(sel>0&&!selLevel){const b=$(`#amtsM .amt[data-a="${sel}"]`);$$('#amtsM .amt').forEach(x=>x.classList.toggle('on',x===b));$('#custAmtM').value=b?'':sel}dzSync()}
+function go0(){rLv();$('#stepAmt').classList.toggle('tormode',!!(TORMODE&&TOR()));$('#tormH').textContent='מה תרצו להקדיש בספר התורה?';showStep(0);$('#levelsCard').hidden=!$('#levels').children.length;if(sel>0&&!selLevel){const b=$(`#amtsM .amt[data-a="${sel}"]`);$$('#amtsM .amt').forEach(x=>x.classList.toggle('on',x===b));$('#custAmtM').value=b?'':sel}dzSync()}
 function go1(){if(!(sel>0)){go0();return}
   // the minimum is said on the amount step, where the amount can be changed - not after the donor filled in their details
   {const mn=Math.max(1,+((D.campaign&&D.campaign.settings||{}).minAmount)||1);if(!selLevel&&sel<mn){go0();const e=$('#amtErr');e.textContent=`הסכום המינימלי לתרומה הוא ${cur}${fmt(mn)}`;e.hidden=false;const i=$('#custAmtM');if(i){i.focus();i.select&&i.select()}setTimeout(()=>e.scrollIntoView({block:'center',behavior:'smooth'}),60);return}$('#amtErr').hidden=true}monSum();if(selLevel){$$('input[name=how]').forEach(r=>{if(r.checked&&r.value==='split')r.checked=false});}{const LV=selLevel&&D.levels.find(x=>x.id==selLevel);$('#mAmt').textContent=LV&&LV.monthly?T('dzSumM',{a:cur+fmt(LV.amount),m:LV.months||12}):selLevel?cur+fmt(sel):dzSum()}$('#err').textContent='';showStep(1);torBox();setTimeout(()=>$('#fName').focus(),300)}
