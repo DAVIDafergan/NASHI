@@ -2012,7 +2012,20 @@ app.get('/api/d/:token', (req, res) => { const d = db.prepare('SELECT d.*, c.slu
   if (d.status === 'pending' && d.monthly && d.provider === 'nedarim' && !d.test) { const now = Date.now(); if (now - (HK_KICK.get(d.campaign_id) || 0) > 60000) { HK_KICK.set(d.campaign_id, now); const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (c) reconcileNedarim(c).catch(e => console.error('reconcile (kick)', c.id, e.message)); } }
  // a paid gift that is written in the book: where, so the thank-you can show the donor their letters
  let book = null; if (d.status === 'paid' && (J(d.settings).torah || {}).on && (J(d.settings).torah || {}).book === true) { try { const ms = db.prepare('SELECT pos,len FROM torah_marks WHERE donation_id=? AND len>0 ORDER BY id').all(d.id); if (ms.length) book = { marks: ms.map(m => [m.pos, m.len]), tname: d.tname || '', places: TB.placesOf(d.id, 6) }; } catch { } }
- res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider, bit: /^BIT\d+/.test(String(d.ref || '')), book }); });
+ // a standing order: what the donor has, in plain words on the thank-you page (per month, how many months, the next charge)
+ let hk = null; if (d.monthly) { const mm = J(d.meta || '{}'), months = Math.max(1, +d.installments || 1), nx = (String(d.note || '').match(/חיוב (?:הבא|ראשון): (\d\d\/\d\d\/\d{4})/) || [])[1] || '';
+   hk = { per: Math.round(d.amount / months), months, first: !!mm.hkFirst, next: nx || (mm.hkFirst ? hkNextDate(d.created) : '') }; }
+ res.json({ id: d.id, status: d.status, amount: d.amount, currency: d.currency, name: d.name, slug: d.slug, title: d.title, thanks: J(d.settings).thanks, test: !!d.test, provider: d.provider, bit: /^BIT\d+/.test(String(d.ref || '')), book, hk }); });
+// every 5 minutes: a first month that was charged at once, with no standing order for the months left 15 minutes later
+// (the donor closed the page between the two steps, or gave up after a failure) - marked plainly, so nobody counts on an order that does not exist
+setInterval(() => { try {
+  for (const d of db.prepare(`SELECT id,note FROM donations WHERE provider='nedarim' AND monthly=1 AND installments>1 AND status='paid' AND meta LIKE '%"hkFirst":1%' AND ref NOT LIKE 'HK%' AND paid_at < datetime('now','-15 minutes') AND created > datetime('now','-3 days') AND COALESCE(note,'') NOT LIKE '⚠ החודש הראשון חויב%'`).all()) {
+    db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run('⚠ החודש הראשון חויב, אבל הוראת הקבע לחודשים הבאים לא הוקמה בנדרים (התורם לא השלים את השלב השני). התרומה נספרת בסכום המלא; יש לפנות לתורם או להקים את ההוראה בנדרים.', d.id);
+    console.log('nedarim first-month order: no order for the months left', d.id);
+  }
+} catch (e) { console.error('first-month check', e.message); } }, 5 * 60000).unref();
+// the first charge of the order for the months left, when the first month was charged at once: the same day next month (28 at most)
+function hkNextDate(created) { const t = created ? new Date(String(created).replace(' ', 'T') + 'Z') : new Date(); const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(t).map(x => [x.type, x.value])); let y = +p.year, m = +p.month + 1; if (m > 12) { m = 1; y++; } return `${String(Math.min(+p.day, 28)).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`; }
 
 // ---------- WhatsApp ambassador network ----------
 // every donor is invited (WhatsApp + thank-you screen) to become an ambassador with one tap;
@@ -2802,6 +2815,10 @@ function emailTpl(c, kind) {
 }
 function renderMail(c, kind, r, baseUrl, footer = '') {
   const t = emailTpl(c, kind); const f = x => fill(x || '', r, c, baseUrl);
+  // a standing order: the thank-you says so in plain words (per month, months, the next charge), whatever the template says
+  if (kind === 'thanks' && r && r.monthly) { const months = Math.max(1, +r.installments || 1), per = Math.round((+r.amount || 0) / months), cur = c.currency === 'USD' ? '$' : '₪', first = !!J(r.meta || '{}').hkFirst;
+    t.body = String(t.body || '') + `\n\nהוראת קבע: ${cur}${per.toLocaleString('he-IL')} לחודש, ל-${months} חודשים${months > 1 ? ` (סה"כ ${cur}${(per * months).toLocaleString('he-IL')})` : ''}.${first ? ' החודש הראשון חויב היום' + (months > 1 ? `, והחיוב הבא יהיה ב-${hkNextDate(r.created)}` : '') + '.' : ''} על כל חיוב חודשי תישלח קבלה מנדרים פלוס.`;
+    t.body = t.body.replace(/\nסכום התרומה: ₪\{amount\}/, ''); }
   const owner = db.prepare('SELECT org_name, org FROM users WHERE id=?').get(c.user_id) || {};
   return { subject: f(t.subject), html: mail.template({ title: f(t.title), body: f(t.body), image: t.image, btnText: f(t.btnText), btnUrl: f(t.btnUrl), color: t.color, logo: c.logo ? (baseUrl + c.logo) : '', org: (J(c.settings).org || {}).name || owner.org_name || owner.org || '', footer }) };
 }
