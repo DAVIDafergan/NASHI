@@ -1600,6 +1600,7 @@ body.mx #topbar .bellt{display:none}
 @media(max-width:700px){.rwi{grid-template-columns:52px minmax(0,1fr)}.rwi-im{width:52px;height:52px}.rwi-a{grid-column:1/-1;justify-content:flex-start}}
 .rwimg{display:flex;align-items:center;gap:12px}.rwimg>div:first-child{width:84px;height:84px;border-radius:14px;background:#fff7e0;display:grid;place-items:center;font-size:36px;overflow:hidden;flex:none}.rwimg img{width:100%;height:100%;object-fit:cover}
 .rwst-h{display:flex;gap:12px;align-items:center;margin-bottom:12px}.rwst-h img,.rwst-h>span{width:56px;height:56px;border-radius:12px;object-fit:cover;background:#fff7e0;display:grid;place-items:center;font-size:28px}.rwst-h b{display:block;font-size:17px}
+.rwgs{display:flex;flex-wrap:wrap;gap:8px}.rwg{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:8px;border:1px solid var(--line,#e5e7eb);border-radius:99px;padding:8px 14px;cursor:pointer;font-size:14px;margin:0!important}.rwg:has(input:checked){background:#eef2ff;border-color:#6366f1;font-weight:700}.rwg input{margin:0}
 .rwbar{height:8px;border-radius:99px;background:#eee;overflow:hidden;min-width:90px}.rwbar i{display:block;height:100%;background:linear-gradient(90deg,#f5c542,#f59e0b);border-radius:99px}
 </style>
 </head>
@@ -3397,7 +3398,7 @@ const rwApi=(p='',o)=>api(`/campaigns/${C.id}/rewards${p}`,o);
 const rwLoc=v=>{if(!v)return'';const d=new Date(v.replace(' ','T')+'Z'),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`};
 const rwUtc=v=>v?new Date(v).toISOString().slice(0,16).replace('T',' '):'';
 const rwWhen=v=>v?new Date(v.replace(' ','T')+'Z').toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'';
-const rwWho=r=>r.scope==='group'?'הקבוצות':r.group?`השגרירים של קבוצת ${r.group}`:'כל השגרירים';
+const rwWho=r=>{const g=r.groups||[];return r.scope==='group'?(g.length?`תחרות בין ${g.join(', ')}`:'כל הקבוצות'):g.length?`השגרירים של ${g.length===1?'קבוצת ':''}${g.join(', ')}`:'כל השגרירים'};
 async function rwBox(){const box=$('#rwBox');if(!box)return;let list=[];try{list=await rwApi()}catch(e){box.innerHTML='';return}const cur=SYM[C.currency]||'₪';
   box.innerHTML=`<div class="card rwbox"><div class="rwh"><div><h3>🏆 תגמולים</h3><p class="muted small">קובעים פרס, למי הוא (שגרירים או קבוצות) ולאיזה סכום צריך להגיע. כל תגמול אפשר להציג על מסך תגמולים חי, עם תמונת הפרס ומי הכי קרוב.</p></div><button class="b p" id="rwNew">+ תגמול חדש</button></div>
   ${list.length?`<div class="rwl">${list.map(r=>`<div class="rwi"><div class="rwi-im">${r.img?`<img src="${esc(r.img)}" alt="">`:'🏆'}</div><div class="rwi-t"><b>${esc(r.prize||r.title)}</b>${r.title&&r.prize?`<small>${esc(r.title)}</small>`:''}
@@ -3408,13 +3409,13 @@ async function rwBox(){const box=$('#rwBox');if(!box)return;let list=[];try{list
   $$('[data-rwed]').forEach(b=>b.onclick=()=>rwEdit(list.find(r=>r.id==b.dataset.rwed)));
   $$('[data-rwst]').forEach(b=>b.onclick=()=>rwStand(+b.dataset.rwst));
   $$('[data-rwscr]').forEach(b=>b.onclick=async()=>{const r=list.find(x=>x.id==b.dataset.rwscr);let id=r.screens[0]&&r.screens[0].id;if(!id){const x=await evApi('',{method:'POST',body:{kind:'reward',rewardId:r.id}});id=x.id;toast('מסך התגמולים נפתח')}EVS.id=id;EVS.sub='screen';pages.c_event();scrollTo(0,0)})}
-function rwEdit(r){r=r||{scope:'amb',max_winners:0};const cur=SYM[C.currency]||'₪',G=C.groups||[];let img=r.img||'';
+function rwEdit(r){r=r||{scope:'amb',max_winners:0};const cur=SYM[C.currency]||'₪',G=C.groups||[];let img=r.img||'';const GS=new Set((r.group_ids&&r.group_ids.length?r.group_ids:(+r.group_id?[+r.group_id]:[])).map(Number));
   modal(`<h3>${r.id?'עריכת תגמול':'תגמול חדש'}</h3><div class="grid rwf">
   <label>מה הפרס?<input id="rwP" value="${esc(r.prize||'')}" placeholder="למשל: אוזניות אלחוטיות / שובר של ₪500"></label>
   <label>שם התחרות (לא חובה)<input id="rwT" value="${esc(r.title||'')}" placeholder="למשל: אתגר השגרירים של חנוכה"></label>
   <div><div class="small muted" style="margin-bottom:6px">תמונה של הפרס</div><div class="rwimg"><div id="rwIm">${img?`<img src="${esc(img)}" alt="">`:'<span>🏆</span>'}</div><div class="row" style="margin:0;gap:8px"><button type="button" class="b s" id="rwUp">${img?'החלפת תמונה':'העלאת תמונה'}</button><button type="button" class="b s" id="rwRm" ${img?'':'hidden'}>הסרה</button></div><input type="file" accept="image/*" id="rwF" hidden></div><small class="muted" style="display:block;margin-top:6px;line-height:1.5">מומלץ: תמונה ריבועית, לפחות 1000×1000 פיקסלים. הכי יפה על המסך: תמונת מוצר ב-PNG עם רקע שקוף. התמונה מוצגת בשלמותה, בלי חיתוך.</small></div>
   <label>מי מתחרה?<select id="rwS"><option value="amb">שגרירים – כל שגריר לבד</option><option value="group" ${G.length?'':'disabled'}>קבוצות – הסכום של כל השגרירים בקבוצה${G.length?'':' (אין קבוצות בקמפיין)'}</option></select></label>
-  ${G.length?`<label id="rwGL">אילו שגרירים?<select id="rwG"><option value="0">כל השגרירים בקמפיין</option>${G.map(g=>`<option value="${g.id}" ${+r.group_id===g.id?'selected':''}>רק שגרירי קבוצת ${esc(g.name)}</option>`).join('')}</select></label>`:''}
+  ${G.length?`<div id="rwGL"><div id="rwGT" style="font-weight:600;font-size:14px;margin-bottom:8px"></div><div class="rwgs">${G.map(g=>`<label class="rwg"><input type="checkbox" value="${g.id}" ${GS.has(g.id)?'checked':''}><span>${esc(g.name)}</span></label>`).join('')}</div><small class="muted" id="rwGH" style="display:block;margin-top:6px"></small></div>`:''}
   <label>לאיזה סכום צריך להגיע? (${cur})<input id="rwA" type="number" inputmode="numeric" min="1" value="${r.target||''}" placeholder="למשל 5000"></label>
   <label>כמה פרסים יש?<select id="rwW"><option value="0">לכל מי שמגיע לסכום</option><option value="1">פרס אחד – לראשון שמגיע</option><option value="n">מספר פרסים – לראשונים שמגיעים</option></select></label>
   <label id="rwNL" hidden>כמה פרסים<input id="rwN" type="number" inputmode="numeric" min="2" value="${r.max_winners>1?r.max_winners:3}"></label>
@@ -3423,13 +3424,14 @@ function rwEdit(r){r=r||{scope:'amb',max_winners:0};const cur=SYM[C.currency]||'
   <div class="err" id="rwE"></div>
   <div class="row"><button class="b p" id="rwGo">${r.id?'שמירה':'יצירת התגמול'}</button><button class="b" onclick="closeModal()">ביטול</button>${r.id?`<button class="b" id="rwDel" style="margin-inline-start:auto">מחיקה</button>`:''}</div></div>`);
   $('#rwS').value=r.scope==='group'&&G.length?'group':'amb';$('#rwW').value=r.max_winners>1?'n':String(r.max_winners===1?1:0);
-  const sync=()=>{if($('#rwGL'))$('#rwGL').hidden=$('#rwS').value==='group';$('#rwNL').hidden=$('#rwW').value!=='n'};sync();$('#rwS').onchange=sync;$('#rwW').onchange=sync;
+  const gsel=()=>$$('#rwGL .rwg input:checked').map(x=>+x.value);
+  const sync=()=>{const grp=$('#rwS').value==='group';if($('#rwGL')){$('#rwGT').textContent=grp?'אילו קבוצות מתחרות?':'השגרירים של אילו קבוצות?';const n=gsel().length;$('#rwGH').textContent=grp?(n===0?'לא סימנתם – כל הקבוצות מתחרות':n===1?'סמנו לפחות שתי קבוצות':`${n} קבוצות מתחרות זו בזו`):(n===0?'לא סימנתם – כל השגרירים בקמפיין מתחרים':`מתחרים רק השגרירים של ${n===1?'הקבוצה':n+' הקבוצות'} שסימנתם`)}$('#rwNL').hidden=$('#rwW').value!=='n'};sync();$('#rwS').onchange=sync;$('#rwW').onchange=sync;$$('#rwGL .rwg input').forEach(x=>x.onchange=sync);
   const draw=()=>{$('#rwIm').innerHTML=img?`<img src="${esc(img)}" alt="">`:'<span>🏆</span>';$('#rwUp').textContent=img?'החלפת תמונה':'העלאת תמונה';$('#rwRm').hidden=!img};
   $('#rwUp').onclick=()=>$('#rwF').click();$('#rwRm').onclick=()=>{img='';draw()};
   $('#rwF').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const fd=new FormData();fd.append('file',f);$('#rwUp').textContent='מעלה…';try{const x=await api('/upload',{method:'POST',body:fd});img=x.url}catch(er){$('#rwE').textContent=er.message}draw();ev.target.value=''};
   if($('#rwDel'))$('#rwDel').onclick=async()=>{if(!confirm('למחוק את התגמול? מסך תגמולים שמציג אותו יישאר ריק עד שתבחרו לו תגמול אחר.'))return;await rwApi('/'+r.id,{method:'DELETE'});closeModal();toast('התגמול נמחק');rwBox()};
-  $('#rwGo').onclick=async()=>{const w=$('#rwW').value,body={prize:$('#rwP').value,title:$('#rwT').value,img,scope:$('#rwS').value,group_id:$('#rwS').value==='amb'&&$('#rwG')?+$('#rwG').value:0,target:+$('#rwA').value||0,max_winners:w==='n'?Math.max(2,+$('#rwN').value||2):+w,from_at:rwUtc($('#rwFr').value),until_at:rwUtc($('#rwUn').value)};
-    if(!body.prize.trim()&&!body.title.trim()){$('#rwE').textContent='נא לכתוב מה הפרס';return}if(!(body.target>0)){$('#rwE').textContent='נא להזין את הסכום שצריך להגיע אליו';return}
+  $('#rwGo').onclick=async()=>{const w=$('#rwW').value,body={prize:$('#rwP').value,title:$('#rwT').value,img,scope:$('#rwS').value,group_ids:$('#rwGL')?gsel():[],target:+$('#rwA').value||0,max_winners:w==='n'?Math.max(2,+$('#rwN').value||2):+w,from_at:rwUtc($('#rwFr').value),until_at:rwUtc($('#rwUn').value)};
+    if(!body.prize.trim()&&!body.title.trim()){$('#rwE').textContent='נא לכתוב מה הפרס';return}if(body.scope==='group'&&body.group_ids.length===1){$('#rwE').textContent='לתחרות בין קבוצות צריך לבחור לפחות שתי קבוצות';return}if(!(body.target>0)){$('#rwE').textContent='נא להזין את הסכום שצריך להגיע אליו';return}
     if(body.from_at&&body.until_at&&body.until_at<=body.from_at){$('#rwE').textContent='מועד הסיום צריך להיות אחרי מועד ההתחלה';return}
     $('#rwGo').disabled=true;try{if(r.id)await rwApi('/'+r.id,{method:'PUT',body});else await rwApi('',{method:'POST',body});closeModal();toast(r.id?'התגמול עודכן – המסכים מתעדכנים':'התגמול נוצר');if(EVS.id&&EVS.e&&EVS.e.kind==='reward')pages.c_event();else rwBox()}catch(er){$('#rwE').textContent=er.message;$('#rwGo').disabled=false}}}
 async function rwStand(id,into){const s=await rwApi('/'+id),r=s.reward,cur=SYM[C.currency]||'₪';
