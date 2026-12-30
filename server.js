@@ -384,6 +384,9 @@ function groupStats(c, test, ts) {
 const groupIdIn = (c, v) => { const g = +v || 0; return g && db.prepare('SELECT 1 FROM team_groups WHERE id=? AND campaign_id=?').get(g, c.id) ? g : null; };
 const isTest = c => c.status !== 'live' && c.status !== 'ended';
 // a campaign is over when it was marked ended, or when a live campaign's end time (Israel time) has passed
+// an ended campaign the manager chose to keep open: the end banner and the fireworks show, and donations still come in, to the
+// same total and ambassadors. A one-time plan's campaign stays on the air no longer than its plan, open or not.
+const openAfterEnd = c => { const e = J(c.settings).end || {}; if (!e.keepOpen || c.status === 'draft' || c.status === 'test') return false; const L = campLimit(c); return !(L && L.live && ilLocal(Date.now()) > L.maxEnd); };
 const isEnded = c => { if (c.status === 'ended') return true; if (c.status !== 'live' || !c.end_at) return false; const u = ilToUtc(c.end_at); return !!u && Date.parse(u.replace(' ', 'T') + 'Z') <= Date.now(); };
 // payment methods offered on the public page: main provider ("card") + optional app links (bit / paybox)
 // what the campaign's processor can actually do (test mode can do everything): standing orders, instalments, currency
@@ -1311,7 +1314,7 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
   if (b.settings && typeof b.settings === 'object' && 'fbPixel' in b.settings) { const px = String(b.settings.fbPixel || '').replace(/\D/g, ''); if (px && (px.length < 10 || px.length > 20)) return bad(res, 'מזהה הפיקסל צריך להיות מספר של 10–20 ספרות (מ-Events Manager)'); b.settings.fbPixel = px; }
   // the end of the campaign: the manager's own title and text over the fireworks, and up to 6 banners (an image, a link)
   if (b.settings && typeof b.settings === 'object' && 'end' in b.settings) { const e = b.settings.end && typeof b.settings.end === 'object' ? b.settings.end : {}, url = v => { const u = String(v || '').trim().slice(0, 400); return /^(https?:\/\/|\/)[^\s"'<>]*$/.test(u) ? u : ''; };
-    b.settings.end = { title: String(e.title || '').trim().slice(0, 80), text: String(e.text || '').trim().slice(0, 400), banners: (Array.isArray(e.banners) ? e.banners : []).map(x => ({ img: url(x && x.img), url: /^https?:\/\//.test(url(x && x.url)) ? url(x.url) : '' })).filter(x => x.img).slice(0, 6) }; }
+    b.settings.end = { keepOpen: !!e.keepOpen, title: String(e.title || '').trim().slice(0, 80), text: String(e.text || '').trim().slice(0, 400), banners: (Array.isArray(e.banners) ? e.banners : []).map(x => ({ img: url(x && x.img), url: /^https?:\/\//.test(url(x && x.url)) ? url(x.url) : '' })).filter(x => x.img).slice(0, 6) }; }
   if (b.provider && typeof b.provider === 'object') { for (const k of Object.keys(b.provider)) if (isMasked(b.provider[k])) delete b.provider[k]; }
   if (b.provider && req.user.role !== 'admin') {
     const cur = PV_(c.provider), next = { ...cur, ...b.provider };
@@ -1839,7 +1842,7 @@ app.get('/api/c/:slug', (req, res) => {
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr,group_id FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   const ts = teamStats(c, test);
   res.json({
-    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || isEnded(c) || (!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
+    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || (isEnded(c) && !openAfterEnd(c)) ||(!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), openAfter: openAfterEnd(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
     levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id).filter(l => !(l.monthly && monthlyOff(c))),
     torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
     teams: ts, groups: groupStats(c, test, ts), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
@@ -1910,7 +1913,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const c0 = getC(req.params.slug); if (!c0) return bad(res, 'not found', 404);
   // a real gift before launch is handled exactly as one in a live campaign
   const c = isTest(c0) && realTry(req, c0) ? { ...c0, status: 'live' } : c0;
-  if (isEnded(c)) return bad(res, 'הקמפיין הסתיים – תודה לכל מי שתרם!');
+  if (isEnded(c) && !openAfterEnd(c)) return bad(res, 'הקמפיין הסתיים – תודה לכל מי שתרם!');
   const s = J(c.settings); const b = req.body || {};
   if (s.adminPaused) return bad(res, 'התרומות בקמפיין מושהות זמנית');
   const amount = Math.round(+b.amount || 0); if (amount < (s.minAmount || 1)) return bad(res, `סכום מינימלי ₪${s.minAmount || 1}`); if (amount > 5000000) return bad(res, 'סכום גבוה מדי');
