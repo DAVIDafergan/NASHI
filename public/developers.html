@@ -46,7 +46,7 @@ main{min-width:0}pre{max-width:100%}
   <a href="/"><img src="/logo.svg" alt="GiveIL" height="26"></a>
   <b>התחלה</b><a href="#how">איך זה עובד</a><a href="#start">החיבור</a><a href="#links">קישור התרומה</a>
   <b>Webhooks</b><a href="#webhooks">הודעות</a><a href="#types">סוגי האירועים</a><a href="#verify">אימות החתימה</a><a href="#retries">ניסיונות חוזרים</a>
-  <b>API</b><a href="#auth">הרשאה</a><a href="#changes">פיד השינויים</a><a href="#donations">תרומות</a><a href="#campaigns">קמפיינים</a><a href="#summary">סיכום להתאמה</a><a href="#errors">שגיאות ומגבלות</a>
+  <b>API</b><a href="#auth">הרשאה</a><a href="#changes">פיד השינויים</a><a href="#donations">תרומות</a><a href="#campaigns">קמפיינים</a><a href="#summary">סיכום להתאמה</a><a href="#write">פעולות בהוראות קבע</a><a href="#errors">שגיאות ומגבלות</a>
   <b>נתונים</b><a href="#donation">מבנה תרומה</a><a href="#recurring">הוראות קבע</a>
   <b>בפועל</b><a href="#recipe">מתכון לחיבור בלי תקלות</a><a href="#testing">בדיקות לפני עלייה</a>
 </nav>
@@ -60,7 +60,7 @@ main{min-width:0}pre{max-width:100%}
   <div><b>2. Webhook מיידי</b><span>על כל שינוי בתרומה נשלחת אליכם בקשת POST חתומה, עם התרומה המלאה כפי שהיא עכשיו.</span></div>
   <div><b>3. פיד לגיבוי</b><span>כל האירועים שמורים גם בפיד, בסדר. אפשר למשוך ממנו מכל נקודה ולהשלים כל מה שפספסתם.</span></div>
 </div>
-<p>ה-API הוא לקריאה בלבד: הוא לא משנה תרומות ולא מבצע חיובים. כל השינויים נעשים בניהול של GiveIL ובספק הסליקה.</p>
+<p>ה-API לא מבצע חיובים. חיבור שצוות GiveIL הרשה לכך יכול גם <a href="#write">לבטל, להקפיא, להפעיל ולשנות הוראות קבע</a> – הפעולה מתבצעת מיד אצל ספק הסליקה, וכל השאר (דף הקמפיין, הדוחות, ההיסטוריה וההודעות אליכם) מתעדכן לבד. בלי ההרשאה החיבור לקריאה בלבד.</p>
 
 <h2 id="start">החיבור</h2>
 <p>את החיבור פותח צוות GiveIL. תקבלו:</p>
@@ -110,7 +110,7 @@ main{min-width:0}pre{max-width:100%}
 <tr><td><code>donation.deleted</code></td><td>התרומה נמחקה בניהול (<code>donation: {"id": …, "deleted": true}</code>)</td></tr>
 <tr><td><code>recurring.charged</code></td><td>חיוב חודשי בהוראת קבע עבר. <code>data</code>: <code>transaction_id</code>, <code>amount</code>, <code>charged_at</code></td></tr>
 <tr><td><code>recurring.failed</code></td><td>חיוב בהוראת קבע נדחה. <code>data</code>: <code>reason</code>, <code>first_charge</code></td></tr>
-<tr><td><code>recurring.paused</code> / <code>recurring.resumed</code></td><td>ההוראה הוקפאה / הופעלה מחדש</td></tr>
+<tr><td><code>recurring.paused</code> / <code>recurring.resumed</code></td><td>ההוראה הוקפאה / הופעלה מחדש – מהניהול, מה-API שלכם, או ישירות אצל ספק הסליקה (ראו <a href="#sync">הבדיקה היומית</a>)</td></tr>
 <tr><td><code>recurring.changed</code></td><td>הסכום החודשי, מספר החודשים או תאריך החיוב שונו</td></tr>
 <tr><td><code>recurring.cancelled</code></td><td>ההוראה בוטלה. <code>recurring.charged_when_cancelled</code> = כמה נגבה בפועל</td></tr>
 <tr><td><code>recurring.missing</code></td><td>התרומה נספרת כהוראת קבע, אבל אין לה הוראה פעילה אצל ספק הסליקה – כדאי לפנות לתורם</td></tr>
@@ -185,7 +185,7 @@ http_response_code(200);</code></pre>
 <table><tr><th>שדה</th><th></th></tr>
 <tr><td><code>totals.shown</code></td><td>הסכום שמוצג בדף הקמפיין. הוא לא יורד כשהוראת קבע מבוטלת או מוקטנת</td></tr>
 <tr><td><code>totals.counted</code></td><td>מה שהתרומות ששולמו שוות היום (בהוראת קבע שבוטלה – מה שנגבה)</td></tr></table>
-<p><code>/me</code> מחזיר את שם החיבור ואת הקמפיינים שלו.</p>
+<p><code>/me</code> מחזיר את שם החיבור, את הקמפיינים שלו, ו-<code>can_write</code> – האם מותר לו לבצע פעולות בהוראות קבע.</p>
 
 <h2 id="summary"><span class="m">GET</span>/summary – סיכום להתאמה</h2>
 <p>לכל קמפיין: כמה תרומות שולמו ובאיזה סכום, לפי סוג. עם <code>date=YYYY-MM-DD</code> – רק ביום הזה (שעון ישראל, לפי זמן התשלום). תרומות בדיקה לא נכללות. השוו לסכומים אצלכם פעם ביום: אם הם שווים – שום דבר לא התפספס.</p>
@@ -194,12 +194,51 @@ http_response_code(200);</code></pre>
     "paid": { "count": 341, "amount": 152730 },
     "by_type": { "one_time": {…}, "installments": {…}, "recurring": {…} } } ] }</code></pre>
 
+<h2 id="write"><span class="m">POST</span>/donations/{id}/recurring – פעולות בהוראות קבע</h2>
+<p>ביטול, הקפאה, הפעלה ושינוי של הוראת קבע – מהמערכת שלכם. הפעולה נשלחת מיד לספק הסליקה (נדרים פלוס), בדיוק כמו הכפתורים בניהול של GiveIL. רק אם הספק אישר – היא נרשמת אצלנו; אם הוא סירב, שום דבר לא משתנה ותקבלו את הסיבה.</p>
+<p>צריך הרשאה: חיבור חדש הוא לקריאה בלבד, וצוות GiveIL מסמן לו "מורשה לבצע פעולות בהוראות קבע". בלי זה כל בקשה מקבלת <code>403</code>.</p>
+<table><tr><th>action</th><th>מה קורה</th><th>שדות</th></tr>
+<tr><td><code>cancel</code></td><td>ההוראה נמחקת אצל ספק הסליקה. התרומה נספרת בדוחות במה שנגבה בפועל; בדף הקמפיין הסכום לא יורד</td><td>–</td></tr>
+<tr><td><code>pause</code></td><td>ההוראה מוקפאת: לא ייגבו חיובים עד שתופעל. התרומה נשארת בספירה</td><td>–</td></tr>
+<tr><td><code>resume</code></td><td>הוראה מוקפאת מופעלת שוב</td><td>–</td></tr>
+<tr><td><code>change</code></td><td>שינוי הסכום החודשי, מספר החיובים שנשארו או תאריך החיוב הבא. מה שלא נשלח – נשאר כמו שהוא</td><td><code>per_month</code> (1–1,000,000), <code>months_left</code> (1–120), <code>next_charge</code> (<code>YYYY-MM-DD</code>, יום 1–28)</td></tr></table>
+<pre><code>curl -X POST https://giveil.com/api/v1/donations/1342/recurring \
+  -H <span class="s">"Authorization: Bearer gvx_live_…"</span> \
+  -H <span class="s">"Content-Type: application/json"</span> \
+  -H <span class="s">"Idempotency-Key: crm-req-55120"</span> \
+  -d <span class="s">'{"action": "change", "per_month": 60}'</span></code></pre>
+<p>התשובה – התרומה המלאה אחרי הפעולה, באותו מבנה כמו בכל מקום (<a href="#donation">מבנה תרומה</a>):</p>
+<pre><code>{ <span class="s">"ok"</span>: true, <span class="s">"action"</span>: "change",
+  <span class="s">"result"</span>: { "amount": 720, "months": 12, "charged": 0, "per": 60, "left": 12, "next": "28/01/2027" },
+  <span class="s">"donation"</span>: { "id": 1342, "version": 10511, "amount": 720, "recurring": { "state": "active", "per_month": 60, … }, … } }</code></pre>
+<h3 id="idem">Idempotency-Key – לשלוח שוב בלי לחשוש</h3>
+<p>שלחו בכל פעולה כותרת <code>Idempotency-Key</code> עם מזהה ייחודי משלכם (עד 100 תווים), למשל מספר הבקשה במערכת שלכם. אם התשובה לא הגיעה אליכם (נפל החיבור, timeout) – שלחו שוב <b>עם אותו מפתח</b>: הפעולה לא תתבצע פעמיים, ותקבלו את התשובה המקורית עם הכותרת <code>Idempotent-Replayed: true</code>. המפתח נשמר 24 שעות לפחות. אם התשובה הייתה <code>502</code> (ספק הסליקה לא ענה) – שליחה חוזרת עם אותו מפתח מנסה באמת שוב.</p>
+<h3 id="write-flow">איך המערכת שלכם יודעת מה קרה</h3>
+<ol>
+  <li><b>התשובה לבקשה</b> – <code>200</code> עם התרומה המעודכנת. אפשר לעדכן אצלכם מיד לפי <code>donation</code>.</li>
+  <li><b>ה-Webhook</b> – זמן קצר אחרי זה מגיע גם <code>recurring.cancelled</code> / <code>recurring.paused</code> / <code>recurring.resumed</code> / <code>recurring.changed</code> עם אותה תרומה. זה האישור הסופי; אם כבר עדכנתם לפי התשובה – <code>version</code> זהה או גבוה יותר, ו"עדכן או צור" פשוט לא משנה כלום.</li>
+  <li><b>הפיד</b> – אותו אירוע נמצא גם ב-<code>/changes</code>, למקרה שה-Webhook לא הגיע.</li>
+</ol>
+<p>בהיסטוריה של התרומה (<code>GET /donations/{id}</code>) הפעולה רשומה בשם החיבור שלכם: <code>API · {שם החיבור}</code>.</p>
+<table><tr><th>סטטוס</th><th>code</th><th>מתי</th></tr>
+<tr><td>200</td><td></td><td>בוצע</td></tr>
+<tr><td>400</td><td><code>bad_request</code></td><td>action לא מוכר, שדה לא תקין, <code>change</code> בלי שום שדה</td></tr>
+<tr><td>403</td><td><code>forbidden</code></td><td>לחיבור אין הרשאה לפעולות</td></tr>
+<tr><td>404</td><td><code>not_found</code></td><td>אין תרומה כזו בקמפיינים של החיבור</td></tr>
+<tr><td>409</td><td><code>rejected</code></td><td>המצב לא מאפשר: כבר מבוטלת, כבר מוקפאת, הפעלה של הוראה שלא מוקפאת. <code>message</code> אומר למה</td></tr>
+<tr><td>409</td><td><code>in_progress</code></td><td>בקשה עם אותו Idempotency-Key עדיין רצה</td></tr>
+<tr><td>422</td><td><code>not_recurring</code></td><td>לתרומה אין הוראת קבע אצל ספק הסליקה</td></tr>
+<tr><td>502</td><td><code>provider_error</code></td><td>ספק הסליקה סירב או לא ענה. שום דבר לא השתנה; <code>message</code> נותן את הסיבה שלו</td></tr></table>
+<h3 id="sync">שינויים שנעשים ישירות אצל ספק הסליקה</h3>
+<p>אם מישהו מבטל, מקפיא, מפעיל או משנה סכום של הוראה ישירות במערכת של נדרים פלוס (ולא דרך GiveIL) – GiveIL בודקת כל לילה בסביבות 03:30 (שעון ישראל) את כל ההוראות מול נדרים, מעדכנת את התרומה, ושולחת לכם את האירוע הרגיל (<code>recurring.cancelled</code> וכו'). בהיסטוריה הוא רשום כ"שינוי ישיר בנדרים". הוראה שכל החיובים שלה נעשו לא מסומנת כמבוטלת.</p>
+
 <h2 id="errors">שגיאות ומגבלות</h2>
 <pre><code>{ <span class="s">"error"</span>: { "code": "not_found", "message": "No such donation on this connection" } }</code></pre>
 <table><tr><th>סטטוס</th><th>code</th><th></th></tr>
 <tr><td>401</td><td><code>unauthorized</code></td><td>אין טוקן, הוא שגוי, הוחלף או שהחיבור כבוי</td></tr>
 <tr><td>404</td><td><code>not_found</code></td><td>אין כזה, או שהוא לא שייך לקמפיינים של החיבור</td></tr>
 <tr><td>400</td><td><code>bad_request</code></td><td>פרמטר לא תקין</td></tr>
+<tr><td>403</td><td><code>forbidden</code></td><td>פעולה בלי הרשאה (ראו <a href="#write">פעולות</a>)</td></tr>
 <tr><td>429</td><td><code>rate_limited</code></td><td>יותר מ-300 בקשות בדקה. נסו שוב אחרי <code>Retry-After</code> שניות</td></tr></table>
 
 <h2 id="donation">מבנה תרומה</h2>
@@ -237,7 +276,7 @@ http_response_code(200);</code></pre>
   "charged_when_cancelled": null,   <span class="c">// אחרי ביטול: כמה נגבה בפועל</span>
   "amount_before_cancel": null
 }</code></pre>
-<p>החיובים החודשיים עצמם נעשים אצל ספק הסליקה. כל חיוב שעובר מגיע כ-<code>recurring.charged</code>, וכל סירוב כ-<code>recurring.failed</code>.</p>
+<p>החיובים החודשיים עצמם נעשים אצל ספק הסליקה. כל חיוב שעובר מגיע כ-<code>recurring.charged</code>, וכל סירוב כ-<code>recurring.failed</code>. לשינוי ההוראה מהמערכת שלכם – <a href="#write">פעולות בהוראות קבע</a>.</p>
 
 <h2 id="recipe">מתכון לחיבור בלי תקלות</h2>
 <ol>
@@ -245,6 +284,7 @@ http_response_code(200);</code></pre>
   <li><b>עיבוד:</b> "עדכן או צור" לפי <code>donation.id</code>. אם <code>donation.version</code> קטן מהגרסה ששמורה אצלכם – אל תעדכנו.</li>
   <li><b>גיבוי:</b> פעם בשעה (וכשהשרת שלכם עולה אחרי נפילה) קראו את <code>/changes</code> מה-<code>sequence</code> האחרון ששמרתם ועבדו כמו Webhook.</li>
   <li><b>התאמה:</b> פעם ביום השוו את <code>/summary?date=…</code> של אתמול לסכומים אצלכם.</li>
+  <li><b>פעולות:</b> בכל פעולה בהוראת קבע שלחו <code>Idempotency-Key</code>, ובשגיאת רשת שלחו שוב עם אותו מפתח.</li>
   <li><b>סנכרון ראשון:</b> לכל קמפיין חדש – קראו פעם אחת את <code>/campaigns/{id}/donations</code> עד הסוף.</li>
 </ol>
 
