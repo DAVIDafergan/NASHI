@@ -82,6 +82,58 @@ try { db.exec('ALTER TABLE donations ADD COLUMN reminded_at TEXT'); } catch { }
 // a standing order cancelled or lowered at Nedarim keeps what it showed, so a total on the page never goes down; the reports
 // tell the counted sum and this gap apart. NULL = the same as amount.
 try { db.exec('ALTER TABLE donations ADD COLUMN shown INTEGER'); } catch { }
+// ---- a donation's history: every change, written by the database itself on each update, so nothing that changes a donation can
+// skip it - status, sum, kind, ambassador, reference, donor details, and each note as it was written (the note field keeps only the
+// last one). Who did it: the person signed in to the admin when it was their action (don_actor, set for the request), else the system.
+db.exec("CREATE TABLE IF NOT EXISTS donation_log(id INTEGER PRIMARY KEY AUTOINCREMENT, donation_id INTEGER, campaign_id INTEGER, at TEXT DEFAULT (datetime('now')), who TEXT, kind TEXT DEFAULT 'change', text TEXT)");
+db.exec('CREATE INDEX IF NOT EXISTS donation_log_d ON donation_log(donation_id, id)');
+db.exec('CREATE TABLE IF NOT EXISTS don_actor(k TEXT PRIMARY KEY, v TEXT)'); db.exec('DELETE FROM don_actor');
+{ const ST = x => `CASE ${x}.status WHEN 'paid' THEN 'שולמה' WHEN 'pending' THEN 'ממתינה' WHEN 'failed' THEN 'נכשלה' WHEN 'refunded' THEN 'הוחזרה' WHEN 'cancelled' THEN 'בוטלה' WHEN 'recovered' THEN 'הושלמה בתרומה אחרת' ELSE ${x}.status END`;
+  const KIND = x => `CASE WHEN ${x}.monthly=1 THEN 'הוראת קבע ' || ${x}.installments || ' חודשים' WHEN ${x}.installments>1 THEN ${x}.installments || ' תשלומים' ELSE 'חד-פעמית' END`;
+  const CUR = x => `(CASE WHEN ${x}.currency='USD' THEN '$' ELSE '₪' END)`, M = (x, v) => `${CUR(x)} || printf('%,d', ${x}.${v})`, NL = 'char(10)';
+  const TEAM = id => `COALESCE((SELECT name FROM teams WHERE id=${id}),'ללא שגריר')`, WHO = "(SELECT v FROM don_actor WHERE k='who')";
+  db.exec('DROP TRIGGER IF EXISTS don_hist_u'); db.exec('DROP TRIGGER IF EXISTS don_hist_i'); db.exec('DROP TRIGGER IF EXISTS don_hist_d');
+  db.exec(`CREATE TRIGGER don_hist_u AFTER UPDATE ON donations BEGIN INSERT INTO donation_log(donation_id,campaign_id,who,kind,text) SELECT NEW.id, NEW.campaign_id, ${WHO}, 'change', t FROM (SELECT rtrim(
+    CASE WHEN OLD.status IS NOT NEW.status THEN 'הסטטוס: ' || ${ST('OLD')} || ' ← ' || ${ST('NEW')} || ${NL} ELSE '' END ||
+    CASE WHEN OLD.amount IS NOT NEW.amount THEN 'הסכום: ' || ${M('OLD', 'amount')} || ' ← ' || ${M('NEW', 'amount')} || ${NL} ELSE '' END ||
+    CASE WHEN OLD.monthly IS NOT NEW.monthly OR OLD.installments IS NOT NEW.installments THEN 'סוג התרומה: ' || ${KIND('OLD')} || ' ← ' || ${KIND('NEW')} || ${NL} ELSE '' END ||
+    CASE WHEN OLD.team_id IS NOT NEW.team_id THEN 'השגריר: ' || ${TEAM('OLD.team_id')} || ' ← ' || ${TEAM('NEW.team_id')} || ${NL} ELSE '' END ||
+    CASE WHEN OLD.ref IS NOT NEW.ref AND COALESCE(NEW.ref,'')<>'' THEN 'אסמכתא: ' || COALESCE(NULLIF(OLD.ref,''),'—') || ' ← ' || NEW.ref || ${NL} ELSE '' END ||
+    CASE WHEN OLD.name IS NOT NEW.name THEN 'השם: ' || COALESCE(OLD.name,'') || ' ← ' || COALESCE(NEW.name,'') || ${NL} ELSE '' END ||
+    CASE WHEN OLD.phone IS NOT NEW.phone OR OLD.email IS NOT NEW.email OR OLD.id_number IS NOT NEW.id_number THEN 'פרטי הקשר של התורם עודכנו' || ${NL} ELSE '' END ||
+    CASE WHEN OLD.dedication IS NOT NEW.dedication THEN 'ההקדשה עודכנה' || ${NL} ELSE '' END ||
+    CASE WHEN OLD.anonymous IS NOT NEW.anonymous THEN (CASE WHEN NEW.anonymous=1 THEN 'סומנה כאנונימית בדף' ELSE 'השם מוצג שוב בדף' END) || ${NL} ELSE '' END ||
+    CASE WHEN OLD.paid_at IS NOT NEW.paid_at AND OLD.paid_at IS NOT NULL AND OLD.status IS NEW.status THEN 'תאריך התרומה שונה' || ${NL} ELSE '' END ||
+    CASE WHEN OLD.reminded_at IS NOT NEW.reminded_at AND NEW.reminded_at IS NOT NULL THEN 'נשלחה לתורם תזכורת להשלים את התרומה' || ${NL} ELSE '' END ||
+    CASE WHEN OLD.note IS NOT NEW.note AND COALESCE(NEW.note,'')<>'' THEN 'הערה: ' || NEW.note || ${NL} ELSE '' END, ${NL}) t) WHERE t<>''; END`);
+  db.exec(`CREATE TRIGGER don_hist_i AFTER INSERT ON donations BEGIN INSERT INTO donation_log(donation_id,campaign_id,who,kind,text) VALUES(NEW.id, NEW.campaign_id, ${WHO}, 'new',
+    CASE NEW.provider WHEN 'manual' THEN 'התרומה נוספה ידנית בניהול: ' WHEN 'import' THEN 'התרומה יובאה מקובץ: ' ELSE 'התורם התחיל תרומה בדף: ' END || ${M('NEW', 'amount')} || ', ' || ${KIND('NEW')} || CASE WHEN NEW.team_id IS NOT NULL THEN ', דרך ' || ${TEAM('NEW.team_id')} ELSE '' END); END`);
+  db.exec(`CREATE TRIGGER don_hist_d AFTER DELETE ON donations BEGIN INSERT INTO donation_log(donation_id,campaign_id,who,kind,text) VALUES(OLD.id, OLD.campaign_id, ${WHO}, 'deleted', 'התרומה נמחקה (' || ${ST('OLD')} || ', ' || ${M('OLD', 'amount')} || ')'); END`); }
+// the person behind the request's changes, until the current piece of work ends (cleared before any other request can run)
+const ACT_SET = db.prepare("INSERT INTO don_actor(k,v) VALUES('who',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v"), ACT_CLR = db.prepare('DELETE FROM don_actor');
+function actor(who) { ACT_SET.run(String(who || 'מנהל').slice(0, 60)); queueMicrotask(() => ACT_CLR.run()); }
+const actorOf = u => u ? String(u.name || 'מנהל').trim() + (u.role === 'admin' ? ' (GiveIL)' : '') : 'מנהל';
+const donLog = (d, text, who, kind = 'info') => { try { db.prepare('INSERT INTO donation_log(donation_id,campaign_id,who,kind,text) VALUES(?,?,?,?,?)').run(d.id, d.campaign_id, who || null, kind, String(text).slice(0, 1000)); } catch (e) { console.error('donation log', e.message); } };
+// once: the history that can be told from what each donation already holds, for donations from before the log existed
+try { if (!db.prepare("SELECT 1 FROM kv WHERE k='donlog_past'").get()) { const ins = db.prepare("INSERT INTO donation_log(donation_id,campaign_id,at,who,kind,text) VALUES(?,?,?,?,'past',?)"), nm = {}, uName = e => e ? (nm[e] ??= (db.prepare('SELECT name FROM users WHERE email=?').get(e) || {}).name || 'מנהל') : null, ts = v => v ? String(v).replace('T', ' ').slice(0, 19) : null;
+  const cur = d => d.currency === 'USD' ? '$' : '₪', money = (d, v) => cur(d) + (+v || 0).toLocaleString('en-US');
+  db.transaction(() => { for (const d of db.prepare("SELECT * FROM donations WHERE id NOT IN (SELECT donation_id FROM donation_log)").all()) { const m = J(d.meta), ev = [];
+    ev.push([d.created, null, (d.provider === 'manual' ? 'התרומה נוספה ידנית בניהול: ' : d.provider === 'import' ? 'התרומה יובאה מקובץ: ' : 'התורם התחיל תרומה בדף: ') + money(d, (m.kevaOff || {}).prevAmount || d.amount)]);
+    if (d.paid_at && (d.status === 'paid' || m.kevaOff)) ev.push([m.manualAt ? ts(m.manualAt) : d.paid_at, m.manualBy ? uName(m.manualBy) : null, m.manualBy ? 'סומנה כשולמה ידנית בניהול' : 'שולמה']);
+    for (const e of m.kevaEdits || []) ev.push([ts(e.at), e.by, `הוראת הקבע שונתה בנדרים: ${money(d, e.from.per)} ← ${money(d, e.to.per)} לחודש, ${e.from.left} ← ${e.to.left} חיובים נשארו. נספרת ${money(d, e.from.amount)} ← ${money(d, e.to.amount)}`]);
+    if (m.kevaLinked) ev.push([ts(m.kevaLinked.at), m.kevaLinked.by, `חוברה להוראת קבע #${m.kevaLinked.kevaId} בנדרים`]);
+    if (m.kevaOff) ev.push([ts(m.kevaOff.at), m.kevaOff.by, m.kevaOff.act === 'freeze' ? 'הוראת הקבע הוקפאה בנדרים' : `הוראת הקבע בוטלה בנדרים. נגבו ${money(d, m.kevaOff.charged)} מתוך ${money(d, m.kevaOff.prevAmount)}`]);
+    if (d.note) ev.push([null, null, 'הערה: ' + d.note]);
+    let last = d.created; for (const [at, who, text] of ev) { const a = at || last; last = a > last ? a : last; ins.run(d.id, d.campaign_id, a, who, text); } }
+    db.prepare("INSERT INTO kv(k,v) VALUES('donlog_past','1')").run(); })(); console.log('donation history: written from what the donations hold'); } } catch (e) { console.error('donation history past', e.message); }
+// once: #1337 and #1342 are the same standing order (2689155), the first matched to it by mistake - both stay counted, as the
+// organisation asked, and both say so plainly
+try { if (!db.prepare("SELECT 1 FROM kv WHERE k='dup_1337'").get()) { const a = db.prepare('SELECT id,note,ref FROM donations WHERE id=1337').get(), b = db.prepare('SELECT id,note,ref FROM donations WHERE id=1342').get();
+  if (a && b && a.ref === 'HK2689155' && b.ref === 'HK2689155') { ACT_SET0('המערכת (תיקון)'); const keep = n => String(n || '').trim();
+    db.prepare('UPDATE donations SET note=? WHERE id=1337').run(('⚠ כפולה של #1342: אותה הוראת קבע בנדרים (2689155), אותה תורמת. התורמת פתחה את התרומה הזו ולא סיימה, ואז השלימה את #1342; הבדיקה האוטומטית חיברה בטעות את ההוראה גם לכאן. בנדרים יש הוראה אחת בלבד – ₪540 על 12 חודשים. התרומה נשארת בספירה בדף לבקשת העמותה. · ' + keep(a.note)).slice(0, 600));
+    db.prepare('UPDATE donations SET note=? WHERE id=1342').run(('⚠ התרומה #1337 היא כפולה של זו: אותה הוראת קבע (2689155). זו התרומה האמיתית. · ' + keep(b.note)).slice(0, 600)); db.prepare('DELETE FROM don_actor').run(); }
+  db.prepare("INSERT INTO kv(k,v) VALUES('dup_1337','1')").run(); } } catch (e) { console.error('dup 1337', e.message); }
+function ACT_SET0(w) { db.prepare("INSERT INTO don_actor(k,v) VALUES('who',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v").run(w); }
 try { for (const d of db.prepare("SELECT id,amount,meta FROM donations WHERE shown IS NULL AND meta LIKE '%\"kevaOff\":{\"act\":\"cancel\"%'").all()) { const p = +(J(d.meta).kevaOff || {}).prevAmount || 0; if (!(p > d.amount || p > 0 && J(d.meta).kevaOff.charged === 0)) continue;
   const n0 = String(db.prepare('SELECT note FROM donations WHERE id=?').get(d.id).note || ''), sh = '₪' + p.toLocaleString('he-IL');
   const n1 = n0.replace(/; התרומה נספרת עכשיו ב-([^.]*)\.$/, `. בדוחות התרומה נספרת ב-$1; בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${sh}.`).replace(/\. התרומה ירדה מהספירה \(הייתה [^)]*\)\.$/, `. בדוחות היא לא נספרת (נגבו ₪0); בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${sh}.`);
@@ -203,6 +255,7 @@ function publicDonation(d) { return { id: d.id, name: d.anonymous ? '' : d.name,
 function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   const d = db.prepare('SELECT * FROM donations WHERE id=?').get(id); if (!d) return null;
   if (d.status === 'paid') return d;
+  if (!db.prepare('SELECT 1 FROM don_actor').get()) actor(meta.manualBy ? 'מנהל' : ({ nedarim: 'נדרים פלוס', meshulam: 'Grow', paypal: 'PayPal', test: 'מצב בדיקה', manual: 'ניהול' }[d.provider] || 'המערכת'));
   const verified = meta.verified === undefined ? 1 : (meta.verified ? 1 : 0);
   db.prepare("UPDATE donations SET status='paid', ref=?, meta=?, amount=COALESCE(?,amount), verified=?, paid_at=datetime('now') WHERE id=?").run(String(ref), JSON.stringify(meta).slice(0, 4000), amount || null, verified, id);
   const nd = db.prepare('SELECT * FROM donations WHERE id=?').get(id);
@@ -359,8 +412,8 @@ async function thankSms(c, d) {
   const ph = String(d.phone || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return;
   if (d.amount < a.smsMin) return; if (a.smsSkipMail && a.email && d.email && mail.enabled()) return;
   const text = waFill(a.smsText, { name: first(d.name), fullname: d.name || '', amount: nis(d.amount, c), campaign: smsName(c), link: bareUrl(`${SITE()}/c/${c.slug}`) }).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
-  try { await smsFor(c, ph, text, { svc: true }); logEvent('sms.sent', { cid: c.id, msg: `תודה לתורם → ${ph.slice(0, 4)}…${ph.slice(-3)}`, meta: { did: d.id } }); }
-  catch (e) { logEvent('sms.error', { level: 'warn', cid: c.id, msg: `תודה לתורם: ${e.message}`.slice(0, 200), meta: { did: d.id } }); }
+  try { await smsFor(c, ph, text, { svc: true }); donLog(d, 'נשלח לתורם SMS תודה'); logEvent('sms.sent', { cid: c.id, msg: `תודה לתורם → ${ph.slice(0, 4)}…${ph.slice(-3)}`, meta: { did: d.id } }); }
+  catch (e) { donLog(d, 'SMS התודה לא נשלח: ' + e.message); logEvent('sms.error', { level: 'warn', cid: c.id, msg: `תודה לתורם: ${e.message}`.slice(0, 200), meta: { did: d.id } }); }
 }
 async function thankMail(c, d) {
   if (!mail.enabled() || !d.email || d.test || !autoOf(c).email) return;
@@ -368,7 +421,7 @@ async function thankMail(c, d) {
   // a standing order needs its months, its meta and its date, so the mail says per month, how many months and the next charge
   const r = { name: d.name, amount: d.amount, email: d.email, link: '/c/' + c.slug, monthly: d.monthly, installments: d.installments, meta: d.meta, created: d.created };
   const { subject, html } = renderMail(c, 'thanks', r, process.env.BASE_URL || '');
-  await mailFor(c, { to: d.email, subject, html, replyTo: owner.email });
+  try { await mailFor(c, { to: d.email, subject, html, replyTo: owner.email }); donLog(d, 'נשלח לתורם מייל תודה'); } catch (e) { donLog(d, 'מייל התודה לא נשלח: ' + e.message); throw e; }
 }
 function teamStats(c, test) {
   return db.prepare(`SELECT t.id,t.slug,t.name,t.goal,t.photo,t.descr,t.group_id, COUNT(d.id) n, COALESCE(SUM(${SHOWN_AMT('d.')}),0) s FROM teams t LEFT JOIN donations d ON d.team_id=t.id AND ${SHOWN_IN('d.')} AND d.test=? WHERE t.campaign_id=? GROUP BY t.id ORDER BY s DESC, t.pos, t.id`).all(test ? 1 : 0, c.id).map(t => ({ ...t, total: Math.round(t.s) }));
@@ -1479,7 +1532,16 @@ app.get('/api/campaigns/:id/donations', auth, own, (req, res) => {
   if (req.query.id) { sql += ' AND d.id=?'; p.push(+req.query.id || 0); }
   if (q) { sql += ' AND (d.name LIKE ? OR d.phone LIKE ? OR d.email LIKE ? OR d.dedication LIKE ?)'; p.push(...Array(4).fill('%' + q + '%')); }
   sql += ' ORDER BY d.id DESC LIMIT 2000'; const lite = req.user.sub && !req.user.sub.donations; // members without donor access get amounts & times only (for the live charts)
-  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id, doneLater: d.doneLater } : ({ ...d, how: payWay(d), meta: undefined, keva_missing: kevaMissing(d) || undefined })));
+  // a possible double: two paid donations with the same Nedarim reference, or by the same donor (phone or email) with the same sum and
+  // kind within 3 days - shown to the manager to check, nothing is changed
+  const DUP = {}; if (!lite) { const paidAll = db.prepare("SELECT id,ref,phone,email,amount,monthly,installments,created,status FROM donations WHERE campaign_id=? AND test=? AND (status='paid' OR (status='cancelled' AND shown IS NOT NULL))").all(req.c.id, test === '1' ? 1 : 0), g = {};
+    const add = (k, d) => { if (k) (g[k] ||= []).push(d); };
+    for (const d of paidAll) { const ref = String(d.ref || ''); if (ref && !/^(manual|import:|TEST-)/.test(ref)) add('r' + ref, d);
+      const ph = String(d.phone || '').replace(/\D/g, '').slice(-9), em = String(d.email || '').trim().toLowerCase(), kind = `${+d.amount}|${d.monthly ? 'm' : 'o'}|${d.installments || 1}`;
+      if (ph.length === 9) add('p' + ph + kind, d); else if (em) add('e' + em + kind, d); }
+    for (const [k, ds] of Object.entries(g)) { if (ds.length < 2) continue; const t = d => Date.parse(String(d.created).replace(' ', 'T') + 'Z');
+      for (const a of ds) { const others = ds.filter(b => b.id !== a.id && (k[0] === 'r' || Math.abs(t(a) - t(b)) < 3 * 864e5)).map(b => b.id); if (others.length) DUP[a.id] = [...new Set([...(DUP[a.id] || []), ...others])]; } } }
+  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id, doneLater: d.doneLater } : ({ ...d, how: payWay(d), meta: undefined, keva_missing: kevaMissing(d) || undefined, dup: DUP[d.id] })));
 });
 const XLSX = require('./lib/xlsx');
 const ST_HE = { paid: 'שולם', pending: 'ממתין', failed: 'נכשל', refunded: 'הוחזר', cancelled: 'בוטל' };
@@ -1491,8 +1553,12 @@ app.get('/api/campaigns/:id/donations.xlsx', auth, own, (req, res) => {
   const c = req.c; const all = db.prepare("SELECT d.*, t.name team, g.name grp FROM donations d LEFT JOIN teams t ON t.id=d.team_id LEFT JOIN team_groups g ON g.id=t.group_id WHERE d.campaign_id=? AND (d.test=? OR d.provider='import') ORDER BY COALESCE(d.paid_at,d.created), d.id").all(c.id, isTest(c) ? 1 : 0);
   const kind = d => d.monthly ? 'הוראת קבע' : (d.installments > 1 ? 'תשלומים' : 'חד-פעמי');
   const GS = groupStats(c, isTest(c)), hasG = GS.length > 0;
-  const cols = [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'סכום כולל', t: 'money', w: 13, sum: 1 }, { h: 'סוג', w: 12 }, { h: 'לחודש', t: 'money', w: 11 }, { h: 'חודשים / תשלומים', t: 'int', w: 11 }, { h: 'הקדשה', t: 'wrap', w: 28 }, { h: 'שגריר', w: 16 }, ...(hasG ? [{ h: 'קבוצה', w: 16 }] : []), { h: 'טלפון', w: 14 }, { h: 'אימייל', w: 24 }, { h: 'ת.ז.', w: 11 }, { h: 'אופן התשלום', w: 14 }, { h: 'דרך', w: 11 }, { h: 'סטטוס', w: 9 }, { h: 'אסמכתא', w: 14 }, { h: 'אנונימי', w: 8 }];
-  const row = (d, i) => [i + 1, d.paid_at || d.created, d.name, d.amount, kind(d), d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments * 100) / 100 : '', d.installments > 1 ? d.installments : '', d.dedication, d.team || '', ...(hasG ? [d.grp || ''] : []), d.phone, d.email, d.id_number || '', HOW_HE[payWay(d)] || '', PROV_HE[d.provider] || d.provider, ST_HE[d.status] || d.status, d.ref && !/^import:/.test(d.ref) ? d.ref : '', d.anonymous ? 'כן' : ''];
+  // each donation's history in one cell, oldest first: when, who, what changed
+  const HL = {}, hd = v => new Date(String(v).replace(' ', 'T') + 'Z').toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  for (const h of db.prepare('SELECT donation_id,at,who,text FROM donation_log WHERE campaign_id=? ORDER BY at,id').all(c.id)) (HL[h.donation_id] ||= []).push(`${hd(h.at)} · ${h.who || 'המערכת'}: ${String(h.text || '').replace(/\n/g, ' / ')}`);
+  const histOf = d => (HL[d.id] || []).join('\n').slice(0, 32000);
+  const cols = [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'סכום כולל', t: 'money', w: 13, sum: 1 }, { h: 'סוג', w: 12 }, { h: 'לחודש', t: 'money', w: 11 }, { h: 'חודשים / תשלומים', t: 'int', w: 11 }, { h: 'הקדשה', t: 'wrap', w: 28 }, { h: 'שגריר', w: 16 }, ...(hasG ? [{ h: 'קבוצה', w: 16 }] : []), { h: 'טלפון', w: 14 }, { h: 'אימייל', w: 24 }, { h: 'ת.ז.', w: 11 }, { h: 'אופן התשלום', w: 14 }, { h: 'דרך', w: 11 }, { h: 'סטטוס', w: 9 }, { h: 'אסמכתא', w: 14 }, { h: 'אנונימי', w: 8 }, { h: 'הערה', t: 'wrap', w: 40 }, { h: 'היסטוריה', t: 'wrap', w: 80 }];
+  const row = (d, i) => [i + 1, d.paid_at || d.created, d.name, d.amount, kind(d), d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments * 100) / 100 : '', d.installments > 1 ? d.installments : '', d.dedication, d.team || '', ...(hasG ? [d.grp || ''] : []), d.phone, d.email, d.id_number || '', HOW_HE[payWay(d)] || '', PROV_HE[d.provider] || d.provider, ST_HE[d.status] || d.status, d.ref && !/^import:/.test(d.ref) ? d.ref : '', d.anonymous ? 'כן' : '', d.note || '', histOf(d)];
   const paid = all.filter(d => d.status === 'paid'), other = all.filter(d => d.status !== 'paid');
   const teams = teamStats(c, isTest(c)); const noTeam = paid.filter(d => !d.team_id);
   const sheets = [{ name: 'תרומות', title: `תרומות – ${c.title} · הופק ${today()}`, cols, rows: paid.map(row), totals: { label: 'סה"כ' } }];
@@ -1531,7 +1597,7 @@ app.get('/api/campaigns/:id/donations.csv', auth, own, (req, res) => {
   res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', `attachment; filename="${req.c.slug}-donations.csv"`); res.send(csv);
 });
 app.post('/api/campaigns/:id/donations', auth, own, (req, res) => {
-  const b = req.body || {}; const amt = Math.round(+b.amount || 0); if (amt <= 0) return bad(res, 'סכום');
+  actor(actorOf(req.user)); const b = req.body || {}; const amt = Math.round(+b.amount || 0); if (amt <= 0) return bad(res, 'סכום');
   const way = PAY_WAYS.includes(b.method) ? b.method : 'cash';
   const r = db.prepare("INSERT INTO donations(campaign_id,team_id,amount,currency,name,phone,email,dedication,anonymous,status,test,provider,ref,installments,monthly,token,meta,paid_at) VALUES(?,?,?,?,?,?,?,?,?,'paid',?,'manual',?,?,?,?,?,datetime('now'))").run(req.c.id, +b.team_id || null, amt, req.c.currency, String(b.name || 'תורם').slice(0, 80), String(b.phone || '').slice(0, 20), String(b.email || '').slice(0, 120), String(b.dedication || '').slice(0, 300), b.anonymous ? 1 : 0, isTest(req.c) ? 1 : 0, String(b.ref || '').slice(0, 80), +b.installments || 1, b.monthly ? 1 : 0, crypto.randomBytes(12).toString('hex'), JSON.stringify({ payMethod: way }));
   const d = db.prepare('SELECT * FROM donations WHERE id=?').get(r.lastInsertRowid);
@@ -1555,10 +1621,11 @@ app.post('/api/campaigns/:id/donations/import', auth, own, limit(10, 60000), (re
   ev(req, 'donation.import', { cid: req.c.id, msg: `${req.c.title}: ${added} תרומות · ₪${sum}${skipped ? ` · ${skipped} דולגו` : ''}` });
   res.json({ ok: true, added, skipped, sum, live: !isTest(req.c) });
 });
-app.get('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.id=? AND d.campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404); res.json({ ...d, how: payWay(d), meta: undefined, keva_off: J(d.meta || '{}').kevaOff || null, keva_missing: kevaMissing(d) }); });
+app.get('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT d.*, t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.id=? AND d.campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404); res.json({ ...d, how: payWay(d), meta: undefined, keva_off: J(d.meta || '{}').kevaOff || null, keva_missing: kevaMissing(d), history: db.prepare('SELECT at,who,kind,text FROM donation_log WHERE donation_id=? ORDER BY at, id').all(d.id) }); });
 function donUpdate(c, d, b, user) {
   // a standing order cancelled at Nedarim is counted at what was charged: its sum and months are not edited by hand afterwards
   if ((J(d.meta || '{}').kevaOff || {}).act === 'cancel') { for (const k of ['amount', 'kind', 'months', 'installments', 'monthly', 'per']) delete b[k]; }
+  if (b.note !== undefined && String(b.note ?? '').trim() === String(d.note || '').trim()) delete b.note; // an unchanged note is not cut to 300 characters on save
   if (b.status === 'paid' && d.status !== 'paid') { markPaid(d.id, { ref: b.ref || d.ref || 'manual', meta: { ...J(d.meta), manualBy: user.email, manualAt: new Date().toISOString(), verified: 1 } }); if (!b.note) b.note = `אושר ידנית על ידי ${user.email}`; delete b.status; }
   const f = {};
   if (b.name !== undefined) f.name = String(b.name).trim().slice(0, 80) || 'תורם';
@@ -1569,16 +1636,18 @@ function donUpdate(c, d, b, user) {
   if (b.team_id !== undefined) f.team_id = +b.team_id && db.prepare('SELECT 1 FROM teams WHERE id=? AND campaign_id=?').get(+b.team_id, c.id) ? +b.team_id : null;
   if (b.status !== undefined && ['paid', 'pending', 'failed', 'refunded', 'cancelled'].includes(b.status)) f.status = b.status;
   if (b.kind !== undefined) { const n = Math.min(120, Math.max(1, Math.round(+b.months || 1))); if (b.kind === 'monthly') { f.monthly = 1; f.installments = Math.max(2, n); } else if (b.kind === 'installments') { f.monthly = 0; f.installments = Math.max(2, n); } else { f.monthly = 0; f.installments = 1; } }
-  if (b.date !== undefined && b.date) { const u = ilToUtc(b.date); if (u) { f.paid_at = u; } }
+  if (b.date !== undefined && b.date) { const u = ilToUtc(b.date); if (u && u.slice(0, 16) !== String(d.paid_at || '').slice(0, 16)) { f.paid_at = u; } } // the form shows minutes: the same minute is no change
   const keys = Object.keys(f); if (keys.length) db.prepare(`UPDATE donations SET ${keys.map(k => k + '=@' + k).join(',')} WHERE id=@id`).run({ ...f, id: d.id });
   if (d.provider === 'nedarim') kevaMissMark(d.id); // switched to a standing order with none at Nedarim - or fixed
 }
 app.patch('/api/campaigns/:id/donations/:did', auth, own, (req, res) => {
+  actor(actorOf(req.user));
   const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404);
   donUpdate(req.c, d, { ...(req.body || {}) }, req.user);
   emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true });
 });
 app.post('/api/campaigns/:id/donations/bulk', auth, own, (req, res) => {
+  actor(actorOf(req.user));
   const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Boolean).slice(0, 5000); const act = req.body?.action; const v = req.body?.value || {};
   if (!ids.length) return bad(res, 'לא נבחרו תרומות');
   const rows = db.prepare(`SELECT * FROM donations WHERE campaign_id=? AND id IN (${ids.map(() => '?').join(',')})`).all(req.c.id, ...ids); let n = 0;
@@ -1595,10 +1664,10 @@ app.post('/api/campaigns/:id/donations/bulk', auth, own, (req, res) => {
 
 // a deleted donation is kept aside (never shown, never counted) so a record that was removed by mistake can still be explained or restored
 db.exec("CREATE TABLE IF NOT EXISTS donations_trash(id INTEGER PRIMARY KEY AUTOINCREMENT, donation_id INTEGER, campaign_id INTEGER, by_user INTEGER, row TEXT, deleted TEXT DEFAULT (datetime('now')))");
-app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id);
+app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { actor(actorOf(req.user)); const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id);
   if (d) { try { db.prepare('INSERT INTO donations_trash(donation_id,campaign_id,by_user,row) VALUES(?,?,?,?)').run(d.id, req.c.id, req.user.id, JSON.stringify(d)); } catch (e) { console.error('donation trash', e.message); } console.log('donation deleted', d.id, JSON.stringify({ campaign: req.c.id, status: d.status, amount: d.amount, monthly: d.monthly, months: d.installments, provider: d.provider, ref: d.ref || '', note: String(d.note || '').slice(0, 160), by: req.user.id })); }
   db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
-app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
+app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { actor(actorOf(req.user)); db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
 app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], direct: v.direct || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
 
 // ---------- superadmin ----------
@@ -2621,6 +2690,7 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
     const dup = db.prepare("SELECT id FROM donations WHERE provider='nedarim' AND ref=? AND id<>?").get('HK' + kid, d.id); if (dup) return bad(res, `ההוראה הזו כבר מחוברת לתרומה #${dup.id}`);
     let i; try { i = await providers.nedarim.kevaInfo({ cfg: cfgL, kevaId: kid }); } catch (e) { return bad(res, 'לא מצאנו את ההוראה בנדרים: ' + e.message); }
     if (i.status === 3) return bad(res, 'ההוראה הזו נמחקה בנדרים');
+    actor(actorOf(req.user));
     const mmL = J(d.meta || '{}'), who = String(req.user.name || 'מנהל').slice(0, 40), day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' });
     mmL.kevaLinked = { at: new Date().toISOString(), by: who, kevaId: kid }; delete mmL.kevaOff;
     const rest = String(d.note || '').replace(KEVA_MISS_RE, '').trim(), cur = req.c.currency === 'USD' ? '$' : '₪';
@@ -2649,6 +2719,7 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
     const ch = {}; if (per !== Math.round(info.amount)) ch.amount = per; if (left !== info.left) ch.left = left; if (next) ch.next = next;
     if (!Object.keys(ch).length) return bad(res, 'לא שיניתם כלום');
     try { await providers.nedarim.kevaEdit({ cfg, kevaId: kid, ...ch }); } catch (e) { return bad(res, 'נדרים לא עדכנו את ההוראה: ' + e.message.replace(/^נדרים:\s*/, '')); }
+    actor(actorOf(req.user));
     const first = hkFirstAmt(d, mm), charged = Math.max(0, Math.round((+info.charged || 0) + first)), done = (+info.success || 0) + (mm.hkFirst ? 1 : 0);
     if (mm.hkFirst) mm.hkFirstAmt = first; // kept: after the edit the donation's sum no longer tells what the first month was
     const amount = charged + per * left, months = done + left, day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40);
@@ -2664,6 +2735,7 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
   }
   let r = { ok: true };
   if (!(act === 'cancel' && info.status === 3)) { try { r = await providers.nedarim.kevaAct({ cfg, kevaId: kid, act: act === 'cancel' ? 'delete' : act }); } catch (e) { return bad(res, 'נדרים לא ביצעו את הפעולה: ' + e.message.replace(/^נדרים:\s*/, '')); } }
+  actor(actorOf(req.user));
   const cur = req.c.currency === 'USD' ? '$' : '₪', day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40), at = new Date().toISOString();
   const months0 = Math.max(1, +d.installments || 1), per = Math.round((+d.amount || 0) / months0);
   let out = { ok: true, status: d.status, amount: d.amount };
@@ -2714,7 +2786,8 @@ async function reconcileNedarim(c) {
     // so a pending monthly donation is looked up in Nedarim's own list of standing orders. It is counted only on a full match:
     // same phone, same monthly sum, registered within two days of the attempt, and not already used by another donation.
     let hk = 0;
-    const pend = db.prepare("SELECT * FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND status='pending' AND created > datetime('now','-14 days')").all(c.id);
+    // a pending donation the donor finished later in another donation is not matched to an order: the order is that one's (#1337 / #1342)
+    const pend = db.prepare(`SELECT * FROM donations d WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND status='pending' AND created > datetime('now','-14 days') AND NOT ${DONE_LATER}`).all(c.id);
     const live = db.prepare("SELECT id,ref,note,amount,installments,status,test,meta FROM donations WHERE campaign_id=? AND provider='nedarim' AND test=0 AND monthly=1 AND ref!='' AND (status='paid' OR (status='failed' AND note LIKE '✗ הוראת הקבע%')) AND created > datetime('now','-70 days')").all(c.id);
     let hkBad = 0;
     if (pend.length || live.length) {
@@ -2731,6 +2804,8 @@ async function reconcileNedarim(c) {
             if (!ent.some(([key, v]) => /amount|sum|sc?h?um/i.test(key) && Math.abs(+v - per) <= 1)) continue;
             const id = String(x.KevaId || x.KevaID || x.ID || x.Id || x.id || ''); if (!id) continue;
             if (db.prepare("SELECT 1 FROM donations WHERE campaign_id=? AND status='paid' AND ref IN (?,?)").get(c.id, id, 'HK' + id)) continue;
+            // an order already named on another donation (a first month charged at once, its order number still on its way to the reference)
+            if (db.prepare("SELECT 1 FROM donations WHERE campaign_id=? AND id<>? AND status='paid' AND (note LIKE ? OR meta LIKE ?)").get(c.id, d.id, `%מזהה ${id})%`, `%"${id}"%`)) continue;
             const dates = ent.map(([, v]) => when(v)).filter(Boolean), near = dates.some(t => Math.abs(t - t0) < 2 * 86400e3);
             if (!near) { db.prepare("UPDATE donations SET note=? WHERE id=? AND status='pending'").run(`נמצאה בנדרים הוראת קבע עם אותו טלפון וסכום (מזהה ${id}), אבל בלי תאריך תואם. אם זו ההוראה – סמנו את התרומה כשולמה.`, d.id); continue; }
             markPaid(d.id, { ref: 'HK' + id, meta: { verified: 1, hk: true, fromKevaList: 1 }, amount: d.amount });
