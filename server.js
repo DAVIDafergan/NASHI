@@ -23,6 +23,9 @@ app.use((req, res, next) => {
   if (!embedOk && !/^\/c\/[^/]+\/(widget|screen)/.test(req.path) && !req.path.startsWith('/pay/')) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   next();
 });
+// the live streams open now, so an update can close them at once (the pages reconnect to the new server by themselves)
+const STREAMS = new Set();
+app.use((req, res, next) => { if (req.method === 'GET' && /\/stream$/.test(req.path)) { STREAMS.add(res); res.on('close', () => STREAMS.delete(res)); } next(); });
 const mail = require('./lib/mail');
 const CERT = require('./lib/cert');
 const PARASHA = CERT.PARASHOT;
@@ -82,6 +85,10 @@ try { db.exec('ALTER TABLE donations ADD COLUMN reminded_at TEXT'); } catch { }
 // a standing order cancelled or lowered at Nedarim keeps what it showed, so a total on the page never goes down; the reports
 // tell the counted sum and this gap apart. NULL = the same as amount.
 try { db.exec('ALTER TABLE donations ADD COLUMN shown INTEGER'); } catch { }
+// the parameters on the link the donor came by (?ref=…&utm_campaign=…), kept for the organisation's own systems (API)
+try { db.exec('ALTER TABLE donations ADD COLUMN params TEXT'); } catch { }
+// the API for outside systems, installed further down; until then its events go nowhere
+let API = { event() { } };
 // ---- a donation's history: every change, written by the database itself on each update, so nothing that changes a donation can
 // skip it - status, sum, kind, ambassador, reference, donor details, and each note as it was written (the note field keeps only the
 // last one). Who did it: the person signed in to the admin when it was their action (don_actor, set for the request), else the system.
@@ -2038,7 +2045,9 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND (status IN ('pending','failed') OR (status='paid' AND note LIKE ?))").get(String(b.resume), c.id, RECHARGE_LIKE) : null;
   const token = crypto.randomBytes(16).toString('hex');
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
-  const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null);
+  // the link's own parameters: up to 20, plain keys, short values (anything else is dropped, never refused)
+  const params = {}; if (b.params && typeof b.params === 'object' && !Array.isArray(b.params)) for (const [k, v] of Object.entries(b.params).slice(0, 20)) { if (/^[A-Za-z0-9_.\-]{1,40}$/.test(k) && (typeof v === 'string' || typeof v === 'number')) params[k] = String(v).slice(0, 200); }
+  const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind,params) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null, Object.keys(params).length ? JSON.stringify(params) : null);
   if (resumed) db.prepare('UPDATE donations SET resumed_from=? WHERE id=?').run(resumed.id, r.lastInsertRowid);
   if (tname) db.prepare('UPDATE donations SET tname=? WHERE id=?').run(tname, r.lastInsertRowid);
   if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE donations SET mkt=1 WHERE id=?').run(r.lastInsertRowid); consentGrant(c.user_id, { phone, email }, 'donation', req, 'd' + r.lastInsertRowid, CONSENT_TXT(on)); }
@@ -2149,6 +2158,7 @@ function kevaMissMark(id) { const d = db.prepare('SELECT * FROM donations WHERE 
   if (!kevaMissing(d)) { if (KEVA_MISS_RE.test(old)) db.prepare('UPDATE donations SET note=? WHERE id=?').run(rest, d.id); return; }
   const n = kevaMissNote(d); if (old.startsWith(n)) return;
   db.prepare('UPDATE donations SET note=? WHERE id=?').run(rest ? n + ' · ' + rest : n, d.id);
+  if (!KEVA_MISS_RE.test(old)) API.event(d, 'recurring.missing', { reason: J(d.meta || '{}').hkFirst ? 'first_month_charged_order_not_set_up' : 'marked_recurring_without_order' });
   console.log('nedarim standing order missing', d.id, J(d.meta || '{}').hkFirst ? 'first month' : 'set by admin');
 }
 function kevaMissScan() { try {
@@ -2654,9 +2664,11 @@ function kevaUpdate(d, b) {
     const never = d.status === 'paid' && !/חויבה בהצלחה/.test(d.note || '') && String(b.IsFirstKevaTry ?? '1') !== '0';
     // The organisation's decision: a refused standing order stays on the count, clearly marked that it must be charged again.
     if (d.status === 'paid') db.prepare('UPDATE donations SET verified=0, note=? WHERE id=?').run(RECHARGE(why, never), d.id);
+    API.event(d, 'recurring.failed', { reason: why, first_charge: never, at: new Date().toISOString() });
     return;
   }
   if (!String(b.TransactionId || '').trim()) return; // the "order was set up" notice of the institution Webhook: nothing was charged
+  API.event(d, 'recurring.charged', { transaction_id: String(b.TransactionId).slice(0, 20), amount: Math.round((+b.Amount || 0) * 100) / 100 || null, charged_at: new Date().toISOString(), nedarim_time: b.TransactionTime ? String(b.TransactionTime).slice(0, 25) : null });
   if (d.status === 'failed' && /^✗ הוראת הקבע/.test(d.note || '')) { markPaid(d.id, { ref: d.ref, meta: { verified: 1, hk: true, restored: 1 }, amount: d.amount }); refresh(); }
   if (d.status === 'paid' || d.status === 'failed') db.prepare('UPDATE donations SET verified=1, note=? WHERE id=?').run(`הוראת הקבע חויבה בהצלחה בנדרים (עסקה ${String(b.TransactionId).slice(0, 12)}${b.TransactionTime ? ', ' + String(b.TransactionTime).slice(0, 16) : ''}) ✓`, d.id);
 }
@@ -3346,6 +3358,13 @@ app.get('/og/c/:slug.jpg', async (req, res) => {
   catch (e) { console.error('og', e.message); res.sendFile(pub('og.jpg')); }
 });
 { const ev = require('./lib/events')(app, { db, J, bad, auth, own, stats, isTest, safeUrl, SITE, pub, senderOk, notify: { ready: c => ({ wa: chOn(c, 'wa'), sms: chOn(c, 'sms'), email: chOn(c, 'email') }), wa: (c, ph, text) => optedOut(c.user_id, { phone: ph }) ? false : waSend(c, ph, text + tailOut(c.user_id, { phone: ph }), 'התחייבות באירוע'), sms: async (c, ph, text) => { if (optedOut(c.user_id, { phone: ph })) return false; try { await smsFor(c, String(ph).replace(/[^\d+]/g, ''), text + tailOut(c.user_id, { phone: ph })); return true; } catch { return false; } }, mail: async (c, to, subject, text) => { if (optedOut(c.user_id, { email: to })) return false; try { const o = await mailFor(c, { to, subject, html: mail.layout(subject, `<p style="white-space:pre-line">${mail.esc(text)}</p>`, adFooter(c.user_id, { email: to })) }); return !!(o && o.ok); } catch { return false; } } } }); evHook = ev.forward; }
+// the API for outside systems; a connection whose webhooks keep failing is reported to the GiveIL admin and to its contact
+API = require('./lib/api')(app, { db, J, bad, auth, admOnly, stats, SITE, logEvent,
+  alert: (cl, subject, html) => { if (!mail.enabled()) return; const to = [process.env.ADMIN_EMAIL || contract.OPERATOR.email, cl.contact].filter(x => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(x || '')));
+    for (const t of [...new Set(to)]) mail.send({ to: t, subject, html: mail.layout(subject, html) }).catch?.(() => { }); } });
+app.get('/developers', (req, res) => res.sendFile(pub('developers.html')));
+// Railway sends traffic to a new deployment only once this answers: the server is up and the database reads
+app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.set('Cache-Control', 'no-store').json({ ok: true }); } catch { res.status(503).json({ ok: false }); } });
 
 // ---- the bell: what each organisation should know, and what it should do now, in one place ----
 try { db.exec("CREATE TABLE IF NOT EXISTS sys_msgs(id INTEGER PRIMARY KEY AUTOINCREMENT, org INTEGER DEFAULT 0, title TEXT NOT NULL, body TEXT DEFAULT '', link TEXT DEFAULT '', level TEXT DEFAULT 'info', by_name TEXT DEFAULT '', mailed INTEGER DEFAULT 0, created TEXT DEFAULT (datetime('now')))"); } catch { }
@@ -3805,3 +3824,10 @@ process.on('uncaughtException', e => { logEvent('server.crash', { level: 'error'
 })();
 const server = app.listen(process.env.PORT || 3000, () => { console.log('ttm up'); logEvent('server.start', { msg: (process.env.RAILWAY_GIT_COMMIT_SHA || 'local').slice(0, 7) }); });
 server.keepAliveTimeout = 65000; server.headersTimeout = 66000;
+// an update replaces the server: new requests stop, the ones in progress (a donation on its way to the processor) finish,
+// the live streams close so the pages reconnect to the new server, and the database is closed cleanly - at most 8 seconds
+let closing = false;
+process.on('SIGTERM', () => { if (closing) return; closing = true; console.log('stopping: finishing the requests in progress');
+  server.close(() => { try { db.close(); } catch { } process.exit(0); }); for (const r of STREAMS) { try { r.end(); } catch { } } try { server.closeIdleConnections(); } catch { }
+  setTimeout(() => { try { server.closeIdleConnections(); } catch { } }, 300).unref();
+  setTimeout(() => { try { server.closeAllConnections(); } catch { } try { db.close(); } catch { } process.exit(0); }, 8000).unref(); });

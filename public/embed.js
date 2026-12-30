@@ -1,7 +1,7 @@
 /* GiveIL – donation form on any website.
    <script src="https://giveil.com/embed.js" data-campaign="SLUG" async></script>
    Options: data-mode="button" (a button that opens the form), data-text, data-color,
-   data-amount, data-team, data-lang. */
+   data-amount, data-team, data-lang, data-params ("ref=123&src=mail": kept on each donation, for the API). */
 (function () {
   var s = document.currentScript; if (!s) return;
   var slug = s.getAttribute('data-campaign'); if (!slug) return;
@@ -10,7 +10,14 @@
   var mode = A('mode') === 'button' ? 'button' : 'form';
   var id = 'gx' + Math.random().toString(36).slice(2, 9);
   var url = base + '/c/' + encodeURIComponent(slug) + (A('team') ? '/' + encodeURIComponent(A('team')) : '') + '?embed=1&eid=' + id
-    + (A('lang') ? '&lang=' + encodeURIComponent(A('lang')) : '') + (+A('amount') > 0 ? '&amount=' + (+A('amount')) : '');
+    + (A('lang') ? '&lang=' + encodeURIComponent(A('lang')) : '') + (+A('amount') > 0 ? '&amount=' + (+A('amount')) : '') + linkParams();
+  // the site's own tracking goes with the donation: data-params="ref=123&src=mail", and the page's utm_* / ref / gclid / fbclid
+  function linkParams() {
+    var out = [], seen = {}, add = function (k, v) { if (seen[k] || out.length >= 20 || !/^[A-Za-z0-9_.\-]{1,40}$/.test(k) || /^(embed|eid|pop|lang|amount)$/i.test(k)) return; seen[k] = 1; out.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(v).slice(0, 200))); };
+    try { new URLSearchParams(A('params')).forEach(function (v, k) { add(k, v); }); } catch (e) { }
+    try { new URLSearchParams(location.search).forEach(function (v, k) { if (/^(utm_[a-z]+|ref|src|source|cid|gclid|fbclid)$/i.test(k)) add(k, v); }); } catch (e) { }
+    return out.length ? '&' + out.join('&') : '';
+  }
   var frame = null;
   function mk(pop) {
     var f = document.createElement('iframe');

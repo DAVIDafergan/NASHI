@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GiveIL API – תיעוד למפתחים</title>
+<meta name="description" content="חיבור מערכת ניהול חיצונית לתרומות של GiveIL: Webhooks חתומים, פיד שינויים ו-API לקריאה.">
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c1917;--mut:#57534e;--line:#e7e5e4;--bg:#fafaf9;--acc:#4338ca;--code:#0f172a}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.75 Heebo,system-ui,sans-serif;color:var(--ink);background:#fff}
+a{color:var(--acc)}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px;max-width:1180px;margin:0 auto;padding:40px 24px 120px}
+nav{position:sticky;top:24px;align-self:start;font-size:14.5px;line-height:1.5}
+nav b{display:block;margin:18px 0 6px;font-size:13px;color:var(--mut)}
+nav a{display:block;padding:4px 0;color:var(--ink);text-decoration:none}nav a:hover{color:var(--acc)}
+h1{font-size:40px;line-height:1.15;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:26px;margin:56px 0 12px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:18px;margin:28px 0 8px}
+.lead{font-size:18.5px;color:var(--mut);max-width:62ch;margin:0}
+p,li{max-width:72ch}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.86em;background:#f5f5f4;padding:1px 6px;border-radius:5px;direction:ltr;unicode-bidi:embed}
+pre{direction:ltr;text-align:left;background:var(--code);color:#e2e8f0;padding:18px 20px;border-radius:12px;overflow:auto;font:13.5px/1.6 'JetBrains Mono',ui-monospace,monospace;margin:12px 0 20px}
+pre code{background:none;padding:0;color:inherit;font-size:inherit}
+pre .c{color:#94a3b8}pre .s{color:#a5f3fc}pre .k{color:#c4b5fd}
+table{border-collapse:collapse;width:100%;margin:10px 0 22px;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:9px 10px;text-align:right;vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:700;background:var(--bg)}
+td code{white-space:nowrap}
+.box{border:1px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg);margin:16px 0}
+.box.w{border-color:#fcd34d;background:#fffbeb}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}
+.flow div{border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.flow b{display:block;font-size:15.5px;margin-bottom:4px}.flow span{font-size:14.5px;color:var(--mut);line-height:1.6;display:block}
+.m{font:600 12px 'JetBrains Mono',monospace;padding:2px 7px;border-radius:6px;background:#e0e7ff;color:#3730a3;margin-inline-end:6px}
+main{min-width:0}pre{max-width:100%}
+@media(max-width:860px){table{display:block;overflow-x:auto}td code{white-space:normal;word-break:break-all}.wrap{grid-template-columns:1fr;gap:0}nav{position:static;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:10px;columns:2}.flow{grid-template-columns:1fr}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="תוכן">
+  <a href="/"><img src="/logo.svg" alt="GiveIL" height="26"></a>
+  <b>התחלה</b><a href="#how">איך זה עובד</a><a href="#start">החיבור</a><a href="#links">קישור התרומה</a>
+  <b>Webhooks</b><a href="#webhooks">הודעות</a><a href="#types">סוגי האירועים</a><a href="#verify">אימות החתימה</a><a href="#retries">ניסיונות חוזרים</a>
+  <b>API</b><a href="#auth">הרשאה</a><a href="#changes">פיד השינויים</a><a href="#donations">תרומות</a><a href="#campaigns">קמפיינים</a><a href="#summary">סיכום להתאמה</a><a href="#errors">שגיאות ומגבלות</a>
+  <b>נתונים</b><a href="#donation">מבנה תרומה</a><a href="#recurring">הוראות קבע</a>
+  <b>בפועל</b><a href="#recipe">מתכון לחיבור בלי תקלות</a><a href="#testing">בדיקות לפני עלייה</a>
+</nav>
+<main>
+<h1>GiveIL API</h1>
+<p class="lead">חיבור מערכת הניהול שלכם לתרומות שנכנסות ב-GiveIL: כל תרומה, כל תשלום, כל ביטול – מגיעים אליכם מיד, חתומים, ואם משהו התפספס אפשר תמיד להשלים מהפיד.</p>
+
+<h2 id="how">איך זה עובד</h2>
+<div class="flow">
+  <div><b>1. דף התרומה</b><span>התורם תורם בדף של GiveIL (או בטופס המוטמע אצלכם). הסליקה ישירות לחשבון של העמותה.</span></div>
+  <div><b>2. Webhook מיידי</b><span>על כל שינוי בתרומה נשלחת אליכם בקשת POST חתומה, עם התרומה המלאה כפי שהיא עכשיו.</span></div>
+  <div><b>3. פיד לגיבוי</b><span>כל האירועים שמורים גם בפיד, בסדר. אפשר למשוך ממנו מכל נקודה ולהשלים כל מה שפספסתם.</span></div>
+</div>
+<p>ה-API הוא לקריאה בלבד: הוא לא משנה תרומות ולא מבצע חיובים. כל השינויים נעשים בניהול של GiveIL ובספק הסליקה.</p>
+
+<h2 id="start">החיבור</h2>
+<p>את החיבור פותח צוות GiveIL. תקבלו:</p>
+<ul>
+  <li><b>טוקן API</b> (מתחיל ב-<code>gvx_live_</code>) – לבקשות שלכם אלינו. הוא מוצג פעם אחת; שמרו אותו בצד השרת בלבד.</li>
+  <li><b>סוד חתימה</b> (מתחיל ב-<code>whsec_</code>) – לאימות שההודעות באמת מאיתנו.</li>
+  <li>את רשימת הקמפיינים המחוברים, ולכל אחד <b>המזהה שלו במערכת שלכם</b> (<code>external_id</code>) אם תרצו – הוא יופיע בכל הודעה.</li>
+</ul>
+<p>כתובת הבסיס: <code>https://giveil.com/api/v1</code>. כל התאריכים ב-ISO 8601 ב-UTC (למשל <code>2026-12-30T17:20:11.000Z</code>). סכומים במספרים שלמים, במטבע של הקמפיין (<code>ILS</code> או <code>USD</code>).</p>
+<div class="box">קמפיין חדש שתחברו – כל מה שקורה בו מרגע החיבור מגיע ב-Webhooks ובפיד. התרומות שהיו בו <b>לפני</b> החיבור נקראות פעם אחת דרך <a href="#donations"><code>GET /campaigns/{id}/donations</code></a>.</div>
+
+<h2 id="links">קישור התרומה ופרמטרים שלכם</h2>
+<p>לכל פרמטר שתוסיפו לקישור של דף התרומה – הוא יישמר על התרומה ויחזור אליכם בשדה <code>params</code>. כך כל תרומה מגיעה עם המזהים שלכם: איש הקשר, הקמפיין, הערוץ.</p>
+<pre><code>https://giveil.com/c/<span class="s">hanukah-2027</span>?ref=<span class="s">CONTACT-8812</span>&amp;src=<span class="s">whatsapp</span>&amp;utm_campaign=<span class="s">wave2</span></code></pre>
+<p>עד 20 פרמטרים, שם עד 40 תווים (אותיות לועזיות, ספרות, <code>_ . -</code>), ערך עד 200 תווים. בטופס המוטמע: <code>data-params="ref=CONTACT-8812&amp;src=mail"</code>, ופרמטרי <code>utm_*</code>, <code>ref</code>, <code>gclid</code>, <code>fbclid</code> מהדף שלכם עוברים לבד.</p>
+<pre><code><span class="k">&lt;script</span> src=<span class="s">"https://giveil.com/embed.js"</span> data-campaign=<span class="s">"hanukah-2027"</span> data-params=<span class="s">"ref=CONTACT-8812"</span> async<span class="k">&gt;&lt;/script&gt;</span></code></pre>
+
+<h2 id="webhooks">Webhooks</h2>
+<p>על כל שינוי בתרומה של קמפיין מחובר נשלחת בקשת <code>POST</code> לכתובת שלכם (חייבת להיות <code>https</code>), עם גוף JSON:</p>
+<pre><code>{
+  <span class="s">"id"</span>: "evt_10482",            <span class="c">// מזהה האירוע – אותו id לא יעובד פעמיים</span>
+  <span class="s">"sequence"</span>: 10482,             <span class="c">// עולה תמיד; לסדר ולהשוואה</span>
+  <span class="s">"type"</span>: "donation.paid",
+  <span class="s">"created_at"</span>: "2026-12-30T17:20:11.204Z",
+  <span class="s">"test"</span>: false,                <span class="c">// true = תרומת בדיקה בקמפיין במצב בדיקה</span>
+  <span class="s">"campaign"</span>: { "id": 20, "external_id": "HIS-CMP-77" },
+  <span class="s">"donation"</span>: { <span class="c">/* התרומה המלאה, כפי שהיא עכשיו – ראו "מבנה תרומה" */</span> },
+  <span class="s">"data"</span>: null                  <span class="c">// פרטים נוספים לאירועים מסוימים (חיוב חודשי, סירוב)</span>
+}</code></pre>
+<p>כותרות הבקשה:</p>
+<table><tr><th>כותרת</th><th>מה יש בה</th></tr>
+<tr><td><code>X-GiveIL-Signature</code></td><td><code>t=1767115211,v1=5f2c…</code> – החתימה (ראו <a href="#verify">אימות</a>)</td></tr>
+<tr><td><code>X-GiveIL-Event</code></td><td>סוג האירוע, כמו ב-<code>type</code></td></tr>
+<tr><td><code>X-GiveIL-Delivery</code></td><td>מספר המשלוח (ניסיון חוזר של אותה הודעה נושא את אותו מספר)</td></tr>
+<tr><td><code>X-GiveIL-Timestamp</code></td><td>זמן השליחה בשניות</td></tr></table>
+<p>ענו <b><code>2xx</code> תוך 10 שניות</b>. כל תשובה אחרת, או שאין תשובה, נחשבת כישלון וההודעה תישלח שוב. כדאי לשמור את ההודעה ולענות מיד, ולעבד אותה אחר כך.</p>
+
+<h3 id="types">סוגי האירועים</h3>
+<table><tr><th>type</th><th>מתי</th></tr>
+<tr><td><code>donation.created</code></td><td>התורם התחיל תרומה (עוד לא שולמה – <code>status: pending</code>)</td></tr>
+<tr><td><code>donation.paid</code></td><td>התשלום עבר (חד-פעמי, תשלומים, או החודש הראשון / הקמת הוראת קבע)</td></tr>
+<tr><td><code>donation.failed</code></td><td>התשלום נדחה</td></tr>
+<tr><td><code>donation.updated</code></td><td>פרט בתרומה השתנה: סכום, שגריר, שם, פרטי קשר, הקדשה, אסמכתא, תאריך</td></tr>
+<tr><td><code>donation.refunded</code></td><td>הכסף הוחזר לתורם</td></tr>
+<tr><td><code>donation.cancelled</code></td><td>התרומה בוטלה</td></tr>
+<tr><td><code>donation.merged</code></td><td>התורם השלים את התרומה בניסיון אחר – <code>donation.merged_into</code> מצביע על התרומה שנשארת</td></tr>
+<tr><td><code>donation.deleted</code></td><td>התרומה נמחקה בניהול (<code>donation: {"id": …, "deleted": true}</code>)</td></tr>
+<tr><td><code>recurring.charged</code></td><td>חיוב חודשי בהוראת קבע עבר. <code>data</code>: <code>transaction_id</code>, <code>amount</code>, <code>charged_at</code></td></tr>
+<tr><td><code>recurring.failed</code></td><td>חיוב בהוראת קבע נדחה. <code>data</code>: <code>reason</code>, <code>first_charge</code></td></tr>
+<tr><td><code>recurring.paused</code> / <code>recurring.resumed</code></td><td>ההוראה הוקפאה / הופעלה מחדש</td></tr>
+<tr><td><code>recurring.changed</code></td><td>הסכום החודשי, מספר החודשים או תאריך החיוב שונו</td></tr>
+<tr><td><code>recurring.cancelled</code></td><td>ההוראה בוטלה. <code>recurring.charged_when_cancelled</code> = כמה נגבה בפועל</td></tr>
+<tr><td><code>recurring.missing</code></td><td>התרומה נספרת כהוראת קבע, אבל אין לה הוראה פעילה אצל ספק הסליקה – כדאי לפנות לתורם</td></tr>
+<tr><td><code>ping</code></td><td>הודעת בדיקה שנשלחה מהניהול</td></tr></table>
+<div class="box"><b>חשוב:</b> <code>type</code> אומר מה קרה; <code>donation</code> הוא תמיד המצב <b>העדכני</b> של התרומה ברגע השליחה. אם אירוע ישן נשלח שוב אחרי חדש ממנו – הוא עדיין נושא את המצב העדכני, ולכן "עדכן או צור" לפי <code>donation.id</code> תמיד נכון.</div>
+
+<h3 id="verify">אימות החתימה</h3>
+<p>החתימה היא HMAC-SHA256 בסוד שלכם, על המחרוזת <code>{t}.{גוף הבקשה כפי שהגיע}</code>. חשבו אותה על הגוף <b>הגולמי</b>, לפני פענוח ה-JSON, והשוו בהשוואה בזמן קבוע. דחו הודעה שה-<code>t</code> שלה רחוק מעכשיו ביותר מ-5 דקות.</p>
+<pre><code><span class="c">// Node.js (Express)</span>
+<span class="k">const</span> crypto = require(<span class="s">'crypto'</span>);
+app.post(<span class="s">'/giveil'</span>, express.raw({ type: <span class="s">'application/json'</span> }), (req, res) => {
+  <span class="k">const</span> [t, v1] = req.get(<span class="s">'X-GiveIL-Signature'</span>).split(<span class="s">','</span>).map(x => x.split(<span class="s">'='</span>)[1]);
+  <span class="k">const</span> want = crypto.createHmac(<span class="s">'sha256'</span>, process.env.GIVEIL_SECRET).update(`${t}.${req.body}`).digest(<span class="s">'hex'</span>);
+  <span class="k">const</span> ok = v1 && v1.length === want.length && crypto.timingSafeEqual(Buffer.from(v1), Buffer.from(want))
+          && Math.abs(Date.now() / 1000 - t) < 300;
+  <span class="k">if</span> (!ok) <span class="k">return</span> res.status(401).end();
+  <span class="k">const</span> event = JSON.parse(req.body);
+  saveEvent(event);              <span class="c">// לשמור ולענות מיד; לעבד בתור</span>
+  res.status(200).end();
+});</code></pre>
+<pre><code><span class="c"># Python (Flask)</span>
+<span class="k">import</span> hmac, hashlib, time, os, json
+@app.post(<span class="s">"/giveil"</span>)
+<span class="k">def</span> giveil():
+    raw = request.get_data()
+    t, v1 = [p.split(<span class="s">"="</span>, 1)[1] <span class="k">for</span> p <span class="k">in</span> request.headers[<span class="s">"X-GiveIL-Signature"</span>].split(<span class="s">","</span>)]
+    want = hmac.new(os.environ[<span class="s">"GIVEIL_SECRET"</span>].encode(), f<span class="s">"{t}."</span>.encode() + raw, hashlib.sha256).hexdigest()
+    <span class="k">if not</span> hmac.compare_digest(v1, want) <span class="k">or</span> abs(time.time() - int(t)) > 300:
+        <span class="k">return</span> <span class="s">""</span>, 401
+    save_event(json.loads(raw))
+    <span class="k">return</span> <span class="s">""</span>, 200</code></pre>
+<pre><code><span class="c">// PHP</span>
+$raw = file_get_contents(<span class="s">'php://input'</span>);
+parse_str(str_replace(<span class="s">','</span>, <span class="s">'&amp;'</span>, $_SERVER[<span class="s">'HTTP_X_GIVEIL_SIGNATURE'</span>]), $sig);
+$want = hash_hmac(<span class="s">'sha256'</span>, $sig[<span class="s">'t'</span>] . <span class="s">'.'</span> . $raw, getenv(<span class="s">'GIVEIL_SECRET'</span>));
+<span class="k">if</span> (!hash_equals($want, $sig[<span class="s">'v1'</span>] ?? <span class="s">''</span>) || abs(time() - (int)$sig[<span class="s">'t'</span>]) > 300) { http_response_code(401); exit; }
+save_event(json_decode($raw, true));
+http_response_code(200);</code></pre>
+
+<h3 id="retries">ניסיונות חוזרים ויומן</h3>
+<p>הודעה שלא נמסרה נשלחת שוב אחרי דקה, 5 דקות, 30 דקות, שעתיים, 6 שעות, 12 שעות, ואז פעם ביום – עד 9 ניסיונות, כ-3.5 ימים. ההודעות נשלחות בסדר; אם השרת שלכם לא עונה, ההודעות שאחריה מחכות לסבב הבא כדי לא להציף אותו.</p>
+<p>אחרי 3 כישלונות רצופים נשלחת התראה במייל לצוות GiveIL ולאיש הקשר הטכני שלכם. הודעה שנכשלה בכל הניסיונות לא אובדת: היא נמצאת בפיד, וצוות GiveIL יכול לשלוח אותה שוב מהיומן.</p>
+
+<h2 id="auth">הרשאה</h2>
+<p>כל בקשה ל-API נשלחת עם הטוקן בכותרת:</p>
+<pre><code>curl https://giveil.com/api/v1/me \
+  -H <span class="s">"Authorization: Bearer gvx_live_…"</span></code></pre>
+<p>הטוקן רואה רק את הקמפיינים שחוברו אליו. טוקן חדש מבטל את הקודם מיד.</p>
+
+<h2 id="changes"><span class="m">GET</span>/changes – פיד השינויים</h2>
+<p>אותם אירועים בדיוק כמו ב-Webhooks, מהישן לחדש. שמרו את <code>next_after</code> והמשיכו ממנו בפעם הבאה.</p>
+<table><tr><th>פרמטר</th><th>ברירת מחדל</th><th></th></tr>
+<tr><td><code>after</code></td><td>0</td><td>האירועים שאחרי ה-<code>sequence</code> הזה</td></tr>
+<tr><td><code>limit</code></td><td>100</td><td>עד 500</td></tr></table>
+<pre><code>GET /api/v1/changes?after=10482&amp;limit=200
+
+{ <span class="s">"data"</span>: [ { "id": "evt_10483", "sequence": 10483, "type": "recurring.charged", … } ],
+  <span class="s">"has_more"</span>: false,
+  <span class="s">"next_after"</span>: 10483 }</code></pre>
+<p>האירועים נשמרים 90 יום.</p>
+
+<h2 id="donations"><span class="m">GET</span>תרומות</h2>
+<h3><code>/campaigns/{id}/donations</code></h3>
+<p>כל התרומות של קמפיין לפי סדר המספרים – לסנכרון הראשון ולבדיקות. פרמטרים: <code>after_id</code>, <code>limit</code> (עד 500), <code>status</code> (<code>paid</code>, <code>pending</code>, <code>failed</code>, <code>cancelled</code>, <code>refunded</code>, <code>merged</code>).</p>
+<pre><code>GET /api/v1/campaigns/20/donations?after_id=0&amp;limit=500
+{ <span class="s">"data"</span>: [ … ], <span class="s">"has_more"</span>: true, <span class="s">"next_after_id"</span>: 812 }</code></pre>
+<h3><code>/donations/{id}</code></h3>
+<p>תרומה אחת, עם <code>history</code>: כל מה שקרה לה, מתי ומי.</p>
+
+<h2 id="campaigns"><span class="m">GET</span>/campaigns</h2>
+<p>הקמפיינים המחוברים: שם, קישור, מצב, יעד, ותאריכים, ו-<code>totals</code>:</p>
+<table><tr><th>שדה</th><th></th></tr>
+<tr><td><code>totals.shown</code></td><td>הסכום שמוצג בדף הקמפיין. הוא לא יורד כשהוראת קבע מבוטלת או מוקטנת</td></tr>
+<tr><td><code>totals.counted</code></td><td>מה שהתרומות ששולמו שוות היום (בהוראת קבע שבוטלה – מה שנגבה)</td></tr></table>
+<p><code>/me</code> מחזיר את שם החיבור ואת הקמפיינים שלו.</p>
+
+<h2 id="summary"><span class="m">GET</span>/summary – סיכום להתאמה</h2>
+<p>לכל קמפיין: כמה תרומות שולמו ובאיזה סכום, לפי סוג. עם <code>date=YYYY-MM-DD</code> – רק ביום הזה (שעון ישראל, לפי זמן התשלום). תרומות בדיקה לא נכללות. השוו לסכומים אצלכם פעם ביום: אם הם שווים – שום דבר לא התפספס.</p>
+<pre><code>GET /api/v1/summary?date=2026-12-30
+{ <span class="s">"data"</span>: [ { "campaign": { "id": 20, "external_id": "HIS-CMP-77" }, "date": "2026-12-30",
+    "paid": { "count": 341, "amount": 152730 },
+    "by_type": { "one_time": {…}, "installments": {…}, "recurring": {…} } } ] }</code></pre>
+
+<h2 id="errors">שגיאות ומגבלות</h2>
+<pre><code>{ <span class="s">"error"</span>: { "code": "not_found", "message": "No such donation on this connection" } }</code></pre>
+<table><tr><th>סטטוס</th><th>code</th><th></th></tr>
+<tr><td>401</td><td><code>unauthorized</code></td><td>אין טוקן, הוא שגוי, הוחלף או שהחיבור כבוי</td></tr>
+<tr><td>404</td><td><code>not_found</code></td><td>אין כזה, או שהוא לא שייך לקמפיינים של החיבור</td></tr>
+<tr><td>400</td><td><code>bad_request</code></td><td>פרמטר לא תקין</td></tr>
+<tr><td>429</td><td><code>rate_limited</code></td><td>יותר מ-300 בקשות בדקה. נסו שוב אחרי <code>Retry-After</code> שניות</td></tr></table>
+
+<h2 id="donation">מבנה תרומה</h2>
+<pre><code>{
+  <span class="s">"id"</span>: 1342,
+  <span class="s">"version"</span>: 10482,                 <span class="c">// ה-sequence של האירוע האחרון שלה; לא לעדכן לגרסה נמוכה יותר</span>
+  <span class="s">"campaign"</span>: { "id": 20, "external_id": "HIS-CMP-77", "title": "…", "slug": "toret-shalma" },
+  <span class="s">"status"</span>: "paid",                <span class="c">// paid | pending | failed | cancelled | refunded | merged</span>
+  <span class="s">"test"</span>: false,
+  <span class="s">"amount"</span>: 540,                   <span class="c">// מה שהתרומה שווה עכשיו (בהוראת קבע: סך כל החודשים)</span>
+  <span class="s">"shown_amount"</span>: 540,             <span class="c">// מה שהיא מוסיפה לסכום שבדף (גדול מ-amount אחרי ביטול)</span>
+  <span class="s">"currency"</span>: "ILS",
+  <span class="s">"type"</span>: "recurring",             <span class="c">// one_time | installments | recurring</span>
+  <span class="s">"installments"</span>: 1,               <span class="c">// מספר התשלומים בכרטיס (בתרומה בתשלומים)</span>
+  <span class="s">"recurring"</span>: { … },              <span class="c">// בהוראת קבע בלבד – ראו למטה; אחרת null</span>
+  <span class="s">"donor"</span>: { "name": "…", "phone": "05…", "email": "…", "id_number": "…", "anonymous": false },
+  <span class="s">"dedication"</span>: { "kind": "לעילוי נשמת", "text": "…" },
+  <span class="s">"ambassador"</span>: { "id": 128, "name": "…", "slug": "p-1068", "group": { "id": 4, "name": "…" } },
+  <span class="s">"level"</span>: null, <span class="s">"quantity"</span>: 1, <span class="s">"parasha"</span>: null,
+  <span class="s">"payment"</span>: { "provider": "nedarim", "method": "card", "reference": "HK2689155", "donor_paid_fee": 0 },
+  <span class="s">"merged_into"</span>: null,
+  <span class="s">"params"</span>: { "ref": "CONTACT-8812", "src": "whatsapp" },
+  <span class="s">"created_at"</span>: "…", <span class="s">"paid_at"</span>: "…", <span class="s">"updated_at"</span>: "…"
+}</code></pre>
+<p>שדה שעוד אין לו ערך מגיע כ-<code>null</code>. בעתיד ייתכן שיתווספו שדות – התעלמו משדות שאתם לא מכירים.</p>
+
+<h3 id="recurring">הוראות קבע</h3>
+<pre><code><span class="s">"recurring"</span>: {
+  "order_id": "2689155",            <span class="c">// מספר ההוראה אצל ספק הסליקה</span>
+  "state": "active",                <span class="c">// active | paused | cancelled | missing | pending</span>
+  "per_month": 45, "months": 12,
+  "first_month_charged_at_signup": true,
+  "needs_new_card": false,          <span class="c">// true: חיוב נדחה, צריך אמצעי תשלום חדש מהתורם</span>
+  "paused_at": null, "cancelled_at": null,
+  "charged_when_cancelled": null,   <span class="c">// אחרי ביטול: כמה נגבה בפועל</span>
+  "amount_before_cancel": null
+}</code></pre>
+<p>החיובים החודשיים עצמם נעשים אצל ספק הסליקה. כל חיוב שעובר מגיע כ-<code>recurring.charged</code>, וכל סירוב כ-<code>recurring.failed</code>.</p>
+
+<h2 id="recipe">מתכון לחיבור בלי תקלות</h2>
+<ol>
+  <li><b>קליטה:</b> אמתו חתימה, שמרו את ההודעה בטבלה (לפי <code>id</code> ייחודי), וענו 200 מיד. הודעה עם <code>id</code> שכבר קיבלתם – ענו 200 ודלגו.</li>
+  <li><b>עיבוד:</b> "עדכן או צור" לפי <code>donation.id</code>. אם <code>donation.version</code> קטן מהגרסה ששמורה אצלכם – אל תעדכנו.</li>
+  <li><b>גיבוי:</b> פעם בשעה (וכשהשרת שלכם עולה אחרי נפילה) קראו את <code>/changes</code> מה-<code>sequence</code> האחרון ששמרתם ועבדו כמו Webhook.</li>
+  <li><b>התאמה:</b> פעם ביום השוו את <code>/summary?date=…</code> של אתמול לסכומים אצלכם.</li>
+  <li><b>סנכרון ראשון:</b> לכל קמפיין חדש – קראו פעם אחת את <code>/campaigns/{id}/donations</code> עד הסוף.</li>
+</ol>
+
+<h2 id="testing">בדיקות לפני עלייה</h2>
+<ul>
+  <li><b>הודעת בדיקה</b> (<code>ping</code>) ו<b>דוגמה מכל סוג</b> – צוות GiveIL שולח מהניהול. בדוגמאות <code>donation.sample: true</code> ו-<code>test: true</code>; אל תשמרו אותן כתרומות.</li>
+  <li><b>קמפיין במצב בדיקה:</b> אפשר לתרום בו בלי כסף אמיתי ולראות את כל הדרך – יצירה, תשלום, עדכון, מחיקה. כל התרומות בו מגיעות עם <code>test: true</code>.</li>
+  <li>עברו לתרומות אמיתיות רק כשה-<code>/summary</code> תואם לשלכם.</li>
+</ul>
+<p class="lead" style="margin-top:40px;font-size:15px">שאלות? <a href="/about">צרו קשר עם צוות GiveIL</a>.</p>
+</main>
+</div>
+</body>
+</html>
