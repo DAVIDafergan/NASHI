@@ -78,6 +78,14 @@ for (const col of ["blocked INTEGER DEFAULT 0", "block_note TEXT DEFAULT ''", "t
 try { db.exec('ALTER TABLE donations ADD COLUMN resumed_from INTEGER'); } catch { }
 try { db.exec('ALTER TABLE donations ADD COLUMN likes INTEGER NOT NULL DEFAULT 0'); } catch { }
 try { db.exec('ALTER TABLE donations ADD COLUMN reminded_at TEXT'); } catch { }
+// What a donation adds to the totals people see (campaign, ambassador, group), when it is more than what it is counted at now:
+// a standing order cancelled or lowered at Nedarim keeps what it showed, so a total on the page never goes down; the reports
+// tell the counted sum and this gap apart. NULL = the same as amount.
+try { db.exec('ALTER TABLE donations ADD COLUMN shown INTEGER'); } catch { }
+try { for (const d of db.prepare("SELECT id,amount,meta FROM donations WHERE shown IS NULL AND meta LIKE '%\"kevaOff\":{\"act\":\"cancel\"%'").all()) { const p = +(J(d.meta).kevaOff || {}).prevAmount || 0; if (!(p > d.amount || p > 0 && J(d.meta).kevaOff.charged === 0)) continue;
+  const n0 = String(db.prepare('SELECT note FROM donations WHERE id=?').get(d.id).note || ''), sh = '₪' + p.toLocaleString('he-IL');
+  const n1 = n0.replace(/; התרומה נספרת עכשיו ב-([^.]*)\.$/, `. בדוחות התרומה נספרת ב-$1; בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${sh}.`).replace(/\. התרומה ירדה מהספירה \(הייתה [^)]*\)\.$/, `. בדוחות היא לא נספרת (נגבו ₪0); בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${sh}.`);
+  db.prepare('UPDATE donations SET shown=?, note=? WHERE id=?').run(p, n1, d.id); } } catch (e) { console.error('shown backfill', e.message); }
 // selling letters in a Torah scroll: how many units this gift bought, where, and its certificate
 try { db.exec("ALTER TABLE levels ADD COLUMN kind TEXT DEFAULT ''"); } catch { }
 for (const col of ['qty INTEGER NOT NULL DEFAULT 1', 'parasha TEXT', 'ded_kind TEXT', 'cert_no INTEGER', 'cert_at TEXT'])
@@ -183,10 +191,14 @@ const emitTeams = (c, test) => { if (!subs.get(c.id)?.size || teamTimers.has(c.i
 
 function stats(c, test) {
   const t = test ? 1 : 0;
-  const r = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=?").get(c.id, t);
+  // the total shown never goes down when a standing order is cancelled or lowered (see "shown"); counted = what the donations add up to now
+  const r = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(${SHOWN_AMT('')}),0) s, COALESCE(SUM(CASE WHEN status='paid' THEN amount ELSE 0 END),0) a, SUM(status='paid') pn FROM donations WHERE campaign_id=? AND ${SHOWN_IN('')} AND test=?`).get(c.id, t);
   const mult = 1; // multipliers removed from the product
-  return { count: r.n, raised: r.s, total: Math.round(r.s * mult), goal: c.goal, bonus_goal: c.bonus_goal, multiplier: mult, pct: c.goal ? Math.min(999, Math.round(r.s * mult / c.goal * 1000) / 10) : 0 };
+  return { count: r.n, raised: r.s, total: Math.round(r.s * mult), goal: c.goal, bonus_goal: c.bonus_goal, multiplier: mult, pct: c.goal ? Math.min(999, Math.round(r.s * mult / c.goal * 1000) / 10) : 0, counted: Math.round(r.a), countedN: r.pn || 0 };
 }
+// a donation in the totals people see: paid, or a standing order cancelled before any charge (it showed, so it stays shown)
+function SHOWN_IN(p) { return `(${p}status='paid' OR (${p}status='cancelled' AND ${p}shown IS NOT NULL))`; }
+function SHOWN_AMT(p) { return `COALESCE(${p}shown,${p}amount)`; }
 function publicDonation(d) { return { id: d.id, name: d.anonymous ? '' : d.name, amount: d.amount, currency: d.currency, dedication: d.dedication, team_id: d.team_id, anonymous: !!d.anonymous, created: d.paid_at || d.created, monthly: !!d.monthly, months: d.monthly && d.installments > 1 ? d.installments : undefined, likes: d.likes || 0 }; }
 function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   const d = db.prepare('SELECT * FROM donations WHERE id=?').get(id); if (!d) return null;
@@ -359,7 +371,7 @@ async function thankMail(c, d) {
   await mailFor(c, { to: d.email, subject, html, replyTo: owner.email });
 }
 function teamStats(c, test) {
-  return db.prepare("SELECT t.id,t.slug,t.name,t.goal,t.photo,t.descr,t.group_id, COUNT(d.id) n, COALESCE(SUM(d.amount),0) s FROM teams t LEFT JOIN donations d ON d.team_id=t.id AND d.status='paid' AND d.test=? WHERE t.campaign_id=? GROUP BY t.id ORDER BY s DESC, t.pos, t.id").all(test ? 1 : 0, c.id).map(t => ({ ...t, total: Math.round(t.s) }));
+  return db.prepare(`SELECT t.id,t.slug,t.name,t.goal,t.photo,t.descr,t.group_id, COUNT(d.id) n, COALESCE(SUM(${SHOWN_AMT('d.')}),0) s FROM teams t LEFT JOIN donations d ON d.team_id=t.id AND ${SHOWN_IN('d.')} AND d.test=? WHERE t.campaign_id=? GROUP BY t.id ORDER BY s DESC, t.pos, t.id`).all(test ? 1 : 0, c.id).map(t => ({ ...t, total: Math.round(t.s) }));
 }
 // groups of ambassadors: a group's total and donation count are the sums over the ambassadors in it
 const groupsOf = c => db.prepare('SELECT id,name,goal,photo,descr,pos FROM team_groups WHERE campaign_id=? ORDER BY pos,id').all(c.id);
@@ -1297,6 +1309,9 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
   if (b.end_at && c.live_at && (c.status === 'live')) { const L = campLimit(c); if (L && String(b.end_at).slice(0, 16) > L.maxEnd) return bad(res, `בתוכנית קמפיין חד-פעמי הקמפיין יכול להיות באוויר עד חודשיים – כלומר עד ${L.maxEnd.slice(8, 10)}.${L.maxEnd.slice(5, 7)}.${L.maxEnd.slice(0, 4)}. במנוי שנתי אין הגבלה.`); }
   if (req.user.role !== 'admin' && b.settings && typeof b.settings === 'object') { for (const k of ADMIN_KEYS) delete b.settings[k]; }
   if (b.settings && typeof b.settings === 'object' && 'fbPixel' in b.settings) { const px = String(b.settings.fbPixel || '').replace(/\D/g, ''); if (px && (px.length < 10 || px.length > 20)) return bad(res, 'מזהה הפיקסל צריך להיות מספר של 10–20 ספרות (מ-Events Manager)'); b.settings.fbPixel = px; }
+  // the end of the campaign: the manager's own title and text over the fireworks, and up to 6 banners (an image, a link)
+  if (b.settings && typeof b.settings === 'object' && 'end' in b.settings) { const e = b.settings.end && typeof b.settings.end === 'object' ? b.settings.end : {}, url = v => { const u = String(v || '').trim().slice(0, 400); return /^(https?:\/\/|\/)[^\s"'<>]*$/.test(u) ? u : ''; };
+    b.settings.end = { title: String(e.title || '').trim().slice(0, 80), text: String(e.text || '').trim().slice(0, 400), banners: (Array.isArray(e.banners) ? e.banners : []).map(x => ({ img: url(x && x.img), url: /^https?:\/\//.test(url(x && x.url)) ? url(x.url) : '' })).filter(x => x.img).slice(0, 6) }; }
   if (b.provider && typeof b.provider === 'object') { for (const k of Object.keys(b.provider)) if (isMasked(b.provider[k])) delete b.provider[k]; }
   if (b.provider && req.user.role !== 'admin') {
     const cur = PV_(c.provider), next = { ...cur, ...b.provider };
@@ -1479,8 +1494,21 @@ app.get('/api/campaigns/:id/donations.xlsx', auth, own, (req, res) => {
   const teams = teamStats(c, isTest(c)); const noTeam = paid.filter(d => !d.team_id);
   const sheets = [{ name: 'תרומות', title: `תרומות – ${c.title} · הופק ${today()}`, cols, rows: paid.map(row), totals: { label: 'סה"כ' } }];
   const gName = id => (GS.find(g => g.id === id) || {}).name || '';
-  if (hasG) { const loose = teams.filter(t => !t.group_id); sheets.push({ name: 'לפי קבוצה', title: `סיכום לפי קבוצה – ${c.title}`, cols: [{ h: 'קבוצה', w: 24, count: 0 }, { h: 'שגרירים', t: 'int', w: 10, sum: 1 }, { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: 'גויס', t: 'money', w: 14, sum: 1 }, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...GS.map(g => [g.name, g.members, g.n, g.total, g.goal || '', g.goal ? g.total / g.goal : '']), ...(loose.length ? [['שגרירים בלי קבוצה', loose.length, loose.reduce((a, t) => a + t.n, 0), loose.reduce((a, t) => a + t.total, 0), '', '']] : [])], totals: { label: 'סה"כ' } }); }
-  if (teams.length) sheets.push({ name: 'לפי שגריר', title: `סיכום לפי שגריר – ${c.title}`, cols: [{ h: 'שגריר', w: 24, count: 0 }, ...(hasG ? [{ h: 'קבוצה', w: 18 }] : []), { h: 'תרומות', t: 'int', w: 10, sum: 1 }, { h: 'גויס', t: 'money', w: 14, sum: 1 }, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...teams.map(t => [t.name, ...(hasG ? [gName(t.group_id)] : []), t.n, t.total, t.goal || '', t.goal ? t.total / t.goal : '']), ...(noTeam.length ? [['ללא שגריר', ...(hasG ? [''] : []), noTeam.length, noTeam.reduce((a, d) => a + d.amount, 0), '', '']] : [])], totals: { label: 'סה"כ' } });
+  // the totals on the page never go down (a standing order cancelled or lowered keeps what it showed): where they differ from
+  // what was counted, every sheet shows both, and a sheet of its own lists each donation behind the gap and why
+  const showOf = d => d.status === 'paid' || (d.status === 'cancelled' && d.shown != null) ? Math.max(+d.shown || 0, d.status === 'paid' ? +d.amount || 0 : 0) : 0, cntOf = d => d.status === 'paid' ? +d.amount || 0 : 0;
+  const gapD = all.filter(d => showOf(d) > cntOf(d)), hasGap = gapD.length > 0;
+  const cntT = id => paid.filter(d => d.team_id === id).reduce((a, d) => a + d.amount, 0);
+  if (hasGap) { const gap = gapD.reduce((a, d) => a + showOf(d) - cntOf(d), 0), st = stats(c, isTest(c)), cx = gapD.filter(d => d.status === 'cancelled').length;
+    sheets.unshift({ name: 'סיכום', title: `סיכום – ${c.title} · הופק ${today()}`, cols: [{ h: 'פריט', w: 46, count: 0 }, { h: 'סכום', t: 'money', w: 16 }, { h: 'תרומות', t: 'int', w: 10 }, { h: 'הסבר', t: 'wrap', w: 70 }], rows: [
+      ['מוצג בדף הקמפיין ובמונים', st.total, st.count, 'הסכום שהציבור והשגרירים רואים. הוא לא יורד כשהוראת קבע מבוטלת או מוקטנת.'],
+      ['נספר בפועל (תרומות ששולמו)', st.counted, st.countedN, 'מה שהתרומות שווות היום: בהוראת קבע שבוטלה, רק מה שנגבה עד הביטול.'],
+      ['הפרש', gap, gapD.length, `הוראות קבע שבוטלו או הוקטנו בנדרים אחרי שהופיעו בדף${cx ? ` (מהן ${cx} שבוטלו לפני שנגבה בהן חיוב)` : ''}. הפירוט בגיליון "הפרש מהדף".`]] });
+    sheets.push({ name: 'הפרש מהדף', title: `תרומות שמופיעות בדף ביותר ממה שנספר – ${c.title}`, cols: [{ h: '#', t: 'int', w: 6, count: 1 }, { h: 'תאריך', t: 'date', w: 17 }, { h: 'שם התורם', w: 24 }, { h: 'שגריר', w: 16 }, { h: 'מופיע בדף', t: 'money', w: 13, sum: 1 }, { h: 'נספר בפועל', t: 'money', w: 13, sum: 1 }, { h: 'הפרש', t: 'money', w: 12, sum: 1 }, { h: 'סטטוס', w: 9 }, { h: 'למה', t: 'wrap', w: 60 }],
+      rows: gapD.map((d, i) => [i + 1, d.paid_at || d.created, d.name, d.team || '', showOf(d), cntOf(d), showOf(d) - cntOf(d), ST_HE[d.status] || d.status, String(d.note || '').replace(/^[^\p{L}\d]+/u, '')]), totals: { label: 'סה"כ' } }); }
+  const both = hasGap ? [{ h: 'גויס (בדף)', t: 'money', w: 14, sum: 1 }, { h: 'נספר בפועל', t: 'money', w: 13, sum: 1 }] : [{ h: 'גויס', t: 'money', w: 14, sum: 1 }];
+  if (hasG) { const loose = teams.filter(t => !t.group_id), gc = g => teams.filter(t => t.group_id === g.id).reduce((a, t) => a + cntT(t.id), 0); sheets.push({ name: 'לפי קבוצה', title: `סיכום לפי קבוצה – ${c.title}`, cols: [{ h: 'קבוצה', w: 24, count: 0 }, { h: 'שגרירים', t: 'int', w: 10, sum: 1 }, { h: 'תרומות', t: 'int', w: 10, sum: 1 }, ...both, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...GS.map(g => [g.name, g.members, g.n, g.total, ...(hasGap ? [gc(g)] : []), g.goal || '', g.goal ? g.total / g.goal : '']), ...(loose.length ? [['שגרירים בלי קבוצה', loose.length, loose.reduce((a, t) => a + t.n, 0), loose.reduce((a, t) => a + t.total, 0), ...(hasGap ? [loose.reduce((a, t) => a + cntT(t.id), 0)] : []), '', '']] : [])], totals: { label: 'סה"כ' } }); }
+  if (teams.length) sheets.push({ name: 'לפי שגריר', title: `סיכום לפי שגריר – ${c.title}`, cols: [{ h: 'שגריר', w: 24, count: 0 }, ...(hasG ? [{ h: 'קבוצה', w: 18 }] : []), { h: 'תרומות', t: 'int', w: 10, sum: 1 }, ...both, { h: 'יעד', t: 'money', w: 14, sum: 1 }, { h: '% מהיעד', t: 'pct', w: 10 }], rows: [...teams.map(t => [t.name, ...(hasG ? [gName(t.group_id)] : []), t.n, t.total, ...(hasGap ? [cntT(t.id)] : []), t.goal || '', t.goal ? t.total / t.goal : '']), ...(noTeam.length ? [['ללא שגריר', ...(hasG ? [''] : []), noTeam.length, all.filter(d => !d.team_id).reduce((a, d) => a + showOf(d), 0), ...(hasGap ? [noTeam.reduce((a, d) => a + d.amount, 0)] : []), '', '']] : [])], totals: { label: 'סה"כ' } });
   if (other.length) sheets.push({ name: 'לא הושלמו', title: 'תרומות שלא הושלמו (ממתינות / נכשלו)', cols, rows: other.map(row) });
   xlsxSend(res, `${c.title} - תרומות`, XLSX.build(sheets));
 });
@@ -2081,7 +2109,7 @@ async function waSend(c, phone, text, kind) {
   try { await sendSms(cfg, p, text); countMsg(c.id, 'wa', 1, 1); logEvent('wa.sent', { cid: c.id, msg: `${kind} → ${p.slice(0, 4)}…${p.slice(-3)}` }); return true; }
   catch (e) { logEvent('wa.error', { level: 'warn', cid: c.id, msg: `${kind}: ${e.message}`.slice(0, 200) }); return false; }
 }
-function teamProgress(t, test) { return db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE team_id=? AND status='paid' AND test=?").get(t.id, test ? 1 : 0); }
+function teamProgress(t, test) { return db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(${SHOWN_AMT('')}),0) s FROM donations WHERE team_id=? AND ${SHOWN_IN('')} AND test=?`).get(t.id, test ? 1 : 0); }
 async function ambassadorFlow(c, d) { // called after a donation is paid
   const pre = d.test ? '[בדיקה] ' : '', A = autoOf(c), wa = waOn(c);
   // the thank-you also invites the donor to raise money for the campaign, so it goes only to a donor who ticked the box
@@ -2623,7 +2651,8 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
     const amount = charged + per * left, months = done + left, day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40);
     mm.kevaEdits = [...(mm.kevaEdits || []), { at: new Date().toISOString(), by: who, from: { per: Math.round(info.amount), left: info.left, next: info.next, amount: d.amount }, to: { per, left, next: next || info.next, amount } }].slice(-20);
     const what = [ch.amount !== undefined ? `סכום חודשי ${cur0}${per.toLocaleString('he-IL')}` : '', ch.left !== undefined ? `${left} חיובים נשארו` : '', ch.next ? `חיוב הבא ${next}` : ''].filter(Boolean).join(', ');
-    db.prepare('UPDATE donations SET amount=?, installments=?, meta=?, note=? WHERE id=?').run(amount, Math.max(1, months), JSON.stringify(mm), `✏️ הוראת הקבע עודכנה בנדרים ב-${day} (${who}): ${what}. נגבו עד עכשיו ${cur0}${charged.toLocaleString('he-IL')}; התרומה נספרת עכשיו ב-${cur0}${amount.toLocaleString('he-IL')}.`, d.id);
+    const shown0 = Math.max(+d.shown || 0, +d.amount || 0); // the totals people saw never go down: a lower order keeps what it showed
+    db.prepare('UPDATE donations SET amount=?, installments=?, meta=?, shown=?, note=? WHERE id=?').run(amount, Math.max(1, months), JSON.stringify(mm), shown0 > amount ? shown0 : null, `✏️ הוראת הקבע עודכנה בנדרים ב-${day} (${who}): ${what}. נגבו עד עכשיו ${cur0}${charged.toLocaleString('he-IL')}; התרומה נספרת עכשיו ב-${cur0}${amount.toLocaleString('he-IL')}${shown0 > amount ? `; בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${cur0}${shown0.toLocaleString('he-IL')}` : ''}.`, d.id);
     KEVA_CACHE.delete(req.c.id);
     logEvent('donation.keva', { cid: req.c.id, msg: `עריכת הוראת קבע #${d.id} (${kid}) · ${req.c.title}`, meta: { did: d.id, keva: kid, act, by: req.user.id, ch, amount } });
     console.log('nedarim keva action', d.id, JSON.stringify({ keva: kid, act, before: { amount: d.amount, months: d.installments }, nedarim: info, change: ch, after: { amount, months } }));
@@ -2643,10 +2672,10 @@ app.post('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) =
     const first = hkFirstAmt(d, mm), charged = Math.max(0, Math.round((+info.charged || 0) + first)), n = (+info.success || 0) + (mm.hkFirst ? 1 : 0);
     mm.kevaOff = { act: 'cancel', at, by: who, prevAmount: d.amount, prevMonths: months0, charged, charges: n };
     if (charged > 0) {
-      db.prepare("UPDATE donations SET amount=?, installments=?, meta=?, note=? WHERE id=?").run(charged, Math.max(1, n), JSON.stringify(mm), `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}). נגבו בפועל ${cur}${charged.toLocaleString('he-IL')} (${n} ${n === 1 ? 'חיוב' : 'חיובים'}) מתוך ${cur}${(+d.amount).toLocaleString('he-IL')}; התרומה נספרת עכשיו ב-${cur}${charged.toLocaleString('he-IL')}.`, d.id);
+      db.prepare("UPDATE donations SET amount=?, installments=?, meta=?, shown=?, note=? WHERE id=?").run(charged, Math.max(1, n), JSON.stringify(mm), Math.max(+d.shown || 0, +d.amount || 0) > charged ? Math.max(+d.shown || 0, +d.amount || 0) : null, `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}). נגבו בפועל ${cur}${charged.toLocaleString('he-IL')} (${n} ${n === 1 ? 'חיוב' : 'חיובים'}) מתוך ${cur}${(+d.amount).toLocaleString('he-IL')}. בדוחות התרומה נספרת ב-${cur}${charged.toLocaleString('he-IL')}; בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${cur}${Math.max(+d.shown || 0, +d.amount || 0).toLocaleString('he-IL')}.`, d.id);
       out = { ok: true, status: d.status, amount: charged, charged, charges: n };
     } else {
-      db.prepare("UPDATE donations SET status='cancelled', meta=?, note=? WHERE id=?").run(JSON.stringify(mm), `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}) לפני שנגבה בה חיוב. התרומה ירדה מהספירה (הייתה ${cur}${(+d.amount).toLocaleString('he-IL')}).`, d.id);
+      db.prepare("UPDATE donations SET status='cancelled', meta=?, shown=?, note=? WHERE id=?").run(JSON.stringify(mm), Math.max(+d.shown || 0, +d.amount || 0), `🚫 הוראת הקבע בוטלה בנדרים ב-${day} (${who}) לפני שנגבה בה חיוב. בדוחות היא לא נספרת (נגבו ${cur}0); בדף הקמפיין ובמונים היא ממשיכה להופיע ב-${cur}${Math.max(+d.shown || 0, +d.amount || 0).toLocaleString('he-IL')}.`, d.id);
       out = { ok: true, status: 'cancelled', amount: d.amount, charged: 0, charges: 0 };
     }
   }
