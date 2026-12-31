@@ -2017,9 +2017,11 @@ app.get('/api/c/:slug', (req, res, next) => {
   next();
 });
 // who is raising the money: the registered name and number of the nonprofit, shown on every campaign page
+// the registry writes the Hebrew abbreviation mark as "~" (ע~ר, בע~מ); people read it as "
+const heMark = s => String(s || '').replace(/([\u05d0-\u05ea])~(?=[\u05d0-\u05ea])/g, '$1"');
 const orgOf = c => {
   const u = db.prepare('SELECT org,org_name,org_number FROM users WHERE id=?').get(c.user_id) || {};
-  const name = String(u.org_name || u.org || '').trim(), number = String(u.org_number || '').trim().slice(0, 20);
+  const name = heMark(String(u.org_name || u.org || '').trim()), number = String(u.org_number || '').trim().slice(0, 20);
   return name || number ? { name, number, profile: opSlugOf(c.user_id) } : null;
 };
 // the owner and we can still open a campaign that was taken off the air; nobody else can
@@ -3716,7 +3718,7 @@ function opStats(oid) {
   }
   camps.sort((a, b) => (b.live - a.live)); return { raised: Math.round(raised), donors, count: camps.length, camps: camps.slice(0, 12) };
 }
-function opView(u, p) { return { slug: p.slug, name: String(u.org_name || u.org || '').trim(), number: String(u.org_number || '').trim().slice(0, 20), verified: u.org_verified === 1, logo: u.logo || '', profile: p.data, updated: p.updated }; }
+function opView(u, p) { return { slug: p.slug, name: heMark(String(u.org_name || u.org || '').trim()), number: String(u.org_number || '').trim().slice(0, 20), verified: u.org_verified === 1, logo: u.logo || '', profile: p.data, updated: p.updated }; }
 app.get('/api/me/profile', auth, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.oid), p = opGet(req.user.oid);
   res.json({ slug: p.slug, published: p.published, profile: p.data, active: planActive(u) || req.user.role === 'admin', verified: u.org_verified === 1, name: u.org_name || u.org || '', logo: u.logo || '', live: !!opSlugOf(req.user.oid) });
