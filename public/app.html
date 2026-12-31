@@ -1777,11 +1777,18 @@ function curSelect(C){const pv=C.provider||{},P=PROVS.find(x=>x.type===pv.type)|
 function curPick(C){const pv=C.provider||{},P=PROVS.find(x=>x.type===pv.type)||{},main=P.currencies||null,test=!pv.type||pv.type==='test',on=(C.settings||{}).curs||[],own=C.currency||'ILS';
   return `<div class="curx" id="curx"><b>מטבעות</b><input type="hidden" data-f="currency" value="${esc(own)}"><div class="curxl">${CURL.map(c=>{const ok=test||!main||main.includes(c.code)||c.code===own,isOn=c.code===own||(on.includes(c.code)&&ok);
     return `<span class="curc${isOn?' on':''}${c.code===own?' main':''}${ok?'':' off'}" data-c="${c.code}"><button type="button" class="curt" ${ok?'':'disabled'} onclick="curTap('${c.code}')">${esc(c.sym+' '+c.name)}</button><button type="button" class="curm" onclick="curMain('${c.code}')">ראשי</button></span>`}).join('')}</div>
-    <small>לחיצה על מטבע פותחת או סוגרת אותו לתורמים. "ראשי" הוא המטבע שבו נספרים היעד והסיכום; תרומה במטבע אחר נספרת לפי השער היציג של אותו יום.${test||!main?'':' '+esc(P.label||'ספק הסליקה')+' גובה דרכנו ב: '+CURL.filter(c=>main.includes(c.code)).map(c=>esc(c.name)).join(', ')+'.'}</small>
+    <small>לחיצה על מטבע פותחת או סוגרת אותו לתורמים, ונשמרת מיד. "ראשי" הוא המטבע שבו נספרים היעד והסיכום; תרומה במטבע אחר נספרת לפי השער היציג של אותו יום.${test||!main?'':' '+esc(P.label||'ספק הסליקה')+' גובה דרכנו ב: '+CURL.filter(c=>main.includes(c.code)).map(c=>esc(c.name)).join(', ')+'.'}</small>
     ${(()=>{const fr=CURL.filter(c=>c.code!=='ILS'&&(test||!main||main.includes(c.code))),no=fr.filter(c=>!(c.rate>0)),ok=fr.filter(c=>c.rate>0);return (ok.length?`<small>שער היום: ${ok.map(c=>'<bdi>'+esc(c.sym)+'1 = ₪'+(+c.rate).toFixed(2)+'</bdi>').join(' · ')}</small>`:'')+(no.length?`<small style="color:#b91c1c">⚠ אין כרגע שער ל${no.map(c=>esc(c.name)).join(' ול')}, ולכן התורמים לא יראו אותו עד שיתקבל שער.</small>`:'')})()}
     <small style="color:#b45309">⚠ לפני שפותחים מטבע שאינו שקל: ודאו עם חברת הסליקה שהמסוף שלכם פתוח לגבייה בו. אם לא – התרומות במטבע הזה ייכשלו.</small></div>`}
-function curTap(k){const e=$(`#curx .curc[data-c="${k}"]`);if(!e)return;if(e.classList.contains('main')){toast('זה המטבע הראשי של הקמפיין. כדי לסגור אותו, קבעו קודם מטבע אחר כראשי');return}e.classList.toggle('on')}
-function curMain(k){$$('#curx .curc').forEach(e=>{const m=e.dataset.c===k;e.classList.toggle('main',m);if(m)e.classList.add('on')});$('#curx [data-f=currency]').value=k}
+// a tap is saved at once (nothing else on the page is): people do not expect a "save" after ticking a currency
+async function curSave(msg){const curs=$$('#curx .curc.on:not(.main)').map(e=>e.dataset.c),currency=$('#curx [data-f=currency]').value;
+  try{const r=await api('/campaigns/'+C.id,{method:'PUT',body:{currency,settings:{curs}}});C.currency=r.currency;C.settings=r.settings;toast(msg||'נשמר ✓')}catch(e){toast(e.message||'השמירה נכשלה');curDraw()}}
+function curDraw(){const own=C.currency||'ILS',on=(C.settings||{}).curs||[];$$('#curx .curc').forEach(e=>{const k=e.dataset.c;e.classList.toggle('main',k===own);e.classList.toggle('on',k===own||on.includes(k))});$('#curx [data-f=currency]').value=own}
+function curTap(k){const e=$(`#curx .curc[data-c="${k}"]`);if(!e)return;if(e.classList.contains('main')){toast('זה המטבע הראשי של הקמפיין. כדי לסגור אותו, קבעו קודם מטבע אחר כראשי');return}
+  const on=e.classList.toggle('on'),nm=(CURL.find(c=>c.code===k)||{}).name||k;curSave(on?`נשמר ✓ התורמים יכולים לתרום גם ב${nm}`:`נשמר ✓ ${nm} נסגר לתורמים`)}
+function curMain(k){const e=$(`#curx .curc[data-c="${k}"]`);if(!e||e.classList.contains('main'))return;const nm=(CURL.find(c=>c.code===k)||{}).name||k;
+  if(!confirm(`לקבוע את ה${nm} כמטבע הראשי של הקמפיין? היעד והסיכום יוצגו ב${nm}.`))return;
+  $$('#curx .curc').forEach(x=>{const m=x.dataset.c===k;x.classList.toggle('main',m);if(m)x.classList.add('on')});$('#curx [data-f=currency]').value=k;curSave(`נשמר ✓ המטבע הראשי: ${nm}`)}
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)};
 // an Excel report: downloaded through fetch, so a report the plan does not include says so instead of opening an error page
 const canRep=()=>!U||!U.sub||(U.sub.donations&&U.sub.donors!==false);
