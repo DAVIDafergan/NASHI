@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he" dir="rtl">
 <head>
-<script>
+<script>const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
   (function (w, d, s, u) {
     if (w.oaiq) return;
     var q = function () { q.q.push(arguments); };
@@ -781,7 +781,7 @@ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 const thI=()=>{const i=document.getElementById('themeI');if(i)i.textContent=document.documentElement.dataset.theme==='dark'?'☀':'☾'};thI();
 document.getElementById('theme').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'':'dark';document.documentElement.dataset.theme=d;try{localStorage.setItem('gx_theme',d)}catch{}thI()};
 // the footer columns are plain columns on a wide screen and an accordion on a phone
-const fcols=()=>{const w=innerWidth>620;document.querySelectorAll('.fcol').forEach(d=>{d.open=w})};fcols();addEventListener('resize',fcols);fetch('/api/public/campaigns').then(r=>r.json()).then(l=>{const g=document.getElementById('cg');if(!l.length){document.getElementById('live').hidden=true;return}const f=n=>Math.round(n).toLocaleString('he-IL');const card=c=>{const cur=c.currency==='USD'?'$':'₪';const w=Math.min(100,c.pct);return `<a class="cgc${c.ended?' done':''}" href="/c/${c.slug}"><div class="im" style="${c.cover?`background-image:url('${c.cover.replace(/['"()\\]/g,'')}')`:''}">${c.demo?'<span>קמפיין לדוגמה</span>':''}${c.live?'<span class="lv">● באוויר</span>':''}${c.ended?'<span class="en">🏁 הסתיים</span>':''}</div><div class="bd"><h3>${esc(c.title)}</h3><div class="bar"><i style="width:${w}%"></i></div><div class="m"><span><b>${cur}${f(c.total)}</b> מתוך ${cur}${f(c.goal)}</span><span>${Math.round(c.pct)}%</span></div></div></a>`};
+const fcols=()=>{const w=innerWidth>620;document.querySelectorAll('.fcol').forEach(d=>{d.open=w})};fcols();addEventListener('resize',fcols);fetch('/api/public/campaigns').then(r=>r.json()).then(l=>{const g=document.getElementById('cg');if(!l.length){document.getElementById('live').hidden=true;return}const f=n=>Math.round(n).toLocaleString('he-IL');const card=c=>{const cur=curSym(c.currency);const w=Math.min(100,c.pct);return `<a class="cgc${c.ended?' done':''}" href="/c/${c.slug}"><div class="im" style="${c.cover?`background-image:url('${c.cover.replace(/['"()\\]/g,'')}')`:''}">${c.demo?'<span>קמפיין לדוגמה</span>':''}${c.live?'<span class="lv">● באוויר</span>':''}${c.ended?'<span class="en">🏁 הסתיים</span>':''}</div><div class="bd"><h3>${esc(c.title)}</h3><div class="bar"><i style="width:${w}%"></i></div><div class="m"><span><b>${cur}${f(c.total)}</b> מתוך ${cur}${f(c.goal)}</span><span>${Math.round(c.pct)}%</span></div></div></a>`};
 g.innerHTML=l.map(card).join('');
 /* phone strip: always opens on the newest campaign; free smooth sideways scrolling */
 (()=>{if(g.children.length<2)return;const rtl=()=>getComputedStyle(g).direction==='rtl';

@@ -108,9 +108,9 @@ footer{margin-top:40px;padding:26px 0 40px;font-size:13.5px;color:var(--mut);dis
  <main id="root"></main>
  <footer><span>GiveIL מופעלת על ידי DA פרויקטים</span><span><a href="/terms">תנאי שימוש</a> · <a href="/privacy">פרטיות</a> · <a href="/accessibility">נגישות</a></span></footer>
 </div>
-<script>
+<script>const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=n=>Math.round(+n||0).toLocaleString('en-US'),SYM={ILS:'₪',USD:'$',EUR:'€',GBP:'£'};
+const fmt=n=>Math.round(+n||0).toLocaleString('en-US'),SYM=new Proxy({},{get:(_,k)=>typeof k==='string'?curSym(k):undefined});
 const short=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(n%1e6?1:0).replace(/\.0$/,'')+' מיליון':fmt(n)};
 const CK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg>'.replace(/\.500/g,'.5');
 const safe=u=>/^https?:\/\//i.test(u||'')?u:'';

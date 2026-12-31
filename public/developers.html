@@ -69,7 +69,7 @@ main{min-width:0}pre{max-width:100%}
   <li><b>סוד חתימה</b> (מתחיל ב-<code>whsec_</code>) – לאימות שההודעות באמת מאיתנו.</li>
   <li>את רשימת הקמפיינים המחוברים, ולכל אחד <b>המזהה שלו במערכת שלכם</b> (<code>external_id</code>) אם תרצו – הוא יופיע בכל הודעה.</li>
 </ul>
-<p>כתובת הבסיס: <code>https://giveil.com/api/v1</code>. כל התאריכים ב-ISO 8601 ב-UTC (למשל <code>2026-12-30T17:20:11.000Z</code>). סכומים במספרים שלמים, במטבע של הקמפיין (<code>ILS</code>, <code>USD</code>, <code>EUR</code> או <code>GBP</code>).</p>
+<p>כתובת הבסיס: <code>https://giveil.com/api/v1</code>. כל התאריכים ב-ISO 8601 ב-UTC (למשל <code>2026-12-30T17:20:11.000Z</code>). סכומים במספרים שלמים, במטבע של הקמפיין (קוד ISO 4217, למשל <code>ILS</code>, <code>USD</code>, <code>EUR</code>, <code>CAD</code>).</p>
 <div class="box">קמפיין חדש שתחברו – כל מה שקורה בו מרגע החיבור מגיע ב-Webhooks ובפיד. התרומות שהיו בו <b>לפני</b> החיבור נקראות פעם אחת דרך <a href="#donations"><code>GET /campaigns/{id}/donations</code></a>.</div>
 
 <h2 id="links">קישור התרומה ופרמטרים שלכם</h2>
@@ -281,7 +281,7 @@ http_response_code(200);</code></pre>
   <span class="s">"test"</span>: false,
   <span class="s">"amount"</span>: 540,                   <span class="c">// מה שהתרומה שווה עכשיו (בהוראת קבע: סך כל החודשים)</span>
   <span class="s">"shown_amount"</span>: 540,             <span class="c">// מה שהיא מוסיפה לסכום שבדף (גדול מ-amount אחרי ביטול)</span>
-  <span class="s">"currency"</span>: "ILS",                <span class="c">// ILS | USD | EUR | GBP</span>
+  <span class="s">"currency"</span>: "ILS",                <span class="c">// קוד ISO 4217: ILS, USD, EUR, GBP, CAD…</span>
   <span class="s">"type"</span>: "recurring",             <span class="c">// one_time | installments | recurring</span>
   <span class="s">"installments"</span>: 1,               <span class="c">// מספר התשלומים בכרטיס (בתרומה בתשלומים)</span>
   <span class="s">"recurring"</span>: { … },              <span class="c">// בהוראת קבע בלבד – ראו למטה; אחרת null</span>

@@ -47,7 +47,7 @@ label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
 <body>
 <div class="w" id="app"><div class="empty" style="padding-top:80px">טוען…</div></div>
 <div class="toast" id="toast"></div>
-<script>
+<script>const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove('on'),2200)};
 const parts=location.pathname.split('/');const MODE=parts[1],ID=parts[2];let D,cur='₪';
@@ -66,7 +66,7 @@ async function join(){
   if(j.open)$('#jgo').onclick=async()=>{const b=$('#jgo');b.disabled=true;b.textContent='רגע…';const r=await fetch(`/api/d/${ID}/ambassador`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#jn').value,goal:$('#jg').value})}).then(x=>x.json()).catch(()=>({error:'שגיאה, נסו שוב'}));if(r.error){b.disabled=false;b.textContent='אני רוצה להיות שגריר/ה';return toast(r.error)}location.replace(r.area+'?new=1')}}
 async function load(){
   const r=await fetch('/api/amb/'+ID);if(!r.ok){$('#app').innerHTML='<div class="card join" style="margin-top:60px"><div class="emo">🤔</div><h1>האזור האישי לא נמצא</h1><p>ייתכן שהקישור שגוי. בקשו ממנהלי הקמפיין לשלוח אותו שוב.</p></div>';return}
-  D=await r.json();const c=D.campaign,t=D.team,m=D.me;cur=c.currency==='USD'?'$':'₪';document.title=`${t.name} · ${c.title}`;
+  D=await r.json();const c=D.campaign,t=D.team,m=D.me;cur=curSym(c.currency);document.title=`${t.name} · ${c.title}`;
   const pct=t.goal?Math.min(100,Math.round(m.raised/t.goal*100)):0;const isNew=location.search.includes('new=1');
   $('#app').innerHTML=`<div class="hero" style="${c.cover?`background-image:url('${esc(c.cover).replace(/[()]/g,'')}')`:''}"><div class="t"><small>האזור האישי של השגריר/ה</small><h1>${esc(c.title)}</h1></div></div>
   <div class="card me"><div><div class="hi">${isNew?'ברוכים הבאים 🙌':'שלום'}<b>${esc(t.name)}</b></div>

@@ -7,7 +7,7 @@ const cookieParser = require('cookie-parser');
 const { db, DATA_DIR } = require('./lib/db');
 const providers = require('./lib/providers');
 const REC = require('./lib/recurring')(providers); // standing orders at every provider, behind one shape
-const CURS = ['ILS', 'USD', 'EUR', 'GBP'], CSYM = c => ({ USD: '$', EUR: '€', GBP: '£' })[c] || '₪';
+const CUR = require('./lib/currency'), CURS = CUR.CODES, CSYM = CUR.sym;
 const bw = n => (/^[A-Za-z]/.test(String(n)) ? '-' : '') + n;
 // a provider whose order number is found later (Kesher: from the transaction): looked up once it is needed, then kept on the donation
 async function recEnsure(d) { try { if (!d || !d.monthly || d.status !== 'paid' || REC.of(d)) return d; const A = REC.A[d.provider]; if (!A || !A.findId) return d;
@@ -1420,7 +1420,7 @@ app.post('/api/campaigns', auth, (req, res) => {
   const b = req.body || {}; const title = String(b.title || 'קמפיין חדש').slice(0, 120);
   let slug = slugify(b.slug || title); while (db.prepare('SELECT 1 FROM campaigns WHERE slug=?').get(slug)) slug = slug + '-' + crypto.randomBytes(2).toString('hex');
   const end = b.end_at || new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 16);
-  const r = db.prepare('INSERT INTO campaigns(user_id,slug,title,subtitle,goal,multiplier,start_at,end_at,currency,settings) VALUES(?,?,?,?,?,?,?,?,?,?)').run(req.user.id, slug, title, String(b.subtitle || '').slice(0, 200), +b.goal || 100000, 1, b.start_at || new Date().toISOString().slice(0, 16), end, b.currency === 'USD' ? 'USD' : 'ILS', JSON.stringify({ showDonors: true, allowAnon: true, allowMonthly: true, installments: 12, minAmount: 10, presets: [100, 180, 360, 500, 1000, 1800], thanks: 'תודה רבה! התרומה שלך התקבלה.' }));
+  const r = db.prepare('INSERT INTO campaigns(user_id,slug,title,subtitle,goal,multiplier,start_at,end_at,currency,settings) VALUES(?,?,?,?,?,?,?,?,?,?)').run(req.user.id, slug, title, String(b.subtitle || '').slice(0, 200), +b.goal || 100000, 1, b.start_at || new Date().toISOString().slice(0, 16), end, CURS.includes(b.currency) ? b.currency : 'ILS', JSON.stringify({ showDonors: true, allowAnon: true, allowMonthly: true, installments: 12, minAmount: 10, presets: [100, 180, 360, 500, 1000, 1800], thanks: 'תודה רבה! התרומה שלך התקבלה.' }));
   const id = r.lastInsertRowid;
   ev(req, 'campaign.create', { cid: id, msg: title });
   [[180, 'ידיד'], [500, 'שותף'], [1000, 'תומך'], [1800, 'מייסד']].forEach(([a, n], i) => db.prepare('INSERT INTO levels(campaign_id,name,amount,pos) VALUES(?,?,?,?)').run(id, n, a, i));
@@ -1481,8 +1481,11 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
     }
   }
   // a currency the campaign's payment provider does not charge through GiveIL is refused here, before a donor meets it
-  if (b.currency !== undefined && b.currency !== c.currency && b.currency !== 'ILS') { const pt = (b.provider !== undefined ? (typeof b.provider === 'string' ? J(b.provider) : b.provider || {}) : PV_(c.provider)).type, Pp = providers[pt];
-    if (pt && pt !== 'test' && Pp && !curOf(Pp).includes(b.currency)) return bad(res, `${Pp.label} לא גובה ב-${b.currency} דרך GiveIL. אפשר: ${curOf(Pp).join(', ')}`); }
+  // (with PayPal beside the main provider, a currency PayPal takes is allowed: PayPal is then the way to pay in it)
+  if (b.currency !== undefined && !CURS.includes(b.currency)) return bad(res, 'מטבע לא מוכר');
+  if (b.currency !== undefined && b.currency !== c.currency && b.currency !== 'ILS') { const pv = b.provider !== undefined ? (typeof b.provider === 'string' ? J(b.provider) : b.provider || {}) : PV_(c.provider), pt = pv.type, Pp = providers[pt];
+    const pp = pt !== 'paypal' && extraCfg(pv, 'paypal') && (extraCfg(pv, 'paypal').clientId) && curOf(providers.paypal).includes(b.currency);
+    if (pt && pt !== 'test' && Pp && !curOf(Pp).includes(b.currency) && !pp) return bad(res, `${Pp.label} לא גובה ${CUR.NAME[b.currency] ? 'ב' + CUR.NAME[b.currency] : 'ב-' + b.currency} דרך GiveIL. אפשר: ${curOf(Pp).map(x => CUR.NAME[x] || x).join(', ')}${curOf(providers.paypal).includes(b.currency) ? '. אפשר להוסיף PayPal כאמצעי תשלום נוסף – PayPal גובה ב' + (CUR.NAME[b.currency] || b.currency) : ''}`); }
   const f = {
     title: String(b.title ?? c.title).slice(0, 120), subtitle: String(b.subtitle ?? c.subtitle).slice(0, 200), story: String(b.story ?? c.story).slice(0, 20000),
     goal: +(b.goal ?? c.goal) || 0, bonus_goal: +(b.bonus_goal ?? c.bonus_goal) || 0, currency: CURS.includes(b.currency ?? c.currency) ? (b.currency ?? c.currency) : 'ILS', multiplier: 1,
@@ -1760,7 +1763,8 @@ app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { actor
   if (d) { try { db.prepare('INSERT INTO donations_trash(donation_id,campaign_id,by_user,row) VALUES(?,?,?,?)').run(d.id, req.c.id, req.user.id, JSON.stringify(d)); } catch (e) { console.error('donation trash', e.message); } console.log('donation deleted', d.id, JSON.stringify({ campaign: req.c.id, status: d.status, amount: d.amount, monthly: d.monthly, months: d.installments, provider: d.provider, ref: d.ref || '', note: String(d.note || '').slice(0, 160), by: req.user.id })); }
   db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { actor(actorOf(req.user)); db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
-app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, manual: !!v.manual, wallets: v.wallets || [], direct: v.direct || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
+app.get('/api/currencies', (_, res) => res.json(CUR.LIST.map(([code, name]) => ({ code, name, sym: CUR.sym(code) }))));
+app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, currencies: curOf(v), manual: !!v.manual, wallets: v.wallets || [], direct: v.direct || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
 
 // ---------- superadmin ----------
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
@@ -3591,7 +3595,7 @@ app.get('/healthz', (req, res) => { try { db.prepare('SELECT 1').get(); res.set(
 try { db.exec("CREATE TABLE IF NOT EXISTS sys_msgs(id INTEGER PRIMARY KEY AUTOINCREMENT, org INTEGER DEFAULT 0, title TEXT NOT NULL, body TEXT DEFAULT '', link TEXT DEFAULT '', level TEXT DEFAULT 'info', by_name TEXT DEFAULT '', mailed INTEGER DEFAULT 0, created TEXT DEFAULT (datetime('now')))"); } catch { }
 try { db.exec("ALTER TABLE users ADD COLUMN bell_seen TEXT DEFAULT ''"); } catch { }
 const bellAt = s => { s = String(s || ''); if (!s) return ''; return s.includes('T') ? s : s.replace(' ', 'T') + 'Z'; };
-const bellCur = c => (c && c.currency === 'USD' ? '$' : c && c.currency === 'EUR' ? '€' : c && c.currency === 'GBP' ? '£' : '₪');
+const bellCur = c => CSYM(c && c.currency);
 const bellN = n => Math.round(+n || 0).toLocaleString('he-IL');
 const bellLink = l => { l = String(l || '').trim(); return /^#\/[\w\-/?=&.]*$/.test(l) || /^https:\/\/[^\s"'<>]{4,300}$/.test(l) ? l : ''; };
 function bellFor(u) {
