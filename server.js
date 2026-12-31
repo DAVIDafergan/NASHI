@@ -1920,6 +1920,10 @@ const PV = db.prepare("INSERT INTO pv(day,k,n) VALUES(date('now'),?,1) ON CONFLI
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|curl|wget|python|headless|lighthouse/i;
 const pageView = (req, k) => { if (!BOT.test(req.get('user-agent') || '')) try { PV.run(k); } catch { } };
 const BOOT = Date.now();
+// fonts are served from our own address (see lib/fonts.js): nothing on a page depends on an outside server that a content filter may block
+// the same for a stock photo a page shows: it is fetched once and served as /ximg/u/... (ownImg rewrites the address)
+function ownImg(s) { return String(s || '').split('https://images.unsplash.com/').join('/ximg/u/'); }
+{ const F = require('./lib/fonts')(app, DATA_DIR); setTimeout(() => F.warm(['family=Heebo:wght@400;500;600;700;800;900&display=swap', 'family=Rubik:wght@500;600;700;800;900&text=0123456789%2C.%E2%82%AA%24%E2%82%AC%C2%A3%25%2B-&display=swap']), 5000).unref(); }
 const BK_DIR = path.join(DATA_DIR, 'backups'); try { fs.mkdirSync(BK_DIR, { recursive: true }); } catch { }
 async function backupDb(kind) {
   const f = path.join(BK_DIR, `${kind}-${new Date().toISOString().slice(0, kind === 'daily' ? 10 : 13).replace(/[:T]/g, '-')}.db`);
@@ -1928,6 +1932,14 @@ async function backupDb(kind) {
   catch (e) { logEvent('backup.error', { level: 'error', msg: String(e.message).slice(0, 200) }); }
 }
 setTimeout(() => backupDb('hourly'), 60e3).unref(); setInterval(() => { backupDb('hourly'); backupDb('daily'); }, 30 * 60e3).unref();
+// The backups above sit on the same disk as the database. This hands the site's manager a fresh, complete copy to keep
+// somewhere else (a copy that survives the loss of the disk itself). Managers only; every download is written to the log.
+app.get('/api/admin/backup.db', auth, adm, async (req, res) => {
+  const f = path.join(BK_DIR, `download-${Date.now()}.db`), rm = () => { try { fs.unlinkSync(f); } catch { } };
+  try { await db.backup(f); ev(req, 'backup.download', { level: 'warn', msg: `${Math.round(fs.statSync(f).size / 1024)}KB` });
+    res.set('Cache-Control', 'no-store').download(f, `giveil-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.db`, rm); }
+  catch (e) { rm(); res.status(500).json({ error: 'הגיבוי נכשל: ' + String(e.message).slice(0, 120) }); }
+});
 let sizeCache = { at: 0 };
 function dirSize(d) { let n = 0, f = 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) { const r = dirSize(p); n += r.n; f += r.f; } else { n += fs.statSync(p).size; f++; } } } catch { } return { n, f }; }
 function sizes() { if (Date.now() - sizeCache.at < 10 * 60e3) return sizeCache; const fsz = f => { try { return fs.statSync(f).size; } catch { return 0; } }; const db0 = path.join(DATA_DIR, 'givex.db'); sizeCache = { at: Date.now(), db: fsz(db0) + fsz(db0 + '-wal'), uploads: dirSize(path.join(DATA_DIR, 'uploads')), priv: dirSize(privDir) }; return sizeCache; }
@@ -2051,7 +2063,7 @@ app.get('/api/c/:slug', (req, res, next) => {
   const key = req.params.slug + '|' + (req.query.team || ''); const hit = pubCache.get(key);
   if (hit && Date.now() - hit.t < 3000) { res.setHeader('Content-Type', 'application/json; charset=utf-8'); return res.send(hit.body); }
   const json = res.json.bind(res);
-  res.json = obj => { if (res.statusCode === 200 && obj && obj.campaign) { const body = JSON.stringify(obj); if (pubCache.size > 500) pubCache.clear(); pubCache.set(key, { t: Date.now(), body, cid: obj.campaign.id }); res.setHeader('Content-Type', 'application/json; charset=utf-8'); return res.send(body); } return json(obj); };
+  res.json = obj => { if (res.statusCode === 200 && obj && obj.campaign) { const body = ownImg(JSON.stringify(obj)); if (pubCache.size > 500) pubCache.clear(); pubCache.set(key, { t: Date.now(), body, cid: obj.campaign.id }); res.setHeader('Content-Type', 'application/json; charset=utf-8'); return res.send(body); } return json(obj); };
   next();
 });
 // who is raising the money: the registered name and number of the nonprofit, shown on every campaign page
@@ -2251,7 +2263,7 @@ app.get('/api/public/campaigns', (_, res) => {
   const byTotal = (a, b) => b.w - a.w || b.c.id - a.c.id;
   const real = rows.filter(x => !x.demo), demo = rows.filter(x => x.demo).slice(0, 1);
   const on = real.filter(x => !x.e).sort(byTotal).slice(0, 60), off = real.filter(x => x.e).sort(byTotal).slice(0, 12);
-  res.json([...on, ...off, ...demo].map(({ c, st }) => { const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
+  res.json([...on, ...off, ...demo].map(({ c, st }) => { const s = J(c.settings); return { slug: c.slug, title: c.title, subtitle: c.subtitle, cover: ownImg(c.cover || (s.media?.default?.desktop || [])[0] || ''), currency: c.currency, goal: c.goal, total: st.total, pct: st.pct, count: st.count, end_at: c.end_at, demo: !!s.demo, ended: isEnded(c), live: c.status === 'live' && !isEnded(c) }; }));
 });
 const HK_KICK = new Map();
 // Which payment methods a Nedarim institution has open (Nedarim's public GetMosad, the same call their payment page makes).
@@ -3930,7 +3942,7 @@ function guidePage(req, a) {
   return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${hx(title)} | GiveIL</title><meta name="description" content="${hx(desc)}"><link rel="canonical" href="${url}">
 <meta property="og:type" content="${a ? 'article' : 'website'}"><meta property="og:title" content="${hx(title)}"><meta property="og:description" content="${hx(desc)}"><meta property="og:url" content="${url}"><meta property="og:image" content="${b}/og.jpg"><meta property="og:locale" content="he_IL"><meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/icon.svg"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="icon" href="/icon.svg"><link href="/fonts/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 ${ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('')}
 <style>:root{--ink:#1c1917;--mut:#6b6762;--line:#e7e5e4;--p:#5b3df5}*{box-sizing:border-box}body{margin:0;font-family:Heebo,system-ui,sans-serif;color:var(--ink);background:#fafaf9;line-height:1.75;font-size:17px}a{color:var(--p)}
 header{background:#fff;border-bottom:1px solid var(--line)}header .w{display:flex;align-items:center;justify-content:space-between;height:64px}.logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:var(--ink);font-weight:800;font-size:20px}.logo img{width:30px}.logo b{color:#0038b8}

@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><title>האזור האישי שלי · GiveIL</title>
 <link rel="icon" href="/icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<link href="/fonts/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#1c1917;--paper:#f6f5f3;--card:#fff;--mut:#6b6762;--line:#e9e6e2;--soft:#f5f4f1;--p:#5b3df5;--ok:#0f9d6e;--wa:#25D366;--grad:linear-gradient(120deg,#7c5cff,#22d3ee 55%,#a3ff6f);--f:"Heebo",system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;overflow-x:hidden;background:var(--paper);color:var(--ink);font:16px/1.5 var(--f);-webkit-font-smoothing:antialiased}
@@ -47,7 +47,18 @@ label{display:block;font-size:13px;color:var(--mut);margin-top:10px}
 <body>
 <div class="w" id="app"><div class="empty" style="padding-top:80px">טוען…</div></div>
 <div class="toast" id="toast"></div>
-<script>const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
+<script>
+// An update of the site replaces the server for a few seconds. A request to our own server that lands in that gap
+// waits and tries again (up to 45 seconds) instead of failing in the donor's face. Reads are retried on any failure to
+// reach the server; a request that changes something only when the server answered that it is not up yet (502/503).
+(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const own=typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/';if(!own)return F(u,o);
+  const read=!o||!o.method||String(o.method).toUpperCase()==='GET',t0=Date.now();
+  for(let i=0;;i++){let r=null,err=null;try{r=await F(u,o)}catch(e){err=e}
+    const again=r?(r.status===502||(r.status===503&&!(r.headers.get('content-type')||'').includes('json'))):read;
+    if(!again||Date.now()-t0>45000||(o&&o.signal&&o.signal.aborted)){if(err)throw err;return r}
+    if(i===1){try{window.dispatchEvent(new Event('gx-wait'))}catch(e){}}
+    await new Promise(z=>setTimeout(z,Math.min(4000,700*(i+1))))}}})();
+const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
 const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e.t);e.t=setTimeout(()=>e.classList.remove('on'),2200)};
 const parts=location.pathname.split('/');const MODE=parts[1],ID=parts[2];let D,cur='₪';

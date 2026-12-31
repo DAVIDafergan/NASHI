@@ -6,7 +6,7 @@
 <title>פרופיל עמותה | GiveIL</title>
 <meta name="description" content="פרופיל עמותה ב-GiveIL: תחומי פעילות, היקף, מתנדבים, נתונים כספיים וקמפיינים פעילים.">
 <link rel="icon" href="/icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="/fonts/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#1c1917;--mut:#6b6762;--line:#e7e5e4;--bg:#f4f3f0;--p:#4f35e0;--pl:#ece8ff;--ok:#0f7f4b;--lime:#a3ff6f}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
@@ -108,7 +108,18 @@ footer{margin-top:40px;padding:26px 0 40px;font-size:13.5px;color:var(--mut);dis
  <main id="root"></main>
  <footer><span>GiveIL מופעלת על ידי DA פרויקטים</span><span><a href="/terms">תנאי שימוש</a> · <a href="/privacy">פרטיות</a> · <a href="/accessibility">נגישות</a></span></footer>
 </div>
-<script>const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
+<script>
+// An update of the site replaces the server for a few seconds. A request to our own server that lands in that gap
+// waits and tries again (up to 45 seconds) instead of failing in the donor's face. Reads are retried on any failure to
+// reach the server; a request that changes something only when the server answered that it is not up yet (502/503).
+(function(){const F=window.fetch.bind(window);window.fetch=async function(u,o){const own=typeof u==='string'&&u.charAt(0)==='/'&&u.charAt(1)!=='/';if(!own)return F(u,o);
+  const read=!o||!o.method||String(o.method).toUpperCase()==='GET',t0=Date.now();
+  for(let i=0;;i++){let r=null,err=null;try{r=await F(u,o)}catch(e){err=e}
+    const again=r?(r.status===502||(r.status===503&&!(r.headers.get('content-type')||'').includes('json'))):read;
+    if(!again||Date.now()-t0>45000||(o&&o.signal&&o.signal.aborted)){if(err)throw err;return r}
+    if(i===1){try{window.dispatchEvent(new Event('gx-wait'))}catch(e){}}
+    await new Promise(z=>setTimeout(z,Math.min(4000,700*(i+1))))}}})();
+const curSym=c=>{c=String(c||'ILS').toUpperCase();const k={ILS:'₪',USD:'$',EUR:'€',GBP:'£'}[c];if(k)return k;try{return new Intl.NumberFormat('en',{style:'currency',currency:c,currencyDisplay:'symbol'}).formatToParts(1).find(p=>p.type==='currency').value}catch{return c}};
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Math.round(+n||0).toLocaleString('en-US'),SYM=new Proxy({},{get:(_,k)=>typeof k==='string'?curSym(k):undefined});
 const short=n=>{n=+n||0;return n>=1e6?(n/1e6).toFixed(n%1e6?1:0).replace(/\.0$/,'')+' מיליון':fmt(n)};
