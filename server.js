@@ -487,7 +487,7 @@ function payMethods(c) {
     out.push({ k, direct: !!((P.direct || []).includes(k) || (P.directFor && P.directFor(k, p))) });
   }
   // an extra provider beside the main one: its method is added when the main one does not already show it
-  for (const t of EXTRA_TYPES) { const x = extraCfg(p, t); if (x && (t !== 'paypal' || x.clientId) && !out.some(o => o.k === t)) out.push({ k: t, direct: true, via: t }); }
+  for (const t of EXTRA_TYPES) { const x = extraCfg(p, t), X = providers[t]; if (x && (t !== 'paypal' || x.clientId) && !out.some(o => o.k === t)) out.push({ k: t, direct: true, via: t, monthly: !X.noMonthly && (!X.monthlyOk || !!X.monthlyOk(x)) }); }
   return out;
 }
 
@@ -2058,7 +2058,8 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (!isTest(c) && type === 'test') return bad(res, 'התרומות בקמפיין זה סגורות');
   const P = providers[type]; if (!P) return bad(res, 'ספק סליקה לא מוגדר');
   if (!isTest(c) && !curOf(P).includes(c.currency || 'ILS')) return bad(res, (curOf(P).length === 1 ? `${P.label} גובה בשקלים בלבד` : `${P.label} לא גובה במטבע הזה`) + ' – פנו לעמותה');
-  if (via && ((b.monthly || (level && level.monthly)) && P.noMonthly)) return bad(res, `ב-${P.label} התרומה היא חד-פעמית. להוראת קבע בחרו כרטיס אשראי`);
+  const viaNoMonthly = via && (P.noMonthly || (P.monthlyOk && !P.monthlyOk(cfg)));
+  if (viaNoMonthly && (b.monthly || (level && level.monthly))) return bad(res, `ב-${P.label} התרומה היא חד-פעמית. להוראת קבע בחרו כרטיס אשראי`);
   if (via && P.noInstallments && (+b.installments || 1) > 1) return bad(res, `ב-${P.label} התרומה היא בתשלום אחד`);
   // a provider that takes Israeli mobiles only (Grow): a number from abroad is told so before the payment page
   if (P.phoneIL && !/^05\d{8}$/.test(phone.replace(/^\+972/, '0'))) return bad(res, phone.startsWith('+') && !phone.startsWith('+972') ? 'בתשלום כאן צריך מספר נייד ישראלי (05…). מספר מחו"ל לא מתקבל אצל חברת הסליקה של הקמפיין' : 'נא להזין מספר נייד ישראלי (05…)');
@@ -2069,7 +2070,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (level && level.monthly) { inst = Math.max(1, +level.months || 12); finalAmount = level.amount * inst; isMonthly = true; }
   else if (isMonthly) { inst = Math.min(Math.max(1, +b.months || 12), 120); finalAmount = amount * inst; }
   if (finalAmount > 20000000) return bad(res, 'סכום גבוה מדי');
-  if (isMonthly && monthlyOff(c)) return bad(res, 'הוראת קבע עדיין לא נתמכת בספק הסליקה של הקמפיין – אפשר לתרום חד-פעמי או בתשלומים');
+  if (isMonthly && (via ? viaNoMonthly : monthlyOff(c))) return bad(res, 'הוראת קבע עדיין לא נתמכת בספק הסליקה של הקמפיין – אפשר לתרום חד-פעמי או בתשלומים');
   // Bit, PayBox and the phone wallets take one payment (every provider's documentation says so); standing orders and instalments go by card
   if (method !== 'card' && method !== 'paypal' && (isMonthly || inst > 1)) return bad(res, 'בביט ובארנקים דיגיטליים התרומה היא בתשלום אחד. להוראת קבע או לתשלומים בחרו כרטיס אשראי.');
   const resumed = b.resume ? db.prepare("SELECT id FROM donations WHERE token=? AND campaign_id=? AND (status IN ('pending','failed') OR (status='paid' AND note LIKE ?))").get(String(b.resume), c.id, RECHARGE_LIKE) : null;
@@ -2301,7 +2302,8 @@ app.get('/pay/return/:token', (req, res) => { const d = db.prepare('SELECT d.*, 
   res.redirect(`/c/${d.slug}?thanks=${d.token}${bit && req.query.r === 'fail' && d.status !== 'paid' ? '&pay=fail' : ''}`); });
 // ---------- generic hosted-page processors (lib/gateways.js) ----------
 async function gwSettle(d, c, input, raw = '') {
-  const cfg = PV_(c.provider); const P = providers[cfg.type]; if (!P?.gateway || P !== providers[d.provider] || d.status === 'paid') return d.status === 'paid';
+  // the settings of the provider the donation went through: the main one, or PayPal beside it (a monthly PayPal gift is checked here too)
+  const cfg = cfgFor(c, d.provider); const P = providers[cfg.type]; if (!(P?.gateway || (cfg.type === 'paypal' && d.monthly)) || !P.verify || cfg.type !== d.provider || d.status === 'paid') return d.status === 'paid';
   const r = await P.verify({ cfg, donation: d, input, rawQuery: raw });
   // which parameters came back and what was decided – names and outcome only, never the donor's details
   if (cfg.type === 'kesher') console.log('kesher settle', JSON.stringify({ did: d.id, keys: Object.keys(input || {}), state: r.state, verified: !!r.verified, amount: r.amount, note: String(r.note || '').slice(0, 160) }));
@@ -2721,7 +2723,7 @@ const hkFirstAmt = (d, mm) => !mm.hkFirst ? 0 : mm.hkFirstAmt !== undefined ? +m
 app.get('/api/campaigns/:id/donations/:did/keva', auth, own, async (req, res) => {
   const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404);
   const R = REC.of(await recEnsure(d)); if (!R) return bad(res, d.provider === 'nedarim' ? 'זו לא הוראת קבע של נדרים פלוס' : 'לתרומה הזו אין הוראת קבע אצל ספק הסליקה');
-  const cfg = PV_(req.c.provider); if (cfg.type !== R.key || !R.ready(cfg)) return bad(res, 'צריך ' + R.need);
+  const cfg = cfgFor(req.c, R.key); if (cfg.type !== R.key || !R.ready(cfg)) return bad(res, 'צריך ' + R.need);
   if (!R.caps.read) return bad(res, `${R.he} לא מאפשרת לקרוא את ההוראה דרך הממשק שלה`);
   try { const i = await R.info({ cfg, id: R.id, d, m: R.m }); const mm = R.m, first = hkFirstAmt(d, mm), months1 = Math.max(1, +d.installments || 1), perOld = (mm.kevaEdits || []).length ? +mm.kevaEdits[mm.kevaEdits.length - 1].to.per : Math.round((+d.amount || 0) / months1);
     if (i.left === undefined || (i.charged === undefined && i.success === undefined)) return bad(res, `${R.he} לא מחזירה כמה חיובים נעשו ונשארו, ולכן אי אפשר לשנות מכאן. אפשר לשנות את ההוראה במערכת של ${R.he}`);
@@ -2755,7 +2757,7 @@ const kevaRoute = async (req, res) => {
   const act = ['cancel', 'freeze', 'resume', 'edit'].includes(req.body && req.body.action) ? req.body.action : ''; if (!act) return bad(res, 'פעולה לא מוכרת');
   // the provider behind this standing order, and what its API can do (lib/recurring.js)
   const R = REC.of(req.nedInfo ? d : await recEnsure(d)); if (!R) return bad(res, d.provider === 'nedarim' ? 'זו לא הוראת קבע של נדרים פלוס' : 'לתרומה הזו אין הוראת קבע אצל ספק הסליקה', 422);
-  const cfg = PV_(req.c.provider); if (cfg.type !== R.key) return bad(res, 'הקמפיין עבר לספק סליקה אחר, ולכן אי אפשר לנהל מכאן את ההוראה הזו', 422);
+  const cfg = cfgFor(req.c, R.key); if (cfg.type !== R.key) return bad(res, 'הקמפיין עבר לספק סליקה אחר, ולכן אי אפשר לנהל מכאן את ההוראה הזו', 422);
   if (!R.ready(cfg)) return bad(res, (R.key === 'nedarim' ? 'כדי לבטל או להקפיא מכאן צריך ' : 'כדי לנהל את הוראת הקבע מכאן צריך ') + R.need, 422);
   const W = R.key === 'nedarim' ? 'נדרים' : R.he, mm = J(d.meta || '{}'), off = mm.kevaOff || null, kid = R.id;
   const no = what => bad(res, `${R.he} לא מאפשרת ${what} דרך הממשק שלה. אפשר לעשות את זה במערכת של ${R.he}${R.caps.cancel && act !== 'cancel' ? ', או לבטל את ההוראה מכאן' : ''}`, 422);
@@ -2838,8 +2840,14 @@ async function kevaDo(c, did, body, user, nedInfo) { const out = { s: 200, j: nu
   await kevaRoute({ c, params: { did }, body: body || {}, user, nedInfo }, res); return out; }
 // ---- the daily check against Nedarim: a standing order cancelled, frozen, switched back on or given a new monthly sum
 // directly at Nedarim is followed here (history, reports, totals, and the API's messages). One order every few seconds.
-async function kevaSync(c, { pause = 4000 } = {}) {
-  const cfg = PV_(c.provider), A = REC.A[cfg.type]; if (!A || !A.caps.read) return { skipped: 'provider cannot be read' }; if (!A.ready(cfg)) return { skipped: 'no api key' };
+async function kevaSync(c, o = {}) {
+  // the main provider, and PayPal beside it when it has monthly gifts there
+  const main = await kevaSync1(c, PV_(c.provider).type, o), extra = {};
+  for (const t of EXTRA_TYPES) if (REC.A[t] && extraCfg(PV_(c.provider), t) && db.prepare("SELECT 1 FROM donations WHERE campaign_id=? AND provider=? AND monthly=1 AND status='paid' LIMIT 1").get(c.id, t)) extra[t] = await kevaSync1(c, t, o);
+  return Object.keys(extra).length ? { ...main, extra } : main;
+}
+async function kevaSync1(c, type, { pause = 4000 } = {}) {
+  const cfg = cfgFor(c, type), A = REC.A[cfg.type]; if (!A || !A.caps.read) return { skipped: 'provider cannot be read' }; if (!A.ready(cfg)) return { skipped: 'no api key' };
   if (A.findId) for (const d of db.prepare("SELECT * FROM donations WHERE campaign_id=? AND provider=? AND monthly=1 AND status='paid' ORDER BY id").all(c.id, cfg.type).filter(d => !REC.of(d)).slice(0, 200)) { await recEnsure(d); await new Promise(z => setTimeout(z, Math.min(pause, 1000))); }
   const W = A.key === 'nedarim' ? 'נדרים' : A.he, rows = db.prepare("SELECT * FROM donations WHERE campaign_id=? AND provider=? AND monthly=1 AND status='paid' ORDER BY id").all(c.id, cfg.type).filter(d => REC.of(d));
   const who = { name: `שינוי ישיר ב${bw(W)} (בדיקה יומית)`, id: null }, out = { checked: 0, changed: [], flagged: [], errors: 0 };
@@ -3112,10 +3120,25 @@ app.all('/pay/meshulam/webhook', (req, res) => {
   if (amt && Math.abs(amt - d.amount) > 1 && !(d.installments > 1 && Math.abs(amt * d.installments - d.amount) <= d.installments)) return log(`⚠ סכום לא תואם (משולם: ${amt}, בקשה: ${d.amount}) – לא נספר`);
   markPaid(d.id, { ref: r.ref, meta: { ...r.meta, verified: 1 } });
 });
+// a monthly PayPal gift: the donor approved the subscription at PayPal and comes back here. It is counted when PayPal
+// reports the first payment; until then the thank-you page waits, and the check runs again a few times (then every 10 minutes for 3 days)
+const PP_SUB_T = new Map();
+function ppSubCheck(d, tries = 0) { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id); if (!c) return Promise.resolve(false);
+  return gwSettle(d, c, {}).catch(e => { console.log('paypal sub check', d.id, e.message); return false; }).then(ok => {
+    const nd = db.prepare('SELECT status FROM donations WHERE id=?').get(d.id); if (!ok && nd && nd.status === 'pending' && tries < 4 && !PP_SUB_T.has(d.id)) {
+      PP_SUB_T.set(d.id, setTimeout(() => { PP_SUB_T.delete(d.id); ppSubCheck(db.prepare('SELECT * FROM donations WHERE id=?').get(d.id), tries + 1); }, [20e3, 60e3, 180e3, 600e3][tries]).unref()); }
+    return ok; }); }
+app.get('/pay/paypal/sub/:token', async (req, res) => {
+  const d = db.prepare('SELECT d.*, c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE d.token=?').get(req.params.token); if (!d) return res.redirect('/');
+  if (d.provider === 'paypal' && d.monthly && d.status === 'pending') {
+    const sid = String(req.query.subscription_id || ''); if (!d.ref && /^I-[A-Z0-9]+$/i.test(sid)) db.prepare("UPDATE donations SET ref=? WHERE id=? AND ref=''").run(sid, d.id);
+    await ppSubCheck(db.prepare('SELECT * FROM donations WHERE id=?').get(d.id)); }
+  res.redirect(`/c/${d.slug}?thanks=${d.token}`); });
+setInterval(() => { for (const d of db.prepare("SELECT * FROM donations WHERE provider='paypal' AND monthly=1 AND status='pending' AND ref LIKE 'I-%' AND created > datetime('now','-3 days') ORDER BY id LIMIT 100").all()) if (!PP_SUB_T.has(d.id)) ppSubCheck(d, 9); }, 10 * 60e3).unref();
 app.post('/pay/paypal/capture', async (req, res) => {
   const { token, orderId } = req.body || {}; const d = db.prepare('SELECT * FROM donations WHERE token=?').get(token); if (!d) return bad(res, 'not found', 404);
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
-  if (d.provider !== 'paypal') return bad(res, 'not found', 404);
+  if (d.provider !== 'paypal' || (d.monthly && d.installments > 1)) return bad(res, 'not found', 404);
   // the PayPal settings of this campaign: its main provider, or PayPal added beside another one
   try { const r = await providers.paypal.capture({ cfg: cfgFor(c, 'paypal'), orderId }); if (!r.paid) return bad(res, 'התשלום לא הושלם');
     const cu = (((((r.meta || {}).purchase_units || [])[0] || {}).payments || {}).captures || [])[0]?.custom_id; if (cu && String(cu) !== String(d.id)) return bad(res, 'התשלום שייך לתרומה אחרת', 409);
