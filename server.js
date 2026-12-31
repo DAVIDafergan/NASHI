@@ -583,13 +583,21 @@ const PAY_CURS = ['ILS', 'USD', 'EUR'];
 let FX = null;
 const fxNow = () => { if (!FX) { try { const k = getKV('fx'); if (k && k.r) FX = k; } catch { } } return FX; };
 // how much of `to` one unit of `from` is; null when no rate is known (then that currency is not offered)
-const fxRate = (from, to) => { from = from || 'ILS'; to = to || 'ILS'; if (from === to) return 1; const f = fxNow(), r = f && { ...f.r, ILS: 1 }; if (!r || !(r[from] > 0) || !(r[to] > 0)) return null; return r[from] / r[to]; };
+const fxRate = (from, to) => { from = from || 'ILS'; to = to || 'ILS'; if (from === to) return 1; const f = fxNow(), r = f && Date.now() - Date.parse(f.at) < 5 * 864e5 && { ...f.r, ILS: 1 }; if (!r || !(r[from] > 0) || !(r[to] > 0)) return null; return r[from] / r[to]; };
+// Two official sources, in this order: the Bank of Israel (not reachable from every server abroad), then the European
+// Central Bank's daily reference rates (it quotes the shekel and the dollar against the euro).
+const fxOk = r => r && r.USD > 0.5 && r.USD < 20 && r.EUR > 0.5 && r.EUR < 20;
+const FX_SRC = [
+  ['boi', async () => { const j = await (await fetch(process.env.FX_URL || 'https://boi.org.il/PublicApi/GetExchangeRates?asXml=false', { signal: AbortSignal.timeout(8000) })).json(); const r = {};
+    for (const x of (j && j.exchangeRates) || []) if (PAY_CURS.includes(x.key)) r[x.key] = +x.currentExchangeRate / (+x.unit || 1); return r; }],
+  ['ecb', async () => { const x = await (await fetch(process.env.FX_URL2 || 'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml', { signal: AbortSignal.timeout(8000) })).text();
+    const q = k => +((x.match(new RegExp(`currency=['"]${k}['"] rate=['"]([0-9.]+)['"]`)) || [])[1]) || 0, ils = q('ILS'), usd = q('USD'); return ils && usd ? { EUR: ils, USD: ils / usd } : {}; }]
+];
 async function fxLoad() {
-  try { const j = await (await fetch(process.env.FX_URL || 'https://boi.org.il/PublicApi/GetExchangeRates?asXml=false', { signal: AbortSignal.timeout(10000) })).json(); const r = {};
-    for (const x of (j && j.exchangeRates) || []) { const v = +x.currentExchangeRate / (+x.unit || 1); if (PAY_CURS.includes(x.key) && v > 0.5 && v < 20) r[x.key] = Math.round(v * 10000) / 10000; }
-    if (r.USD && r.EUR) { FX = { at: new Date().toISOString(), r }; setKV('fx', FX); } }
-  catch (e) { console.error('fx', e.message); } }
-setTimeout(fxLoad, 3000); { const t = setInterval(fxLoad, 6 * 3600 * 1000); if (t.unref) t.unref(); }
+  for (const [src, get] of FX_SRC) { try { const r = await get(); if (fxOk(r)) { FX = { at: new Date().toISOString(), src, r: { USD: Math.round(r.USD * 10000) / 10000, EUR: Math.round(r.EUR * 10000) / 10000 } }; setKV('fx', FX); return true; } console.error('fx', src, 'no rates'); } catch (e) { console.error('fx', src, e.message); } }
+  return false; }
+// at start, every six hours, and every ten minutes for as long as there is no rate from the last day
+setTimeout(fxLoad, 3000); { const t = setInterval(() => { const f = fxNow(), age = f ? Date.now() - Date.parse(f.at) : Infinity; if (age > 6 * 3600e3 || !f) fxLoad(); }, 10 * 60e3); if (t.unref) t.unref(); }
 // what a donor can pay in: the campaign's own currency first, then the ones it opened, when its provider takes them and a rate is known
 const payCurs = c => { const base = c.currency || 'ILS', can = isTest(c) ? PAY_CURS : curOf(provOf(c).P); return [base, ...[...new Set(J(c.settings).curs || [])].filter(x => PAY_CURS.includes(x) && x !== base && can.includes(x) && fxRate(x, base))]; };
 const bigCap = () => Math.max(0, +pricing().bigCap || 0);
@@ -1793,7 +1801,7 @@ app.delete('/api/campaigns/:id/donations/:did', auth, own, (req, res) => { actor
   if (d) { try { db.prepare('INSERT INTO donations_trash(donation_id,campaign_id,by_user,row) VALUES(?,?,?,?)').run(d.id, req.c.id, req.user.id, JSON.stringify(d)); } catch (e) { console.error('donation trash', e.message); } console.log('donation deleted', d.id, JSON.stringify({ campaign: req.c.id, status: d.status, amount: d.amount, monthly: d.monthly, months: d.installments, provider: d.provider, ref: d.ref || '', note: String(d.note || '').slice(0, 160), by: req.user.id })); }
   db.prepare('DELETE FROM donations WHERE id=? AND campaign_id=?').run(req.params.did, req.c.id); if (d) emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/clear-test', auth, own, (req, res) => { actor(actorOf(req.user)); db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id); emit(req.c.id, 'refresh', { stats: stats(req.c, true), teams: teamStats(req.c, true) }); res.json({ ok: true }); });
-app.get('/api/currencies', (_, res) => res.json(CUR.LIST.map(([code, name]) => ({ code, name, sym: CUR.sym(code) }))));
+app.get('/api/currencies', (_, res) => res.json(CUR.LIST.map(([code, name]) => ({ code, name, sym: CUR.sym(code), rate: fxRate(code, 'ILS') }))));
 app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(([k]) => !NO_MANUAL.includes(k)).map(([k, v]) => ({ type: k, label: v.label, fields: v.fields, currencies: curOf(v), manual: !!v.manual, wallets: v.wallets || [], direct: v.direct || [], noMonthly: !!v.noMonthly, noInst: !!v.noInstallments, ilsOnly: !!v.ilsOnly, monthlyNeeds: !!v.monthlyOk, unverified: ['tranzila', 'morning'].includes(k) }))));
 
 // ---------- superadmin ----------
