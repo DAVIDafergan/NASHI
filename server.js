@@ -7,6 +7,7 @@ const cookieParser = require('cookie-parser');
 const { db, DATA_DIR } = require('./lib/db');
 const providers = require('./lib/providers');
 const REC = require('./lib/recurring')(providers); // standing orders at every provider, behind one shape
+const CURS = ['ILS', 'USD', 'EUR', 'GBP'], CSYM = c => ({ USD: '$', EUR: '€', GBP: '£' })[c] || '₪';
 const bw = n => (/^[A-Za-z]/.test(String(n)) ? '-' : '') + n;
 // a provider whose order number is found later (Kesher: from the transaction): looked up once it is needed, then kept on the donation
 async function recEnsure(d) { try { if (!d || !d.monthly || d.status !== 'paid' || REC.of(d)) return d; const A = REC.A[d.provider]; if (!A || !A.findId) return d;
@@ -66,12 +67,21 @@ const decS = v => { if (typeof v !== 'string' || !v.startsWith(ENC)) return v; c
 const SECRET_KEYS = new Set(['apiPassword', 'apiKey', 'secretKey', 'secret', 'password', 'key', 'passp', 'token', 'sellerId', 'apiSecret', 'pw', ...Object.values(providers).flatMap(p => p.fields || []).filter(f => f.secret).map(f => f.k)]);
 const MASK = '••••';
 const isMasked = v => typeof v === 'string' && v.startsWith(MASK);
+// a secret field, also of an extra provider kept beside the main one ("paypal.secret")
+const isSec = k => SECRET_KEYS.has(k) || SECRET_KEYS.has(String(k).split('.').pop());
 // read: decrypted provider config (used everywhere the server talks to a processor)
-const PV_ = s => { const o = J(s); for (const k of Object.keys(o)) if (SECRET_KEYS.has(k)) o[k] = decS(o[k]); return o; };
+const PV_ = s => { const o = J(s); for (const k of Object.keys(o)) if (isSec(k)) o[k] = decS(o[k]); return o; };
 // write: encrypt secret fields
-const provEnc = o => { const r = { ...(o || {}) }; for (const k of Object.keys(r)) if (SECRET_KEYS.has(k) && r[k] && !String(r[k]).startsWith(ENC)) r[k] = encS(r[k]); return JSON.stringify(r); };
+const provEnc = o => { const r = { ...(o || {}) }; for (const k of Object.keys(r)) if (isSec(k) && r[k] && !String(r[k]).startsWith(ENC)) r[k] = encS(r[k]); return JSON.stringify(r); };
+// a provider added beside the main one (PayPal for donors abroad): its fields are kept as "<type>.<field>" in the
+// campaign's provider settings, and it handles only the methods the main provider does not offer
+const EXTRA_TYPES = ['paypal'];
+const extraCfg = (p, type) => { if (!EXTRA_TYPES.includes(type) || !p || p.type === type || String(p[type + '.on']) !== 'true') return null;
+  const o = { type }; for (const k of Object.keys(p)) if (k.startsWith(type + '.') && k !== type + '.on') o[k.slice(type.length + 1)] = p[k]; return o; };
+// the settings of the provider a donation was made with: the main one, or an extra one beside it
+const cfgFor = (c, type) => { const p = PV_(c && c.provider); return !type || p.type === type ? p : extraCfg(p, type) || p; };
 // out: mask secrets for the browser
-const provMask = o => { const r = { ...(o || {}) }; for (const k of Object.keys(r)) if (SECRET_KEYS.has(k) && r[k]) { const s = String(r[k]); r[k] = MASK + (s.length > 6 ? s.slice(-4) : ''); } return r; };
+const provMask = o => { const r = { ...(o || {}) }; for (const k of Object.keys(r)) if (isSec(k) && r[k]) { const s = String(r[k]); r[k] = MASK + (s.length > 6 ? s.slice(-4) : ''); } return r; };
 try { const up = db.prepare('UPDATE campaigns SET provider=? WHERE id=?'); let n = 0; for (const r of db.prepare("SELECT id, provider FROM campaigns WHERE provider IS NOT NULL AND provider!='' AND provider!='{}'").all()) { const o = J(r.provider); if (Object.keys(o).some(k => SECRET_KEYS.has(k) && o[k] && !String(o[k]).startsWith(ENC))) { up.run(provEnc(o), r.id); n++; } } if (n) console.log('encrypted processor secrets in', n, 'campaigns'); } catch (e) { console.error('secret migration', e.message); }
 const slugify = s => { const t = String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); return t.length >= 2 ? t : 'p-' + crypto.randomBytes(2).toString('hex'); };
 const base = req => (process.env.RAILWAY_ENVIRONMENT || process.env.BASE_URL || process.env.PUBLIC_URL) ? CANON : `${req.protocol}://${req.get('host')}`;
@@ -130,7 +140,7 @@ const actorOf = u => u ? String(u.name || 'מנהל').trim() + (u.role === 'admi
 const donLog = (d, text, who, kind = 'info') => { try { db.prepare('INSERT INTO donation_log(donation_id,campaign_id,who,kind,text) VALUES(?,?,?,?,?)').run(d.id, d.campaign_id, who || null, kind, String(text).slice(0, 1000)); } catch (e) { console.error('donation log', e.message); } };
 // once: the history that can be told from what each donation already holds, for donations from before the log existed
 try { if (!db.prepare("SELECT 1 FROM kv WHERE k='donlog_past'").get()) { const ins = db.prepare("INSERT INTO donation_log(donation_id,campaign_id,at,who,kind,text) VALUES(?,?,?,?,'past',?)"), nm = {}, uName = e => e ? (nm[e] ??= (db.prepare('SELECT name FROM users WHERE email=?').get(e) || {}).name || 'מנהל') : null, ts = v => v ? String(v).replace('T', ' ').slice(0, 19) : null;
-  const cur = d => d.currency === 'USD' ? '$' : '₪', money = (d, v) => cur(d) + (+v || 0).toLocaleString('en-US');
+  const cur = d => CSYM(d.currency), money = (d, v) => cur(d) + (+v || 0).toLocaleString('en-US');
   db.transaction(() => { for (const d of db.prepare("SELECT * FROM donations WHERE id NOT IN (SELECT donation_id FROM donation_log)").all()) { const m = J(d.meta), ev = [];
     ev.push([d.created, null, (d.provider === 'manual' ? 'התרומה נוספה ידנית בניהול: ' : d.provider === 'import' ? 'התרומה יובאה מקובץ: ' : 'התורם התחיל תרומה בדף: ') + money(d, (m.kevaOff || {}).prevAmount || d.amount)]);
     if (d.paid_at && (d.status === 'paid' || m.kevaOff)) ev.push([m.manualAt ? ts(m.manualAt) : d.paid_at, m.manualBy ? uName(m.manualBy) : null, m.manualBy ? 'סומנה כשולמה ידנית בניהול' : 'שולמה']);
@@ -315,7 +325,7 @@ async function ownerNotify(c, d) {
   const to = cnTo(c, cfg); if (!to.length) return;
   const now = Date.now(), log = (cnSent.get(c.id) || []).filter(t => now - t < 3600e3); const CAP = 30;
   if (!mile && log.length >= CAP) return; log.push(now); cnSent.set(c.id, log);
-  const cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '', e = mail.esc;
+  const cs = CSYM(c.currency), money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '', e = mail.esc;
   const subject = mile ? (mile === 1 ? `הגעתם ליעד! ${c.title}` : `חצי מהיעד מאחוריכם: ${c.title}`) : `${why.includes('donor') ? 'תורם חדש' : why.includes('big') ? 'תרומה גדולה' : why.includes('monthly') ? 'הוראת קבע חדשה' : 'תרומה חדשה'}: ${money(d.amount)} מ${d.name || 'תורם'}`;
   const rows = [['תורם', d.name || 'ללא שם'], ['סכום', money(d.amount) + (d.monthly ? ' בהוראת קבע' : '')], d.phone ? ['טלפון', d.phone] : null, d.email ? ['מייל', d.email] : null, d.dedication ? ['הקדשה', [d.ded_kind, d.dedication].filter(Boolean).join(' ')] : null, ['נאסף עד עכשיו', `${money(st.total)}${goal ? ` מתוך ${money(goal)} (${st.pct}%)` : ''}`]].filter(Boolean);
   const html = mail.layout(mile ? (mile === 1 ? 'הגעתם ליעד' : 'חצי מהיעד מאחוריכם') : 'תרומה חדשה נכנסה', `<p style="margin:0 0 12px">${e(c.title)}</p><table style="border-collapse:collapse;width:100%">${rows.map(([a, b]) => `<tr><td style="padding:7px 0;color:#78716c;width:120px">${e(a)}</td><td style="padding:7px 0;font-weight:bold">${e(b)}</td></tr>`).join('')}</table>${log.length === CAP ? '<p style="margin:14px 0 0;color:#78716c">נכנסות הרבה תרומות עכשיו, אז עצרנו את המיילים לשעה הקרובה. הכול מופיע בסקירת הקמפיין.</p>' : ''}<p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/donations">לכל התרומות</a></p>`, `קיבלתם את העדכון כי הפעלתם עדכונים במייל בהגדרות החשבון. <a href="${B}/app#/account?t=upd">לשינוי</a>`);
@@ -329,7 +339,7 @@ async function ownerDaily() {
     const cfg = orgNotify(r.org); if (!cfg.daily) continue; const B = process.env.BASE_URL || '', rows = []; let sum = 0, n = 0;
     for (const c of db.prepare("SELECT * FROM campaigns WHERE user_id=? AND status='live'").all(r.org)) {
       const t = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid' AND paid_at >= datetime('now','-24 hours')").get(c.id); if (!t.n) continue;
-      const st = stats(c, false), cs = c.currency === 'USD' ? '$' : '₪', money = v => cs + Math.round(+v || 0).toLocaleString('en-US'); sum += t.s; n += t.n;
+      const st = stats(c, false), cs = CSYM(c.currency), money = v => cs + Math.round(+v || 0).toLocaleString('en-US'); sum += t.s; n += t.n;
       rows.push(`<tr><td style="padding:10px 0;border-top:1px solid #e7e5e4"><b>${mail.esc(c.title)}</b><br><span style="color:#78716c">${money(t.s)} ב-${t.n} תרומות היום · נאסף עד עכשיו ${money(st.total)}${+c.goal ? ` מתוך ${money(c.goal)} (${st.pct}%)` : ''}</span></td><td style="padding:10px 0;border-top:1px solid #e7e5e4;text-align:left"><a href="${B}/app#/c/${c.id}/overview">לסקירה</a></td></tr>`);
     }
     if (!rows.length) continue; const o = db.prepare('SELECT email FROM users WHERE id=?').get(r.org) || {};
@@ -460,7 +470,9 @@ const isEnded = c => { if (c.status === 'ended') return true; if (c.status !== '
 const provOf = c => { const p = PV_(c.provider); const type = isTest(c) ? 'test' : (p.type || 'test'); return { p, type, P: providers[type] }; };
 const monthlyOff = c => { if (isTest(c)) return false; const { p, P } = provOf(c); return !P || !!P.noMonthly || (P.monthlyOk ? !P.monthlyOk(p) : false); };
 const instOff = c => !isTest(c) && !!provOf(c).P?.noInstallments;
-const currencyOff = c => !isTest(c) && !!provOf(c).P?.ilsOnly && (c.currency || 'ILS') !== 'ILS';
+// the currencies a provider charges through GiveIL (what its adapter sends): ILS and USD unless it says otherwise
+const curOf = P => (P && P.ilsOnly) ? ['ILS'] : (P && P.currencies) || ['ILS', 'USD'];
+const currencyOff = c => !isTest(c) && !curOf(provOf(c).P).includes(c.currency || 'ILS');
 function payMethods(c) {
   // the buttons follow the connected payment account even before launch, so the page looks as it will live
   // (in test mode a Bit gift is simulated like any other)
@@ -474,6 +486,8 @@ function payMethods(c) {
     const P = providers[mainType] || {};
     out.push({ k, direct: !!((P.direct || []).includes(k) || (P.directFor && P.directFor(k, p))) });
   }
+  // an extra provider beside the main one: its method is added when the main one does not already show it
+  for (const t of EXTRA_TYPES) { const x = extraCfg(p, t); if (x && (t !== 'paypal' || x.clientId) && !out.some(o => o.k === t)) out.push({ k: t, direct: true, via: t }); }
   return out;
 }
 
@@ -1405,9 +1419,12 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
       if (mail.enabled()) { const u = db.prepare('SELECT email,org_name,org,org_number FROM users WHERE id=?').get(c.user_id) || {}; mail.send({ to: process.env.ADMIN_EMAIL || contract.OPERATOR.email, subject: `סליקה לאישור – ${(J(c.settings).org || {}).name || u.org_name || u.org || ''}`, html: mail.layout('פרטי סליקה ממתינים לאישור', `<p><b>${mail.esc((J(c.settings).org || {}).name || u.org_name || u.org || '')}</b> (ע"ר ${mail.esc((J(c.settings).org || {}).number || u.org_number || '—')})${(J(c.settings).org || {}).name ? ' · דרך סוכנות הגיוס ' + mail.esc(u.org || '') : ''} · ${mail.esc(u.email || '')}<br>קמפיין: ${mail.esc(c.title)}<br>${mail.esc(provSummary(next))}</p><p>ודאו שחשבון הסליקה רשום על שם העמותה (שם המוטב בדף התשלום / אישור מהספק), ואשרו בניהול-על ← סליקות לאישור.</p>`) }).catch(() => { }); }
     }
   }
+  // a currency the campaign's payment provider does not charge through GiveIL is refused here, before a donor meets it
+  if (b.currency !== undefined && b.currency !== c.currency && b.currency !== 'ILS') { const pt = (b.provider !== undefined ? (typeof b.provider === 'string' ? J(b.provider) : b.provider || {}) : PV_(c.provider)).type, Pp = providers[pt];
+    if (pt && pt !== 'test' && Pp && !curOf(Pp).includes(b.currency)) return bad(res, `${Pp.label} לא גובה ב-${b.currency} דרך GiveIL. אפשר: ${curOf(Pp).join(', ')}`); }
   const f = {
     title: String(b.title ?? c.title).slice(0, 120), subtitle: String(b.subtitle ?? c.subtitle).slice(0, 200), story: String(b.story ?? c.story).slice(0, 20000),
-    goal: +(b.goal ?? c.goal) || 0, bonus_goal: +(b.bonus_goal ?? c.bonus_goal) || 0, currency: (b.currency ?? c.currency) === 'USD' ? 'USD' : 'ILS', multiplier: 1,
+    goal: +(b.goal ?? c.goal) || 0, bonus_goal: +(b.bonus_goal ?? c.bonus_goal) || 0, currency: CURS.includes(b.currency ?? c.currency) ? (b.currency ?? c.currency) : 'ILS', multiplier: 1,
     start_at: b.start_at ?? c.start_at, end_at: b.end_at ?? c.end_at, cover: safeUrl(b.cover ?? c.cover), logo: safeUrl(b.logo ?? c.logo), video: safeUrl(b.video ?? c.video),
     color: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : c.color, lang: b.lang === 'en' ? 'en' : 'he',
     settings: JSON.stringify({ ...J(c.settings), ...(b.settings || {}) }), provider: b.provider ? provEnc({ ...PV_(c.provider), ...b.provider }) : c.provider
@@ -2033,12 +2050,18 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
     if (qty > free - held) return bad(res, free - held <= 0 ? 'היחידות האחרונות שמורות כרגע לתורמים שבאמצע תשלום. נסו שוב בעוד כמה דקות.' : free - held === 1 ? 'נותרה יחידה אחת בלבד ברמה הזו' : `נותרו ${free - held} יחידות בלבד ברמה הזו`);
   }
   if (level && !level.monthly && amount < level.amount) return bad(res, `הסכום ברמה הזו הוא לפחות ₪${level.amount}`);
-  if (currencyOff(c)) return bad(res, 'ספק הסליקה של הקמפיין גובה בשקלים בלבד – פנו לעמותה');
   const team = b.team_id ? db.prepare('SELECT id FROM teams WHERE id=? AND campaign_id=?').get(b.team_id, c.id) : null;
-  const prov = PV_(c.provider); const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay', 'paypal', 'transfer'].includes(b.method) ? b.method : 'card';
+  const method = ['card', 'bit', 'paybox', 'applepay', 'googlepay', 'paypal', 'transfer'].includes(b.method) ? b.method : 'card';
+  // a method the main provider does not offer goes to the extra provider beside it (PayPal)
+  const via = !isTest(c) && (payMethods(c).find(m => m.k === method) || {}).via, prov = via ? extraCfg(PV_(c.provider), via) : PV_(c.provider);
   const type = isTest(c) ? 'test' : (prov.type || 'test'); const cfg = prov;
   if (!isTest(c) && type === 'test') return bad(res, 'התרומות בקמפיין זה סגורות');
   const P = providers[type]; if (!P) return bad(res, 'ספק סליקה לא מוגדר');
+  if (!isTest(c) && !curOf(P).includes(c.currency || 'ILS')) return bad(res, (curOf(P).length === 1 ? `${P.label} גובה בשקלים בלבד` : `${P.label} לא גובה במטבע הזה`) + ' – פנו לעמותה');
+  if (via && ((b.monthly || (level && level.monthly)) && P.noMonthly)) return bad(res, `ב-${P.label} התרומה היא חד-פעמית. להוראת קבע בחרו כרטיס אשראי`);
+  if (via && P.noInstallments && (+b.installments || 1) > 1) return bad(res, `ב-${P.label} התרומה היא בתשלום אחד`);
+  // a provider that takes Israeli mobiles only (Grow): a number from abroad is told so before the payment page
+  if (P.phoneIL && !/^05\d{8}$/.test(phone.replace(/^\+972/, '0'))) return bad(res, phone.startsWith('+') && !phone.startsWith('+972') ? 'בתשלום כאן צריך מספר נייד ישראלי (05…). מספר מחו"ל לא מתקבל אצל חברת הסליקה של הקמפיין' : 'נא להזין מספר נייד ישראלי (05…)');
   let inst = instOff(c) ? 1 : Math.min(Math.max(1, +b.installments || 1), (s.installments === undefined || s.installments === '' ? 12 : +s.installments) || 1);
   // monthly quick button: the donor pledges amount × months; the processor charges `amount` every month for `months` months
   let finalAmount = amount, isMonthly = !!(b.monthly || (level && level.monthly)) && s.allowMonthly !== false;
@@ -2183,7 +2206,7 @@ try { db.exec("CREATE UNIQUE INDEX IF NOT EXISTS t_key ON teams(key) WHERE key!=
 const SITE = () => CANON;
 const teamKey = t => { if (t.key) return t.key; const k = crypto.randomBytes(12).toString('base64url'); db.prepare('UPDATE teams SET key=? WHERE id=?').run(k, t.id); t.key = k; return k; };
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
-const nis = (n, c) => (c?.currency === 'USD' ? '$' : '₪') + Math.round(+n || 0).toLocaleString('he-IL');
+const nis = (n, c) => (CSYM(c?.currency)) + Math.round(+n || 0).toLocaleString('he-IL');
 const WA_T = {
   thanks: '{name}, תודה רבה! 💙\nתרומתך בסך {amount} ל{campaign} התקבלה.\n\nרוצים לעזור לנו להגיע ליעד? הצטרפו למערך השגרירים – בלחיצה אחת מקבלים קישור אישי, וכל תרומה דרכו נזקפת לזכותכם:\n{join}',
   welcome: 'ברוכים הבאים למערך השגרירים של {campaign} 🙌\n\nזה הקישור האישי שלכם – כל מי שתורם דרכו נספר לזכותכם:\n{link}\n\nבדף שלכם רואים את היעד, כמה גייסתם ומי תרם דרככם.',
@@ -2722,7 +2745,7 @@ const kevaRoute = async (req, res) => {
     actor(actorOf(req.user));
     const mmL = J(d.meta || '{}'), who = String(req.user.name || 'מנהל').slice(0, 40), day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' });
     mmL.kevaLinked = { at: new Date().toISOString(), by: who, kevaId: kid }; delete mmL.kevaOff;
-    const rest = String(d.note || '').replace(KEVA_MISS_RE, '').trim(), cur = req.c.currency === 'USD' ? '$' : '₪';
+    const rest = String(d.note || '').replace(KEVA_MISS_RE, '').trim(), cur = CSYM(req.c.currency);
     const note = `🔗 חוברה להוראת קבע #${kid} בנדרים ב-${day} (${who}): ${cur}${(+i.amount || 0).toLocaleString('he-IL')} לחודש${i.next ? ', החיוב הבא ' + i.next : ''}.` + (rest ? ' · ' + rest : '');
     db.prepare('UPDATE donations SET ref=?, meta=?, note=? WHERE id=?').run('HK' + kid, JSON.stringify(mmL), note.slice(0, 600), d.id);
     KEVA_CACHE.delete(req.c.id);
@@ -2746,7 +2769,7 @@ const kevaRoute = async (req, res) => {
   const pend = e => { logEvent('donation.keva', { cid: req.c.id, msg: `${R.he}: ${act} הוראת קבע #${d.id} ממתין לאישור מנהל אצל ${R.he}`, meta: { did: d.id, act } }); return bad(res, e.message + '. ההוראה לא השתנתה עדיין; כשהפעולה תאושר היא תיקלט כאן בבדיקה הלילית', 202); };
   if (!info) info = { status: off && off.act === 'freeze' ? 2 : 1 }; // a provider that cannot be read: what is known here, and nothing more
   if (info.status === 3 && act !== 'cancel') return bad(res, `ההוראה כבר נמחקה ב${bw(W)}. אפשר לסמן אותה כמבוטלת`);
-  const cur0 = req.c.currency === 'USD' ? '$' : '₪';
+  const cur0 = CSYM(req.c.currency);
   if (act === 'edit') {
     // the monthly sum, the charges left and the next charge date; the donation is then counted as what was charged + what is left
     // what is not sent stays as Nedarim has it (an outside system may change only one thing)
@@ -2780,7 +2803,7 @@ const kevaRoute = async (req, res) => {
   let r = { ok: true };
   if (!req.nedInfo && !(act === 'cancel' && info.status === 3)) { try { r = await R.act({ cfg, id: kid, d, m: mm, act: act === 'cancel' ? 'delete' : act }); } catch (e) { if (e.pending) return pend(e); return bad(res, `${W} לא ביצעו את הפעולה: ` + e.message.replace(/^[^:]{1,20}:\s*/, ''), 502); } }
   actor(actorOf(req.user));
-  const cur = req.c.currency === 'USD' ? '$' : '₪', day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40), at = new Date().toISOString();
+  const cur = CSYM(req.c.currency), day = new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), who = String(req.user.name || 'מנהל').slice(0, 40), at = new Date().toISOString();
   const months0 = Math.max(1, +d.installments || 1), per = Math.round((+d.amount || 0) / months0);
   let out = { ok: true, status: d.status, amount: d.amount };
   if (act === 'freeze') { mm.kevaOff = { act: 'freeze', at, by: who };
@@ -3092,7 +3115,11 @@ app.all('/pay/meshulam/webhook', (req, res) => {
 app.post('/pay/paypal/capture', async (req, res) => {
   const { token, orderId } = req.body || {}; const d = db.prepare('SELECT * FROM donations WHERE token=?').get(token); if (!d) return bad(res, 'not found', 404);
   const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(d.campaign_id);
-  try { const r = await providers.paypal.capture({ cfg: PV_(c.provider), orderId }); if (!r.paid) return bad(res, 'התשלום לא הושלם'); markPaid(d.id, { ref: r.ref, meta: { orderId, captured: r.ref }, amount: r.amount ? Math.round(r.amount) : undefined }); res.json({ ok: true }); } catch (e) { bad(res, e.message, 502); }
+  if (d.provider !== 'paypal') return bad(res, 'not found', 404);
+  // the PayPal settings of this campaign: its main provider, or PayPal added beside another one
+  try { const r = await providers.paypal.capture({ cfg: cfgFor(c, 'paypal'), orderId }); if (!r.paid) return bad(res, 'התשלום לא הושלם');
+    const cu = (((((r.meta || {}).purchase_units || [])[0] || {}).payments || {}).captures || [])[0]?.custom_id; if (cu && String(cu) !== String(d.id)) return bad(res, 'התשלום שייך לתרומה אחרת', 409);
+    markPaid(d.id, { ref: r.ref, meta: { orderId, captured: r.ref }, amount: r.amount ? Math.round(r.amount) : undefined }); res.json({ ok: true }); } catch (e) { bad(res, e.message, 502); }
 });
 app.post('/pay/iframe-done/:token', (req, res) => { // Nedarim Plus iframe reports success via postMessage; server trusts callback, this only acknowledges
   const d = db.prepare('SELECT status FROM donations WHERE token=?').get(req.params.token); res.json({ status: d?.status || 'unknown' });
@@ -3139,7 +3166,7 @@ function emailTpl(c, kind) {
 function renderMail(c, kind, r, baseUrl, footer = '') {
   const t = emailTpl(c, kind); const f = x => fill(x || '', r, c, baseUrl);
   // a standing order: the thank-you says so in plain words (per month, months, the next charge), whatever the template says
-  if (kind === 'thanks' && r && r.monthly) { const months = Math.max(1, +r.installments || 1), per = Math.round((+r.amount || 0) / months), cur = c.currency === 'USD' ? '$' : '₪', first = !!J(r.meta || '{}').hkFirst;
+  if (kind === 'thanks' && r && r.monthly) { const months = Math.max(1, +r.installments || 1), per = Math.round((+r.amount || 0) / months), cur = CSYM(c.currency), first = !!J(r.meta || '{}').hkFirst;
     const hk = [`🔁 הוראת קבע: ${cur}${per.toLocaleString('he-IL')} לחודש × ${months} חודשים${months > 1 ? ` (סה"כ ${cur}${(per * months).toLocaleString('he-IL')})` : ''}`, ...(first ? ['✓ החודש הראשון חויב היום', ...(months > 1 ? [`📅 החיוב הבא: ${hkNextDate(r.created)}`] : [])] : []), '🧾 על כל חיוב חודשי תישלח קבלה מנדרים פלוס'].join('\n');
     // the default text: the order replaces the one-sum line and the receipt line; a text of the campaign's own: the order is added at the end
     const b0 = String(t.body || ''), b1 = b0.replace(/\n\nסכום התרומה: ₪\{amount\}\nהקבלה תישלח על ידי העמותה דרך מערכת הסליקה\./, '\n\n' + hk);

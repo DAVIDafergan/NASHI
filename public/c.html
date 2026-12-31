@@ -594,7 +594,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 /* sums keep the Rubik digits */
 .big,#raised,#cur,#goal,.amt,.la,.lv b,#sRaised2,#tRaised,#mAmt,.dz-cust input,.dz-sel small b,#dzMonSum b,#donorsList .a,.a,.s b,.ai,.at{font-family:"Rubik","Heebo",system-ui,sans-serif}
 .thxhk{margin:14px auto 0;max-width:420px;text-align:start;background:rgba(37,99,235,.07);border:1px solid rgba(37,99,235,.25);border-radius:14px;padding:12px 14px;display:grid;gap:4px;font-size:14.5px;line-height:1.5}.thxhk b{font-size:15.5px}.thxhk small{opacity:.7;font-size:12.5px}
-</style>
+.phw{display:flex;gap:6px;align-items:stretch}.phw select{flex:0 0 auto;width:auto;max-width:9.5em;padding-inline:6px}.phw input{flex:1;min-width:0}</style>
 <style>
 /* ---- the living book: a Torah scroll the donors write together ---- */
 @property --lbA{syntax:'<angle>';initial-value:0deg;inherits:false}
@@ -824,7 +824,7 @@ html.emb #embOff:not([hidden]){display:block;text-align:center;color:var(--mut);
     <div class="sum"><span data-i="amount">סכום התרומה</span><div><b id="mAmt"></b> <button onclick="go0()" data-i="change">שינוי</button></div></div>
     <div class="f">
       <label><span><span data-i="fullName">שם מלא</span><i>*</i></span><input id="fName" autocomplete="name" data-ip="namePh" placeholder="כפי שיופיע ברשימת התורמים"></label>
-      <div class="row"><label><span data-i="phone">טלפון</span><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr"></label><label><span data-i="email">אימייל</span><input id="fEmail" type="email" autocomplete="email" dir="ltr"></label></div>
+      <div class="row"><label><span data-i="phone">טלפון</span><span class="phw" dir="ltr"><select id="fCc" aria-label="קידומת מדינה"></select><input id="fPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr"></span></label><label><span data-i="email">אימייל</span><input id="fEmail" type="email" autocomplete="email" dir="ltr"></label></div>
       <label id="idWrap" hidden><span data-i="idNum">תעודת זהות (לקבלה)</span><input id="fId" inputmode="numeric" maxlength="9" dir="ltr" autocomplete="off"></label>
       <div id="torBuy" class="torBuy" hidden></div>
       <label><span data-i="dedication">הקדשה / ברכה (לא חובה)</span><input id="fDed" maxlength="300" data-ip="dedPh" placeholder="לעילוי נשמת… / לרפואת… / בהצלחה!"></label>
@@ -875,7 +875,7 @@ function embInit(qs){const HE=(document.documentElement.lang||'he').slice(0,2)==
 /* payment that opens on the clearing company's own page: a new tab, and this form waits for the confirmation */
 async function embWait(token){if(!token)return;for(let i=0;i<240;i++){await new Promise(r=>setTimeout(r,2500));const d=await fetch('/api/d/'+token).then(r=>r.json()).catch(()=>({}));if(d.status==='paid')return showThanks(token);if(d.status==='failed')return}}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SYM={ILS:'₪',USD:'$'};const fmt=n=>Math.round(n).toLocaleString('he-IL');
+const SYM={ILS:'₪',USD:'$',EUR:'€',GBP:'£'};const fmt=n=>Math.round(n).toLocaleString('he-IL');
 const parts=location.pathname.split('/').filter(Boolean);const slug=parts[1],teamSlug=parts[2]||'';
 let D=null,sel=0,selLevel=null,offset=60,cur='₪';
 const I18N={
@@ -1348,7 +1348,7 @@ try{linkParams()}catch{}
 $('#pay').onclick=async()=>{const b=$('#pay');b.disabled=true;$('#err').textContent='';
   {const l=tLevel();if(l&&l.kind==='portion'&&!(($('#fPar')||{}).value||'')){$('#err').textContent='נא לבחור פרשה';fieldErr('פרשה');b.disabled=false;const s=$('#fPar');if(s)s.focus();return}}
 
-const how=(document.querySelector('input[name=how]:checked')||{}).value||'once';const fee=dzFeeAmt();const body={params:linkParams(),resume:RESUME||undefined,method:payMethod,amount:sel+fee,fee:fee||undefined,level_id:selLevel,name:$('#fName').value,phone:$('#fPhone').value,id_number:$('#fId').value,email:$('#fEmail').value,dedication:$('#fDed').value,qty:TQ,parasha:($('#fPar')||{}).value||undefined,ded_kind:DEDK||undefined,tname:(tLevel()||{}).kind==='letter'&&TNAME&&(TOR()||{}).book?TNAME:undefined,team_id:$('#fTeam').value||null,installments:how==='split'?($('#fInst').value||1):1,monthly:how==='monthly',months:how==='monthly'?(+$('#fMonths').value||12):undefined,anonymous:$('#fAnon').checked,mkt:$('#fMkt').checked};
+const how=(document.querySelector('input[name=how]:checked')||{}).value||'once';const fee=dzFeeAmt();const body={params:linkParams(),resume:RESUME||undefined,method:payMethod,amount:sel+fee,fee:fee||undefined,level_id:selLevel,name:$('#fName').value,phone:phoneVal(),id_number:$('#fId').value,email:$('#fEmail').value,dedication:$('#fDed').value,qty:TQ,parasha:($('#fPar')||{}).value||undefined,ded_kind:DEDK||undefined,tname:(tLevel()||{}).kind==='letter'&&TNAME&&(TOR()||{}).book?TNAME:undefined,team_id:$('#fTeam').value||null,installments:how==='split'?($('#fInst').value||1):1,monthly:how==='monthly',months:how==='monthly'?(+$('#fMonths').value||12):undefined,anonymous:$('#fAnon').checked,mkt:$('#fMkt').checked};
   try{localStorage.setItem('gx_u',JSON.stringify({name:body.name,phone:body.phone,email:body.email}))}catch{}
   try{const r=await fetchRetry(`/api/c/${slug}/donate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},()=>{$('#err').textContent=T('retrying')});$('#err').textContent='';const j=await r.json();if(!r.ok){$('#err').textContent=j.error||'שגיאה';fieldErr(j.error||'');return}lbRemember(j.donationId);startPay(j)}catch{$('#err').textContent=T('netErr')}finally{b.disabled=false}};
 let payMethod='card';document.addEventListener('change',e=>{if(e.target&&e.target.name==='how')try{renderPM()}catch{}});
@@ -1456,6 +1456,15 @@ async function showThanks(token){const d=await fetch('/api/d/'+token).then(r=>r.
   $('#thxAmbGo').onclick=async()=>{const b=$('#thxAmbGo');b.disabled=true;try{const r=await fetch('/api/d/'+token+'/ambassador',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(x=>x.json());if(r.error)throw new Error(r.error);const L=location.origin+r.link;$('#ambLink').textContent=L;$('#ambWa').href=`https://wa.me/?text=${encodeURIComponent(T('ambMsg',{t:cs.title,u:L}))}`;$('#ambArea').href=r.area;$('#thxAmb').hidden=true;$('#thxAmbOk').hidden=false;$('#thxWa').hidden=true}catch(e){b.disabled=false;alert(e.message)}}}
 load();
 </script>
-<script>if(!/[?&]embed=1/.test(location.search)){const s=document.createElement("script");s.src="/a11y.js?v=5";s.defer=true;document.head.appendChild(s)}else document.documentElement.classList.add("embed")</script>
+<script>if(!/[?&]embed=1/.test(location.search)){const s=document.createElement("script");s.src="/a11y.js?v=5";s.defer=true;document.head.appendChild(s)}else document.documentElement.classList.add("embed")
+// a donor abroad picks the country code; the number is sent as +<code><number>. Israel stays as it was (a local number).
+const CCS=[['972','🇮🇱 +972'],['1','🇺🇸 +1'],['44','🇬🇧 +44'],['33','🇫🇷 +33'],['32','🇧🇪 +32'],['41','🇨🇭 +41'],['49','🇩🇪 +49'],['31','🇳🇱 +31'],['39','🇮🇹 +39'],['34','🇪🇸 +34'],['43','🇦🇹 +43'],['7','🇷🇺 +7'],['380','🇺🇦 +380'],['61','🇦🇺 +61'],['27','🇿🇦 +27'],['54','🇦🇷 +54'],['55','🇧🇷 +55'],['52','🇲🇽 +52'],['507','🇵🇦 +507'],['971','🇦🇪 +971'],['','🌐 אחר (+…)']];
+function ccInit(){const e=document.getElementById('fCc');if(!e||e.options.length)return;e.innerHTML=CCS.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+  e.onchange=()=>{const i=document.getElementById('fPhone');if(i)i.placeholder=e.value===''?'+…':e.value==='972'?'050-0000000':''}}
+function phoneVal(){const cc=(document.getElementById('fCc')||{}).value,v=String((document.getElementById('fPhone')||{}).value||'').trim();
+  if(!v||cc==='972'||cc===undefined||/^\+/.test(v)||cc==='')return cc===''&&v&&!/^\+/.test(v)?'+'+v.replace(/\D/g,''):v;
+  return '+'+cc+v.replace(/\D/g,'').replace(/^0+/,'')}
+document.addEventListener('DOMContentLoaded',ccInit);setTimeout(ccInit,0);
+</script>
 </body>
 </html>
