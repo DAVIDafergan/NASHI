@@ -1787,8 +1787,10 @@ app.patch('/api/admin/users/:id', auth, adm, (req, res) => {
 // login. Old sessions end, so he signs in again with the same mail and password and lands in his own space.
 app.post('/api/admin/users/:id/coordinator', auth, adm, (req, res) => {
   const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id); if (!u || u.parent_id || u.manager_id || u.role === 'admin') return bad(res, 'not found', 404);
-  if (u.acct === 'agency') return res.json({ ok: true, already: true, coordinator: u.id });
-  const hasOrg = String(u.org_number || '').replace(/\D/g, '').length >= 8 || !!db.prepare('SELECT 1 FROM campaigns WHERE user_id=?').get(u.id);
+  // an agency account that also carries a nonprofit of its own (number, name, verified) is split the same way; one without is already right
+  const ownNo = String(u.org_number || '').replace(/\D/g, '').length >= 8;
+  if (u.acct === 'agency' && !ownNo) return res.json({ ok: true, already: true, coordinator: u.id });
+  const hasOrg = ownNo || !!db.prepare('SELECT 1 FROM campaigns WHERE user_id=?').get(u.id);
   if (!hasOrg) { db.prepare("UPDATE users SET acct='agency' WHERE id=?").run(u.id); ev(req, 'admin.coordinator', { msg: u.email + ' · רכז גיוס', meta: { target: u.id } }); return res.json({ ok: true, coordinator: u.id, org: null }); }
   let nid; db.transaction(() => {
     db.prepare("UPDATE users SET email=NULL, pass=NULL, tv=COALESCE(tv,0)+1, acct='org', name=COALESCE(NULLIF(org_name,''),NULLIF(org,''),name) WHERE id=?").run(u.id);
@@ -1961,8 +1963,11 @@ app.get('/api/admin/donations', auth, adm, (req, res) => {
   res.json(db.prepare(`SELECT d.id,d.campaign_id,d.name,d.amount,d.status,d.test,d.phone,d.email,d.ref,d.provider,d.created,d.paid_at,d.monthly,d.installments,d.anonymous,d.meta,c.title,c.slug FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE ${w.join(' AND ')} ORDER BY d.id DESC LIMIT ?`).all(...p, Math.min(300, +Q.limit || 100)).map(d => ({ ...d, error: J(d.meta).error || '', meta: undefined })));
 });
 app.get('/api/admin/users/:id', auth, adm, (req, res) => {
-  const u = db.prepare('SELECT id,email,name,phone,org,org_name,org_number,acct,org_verified,org_status,role,role_title,address,city,website,created,email_verified,plan_until,blocked,block_note,last_seen,last_ip,logins,price_campaign,price_monthly FROM users WHERE id=?').get(req.params.id); if (!u) return bad(res, 'not found', 404);
-  res.json({ user: u, base: pricing(), team: db.prepare('SELECT id,name,phone,role_title,last_seen,' + 'em' + 'ail FROM users WHERE parent_id=? ORDER BY id').all(u.id), campaigns: db.prepare("SELECT c.id,c.title,c.slug,c.status,c.paid,c.goal,c.currency,c.settings,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c WHERE c.user_id=? ORDER BY c.id DESC").all(u.id).map(c => ({ ...c, big: isBig(c), quote: bigQuote(c) ? bigQuote(c).price : null, asked: !!J(c.settings).quoteAsked, settings: undefined })), payments: db.prepare('SELECT id,kind,amount,status,created FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(u.id), contracts: db.prepare('SELECT id,status,created,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 5').all(u.id), events: evRows('WHERE e.user_id=?', [u.id], 60) });
+  const u = db.prepare('SELECT id,email,name,phone,org,org_name,org_number,acct,org_verified,org_status,role,role_title,address,city,website,created,email_verified,plan_until,blocked,block_note,last_seen,last_ip,logins,price_campaign,price_monthly,manager_id FROM users WHERE id=?').get(req.params.id); if (!u) return bad(res, 'not found', 404);
+  // a coordinator and the nonprofits he runs, both ways
+  const manager = u.manager_id ? db.prepare('SELECT id,name,phone,email FROM users WHERE id=?').get(u.manager_id) : null;
+  const managed = db.prepare("SELECT u.id,u.org_name,u.org,u.org_number,u.org_verified,(SELECT COUNT(*) FROM campaigns c WHERE c.user_id=u.id) campaigns,(SELECT COUNT(*) FROM campaigns c WHERE c.user_id=u.id AND c.status='live') live,(SELECT COALESCE(SUM(d.amount),0) FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=u.id AND d.status='paid' AND d.test=0) raised FROM users u WHERE u.manager_id=? ORDER BY u.id").all(u.id);
+  res.json({ user: u, manager, managed, base: pricing(), team: db.prepare('SELECT id,name,phone,role_title,last_seen,' + 'em' + 'ail FROM users WHERE parent_id=? ORDER BY id').all(u.id), campaigns: db.prepare("SELECT c.id,c.title,c.slug,c.status,c.paid,c.goal,c.currency,c.settings,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c WHERE c.user_id=? ORDER BY c.id DESC").all(u.id).map(c => ({ ...c, big: isBig(c), quote: bigQuote(c) ? bigQuote(c).price : null, asked: !!J(c.settings).quoteAsked, settings: undefined })), payments: db.prepare('SELECT id,kind,amount,status,created FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(u.id), contracts: db.prepare('SELECT id,status,created,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 5').all(u.id), events: evRows('WHERE e.user_id=?', [u.id], 60) });
 });
 app.post('/api/admin/users/:id/block', auth, adm, (req, res) => {
   const id = +req.params.id; if (id === req.user.id) return bad(res, 'אי אפשר להשעות את עצמכם');
@@ -1983,10 +1988,12 @@ app.post('/api/admin/campaigns/:id/pause', auth, adm, (req, res) => {
 });
 app.post('/api/admin/users/:id/impersonate', auth, adm, (req, res) => {
   if (req.user.imp) return bad(res, 'כבר במצב צפייה כמשתמש');
-  const u = db.prepare('SELECT id,email,role,blocked FROM users WHERE id=?').get(req.params.id); if (!u) return bad(res, 'not found', 404); if (u.role === 'admin') return bad(res, 'לא נכנסים כמנהל אחר');
-  ev(req, 'admin.impersonate', { level: 'warn', msg: u.email, meta: { target: u.id } });
-  const s = verify(req.cookies.sid); res.cookie('sid_adm', req.cookies.sid, { httpOnly: true, sameSite: 'lax', maxAge: 4 * 36e5, secure: !!process.env.RAILWAY_ENVIRONMENT });
-  setSid(res, u.id, { imp: req.user.id, exp: Date.now() + 4 * 36e5 }); res.json({ ok: true });
+  const u = db.prepare('SELECT id,email,role,blocked,manager_id,org_name,org FROM users WHERE id=?').get(req.params.id); if (!u) return bad(res, 'not found', 404); if (u.role === 'admin') return bad(res, 'לא נכנסים כמנהל אחר');
+  // a nonprofit run by a coordinator: in as the coordinator, already inside that nonprofit
+  const m = u.manager_id ? db.prepare('SELECT id,email FROM users WHERE id=?').get(u.manager_id) : null;
+  ev(req, 'admin.impersonate', { level: 'warn', msg: m ? `${m.email} · בתוך ${u.org_name || u.org || ''}` : u.email, meta: { target: m ? m.id : u.id } });
+  res.cookie('sid_adm', req.cookies.sid, { httpOnly: true, sameSite: 'lax', maxAge: 4 * 36e5, secure: !!process.env.RAILWAY_ENVIRONMENT });
+  setSid(res, m ? m.id : u.id, { imp: req.user.id, exp: Date.now() + 4 * 36e5, ...(m ? { ws: u.id } : {}) }); res.json({ ok: true });
 });
 app.post('/api/impersonate/stop', (req, res) => {
   const a = verify(req.cookies.sid_adm); const me = verify(req.cookies.sid);
