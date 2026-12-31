@@ -4210,7 +4210,7 @@ async function admUser(id){if(!id)return;$('#aQr')&&($('#aQr').hidden=true);cons
        ${u.email_verified?'':`<button class="b s g" onclick="admMail(${u.id})">אישור המייל ידנית</button>`}
        <button class="b s" onclick="admPlan(${u.id},'${esc(u.plan_until||'')}')">${sub?'שינוי המנוי':'הפעלת מנוי שנתי'}</button>
        ${u.role!=='admin'?`<button class="b s" onclick="admImp(${u.id})">כניסה לחשבון שלה</button>`:''}
-       <button class="b s" onclick="admAcct(${u.id},'${u.acct==='agency'?'org':'agency'}')">${u.acct==='agency'?'להחזיר לחשבון של עמותה אחת':'להפוך לסוכנות גיוס'}</button>
+       ${u.manager_id?'':u.acct==='agency'?`<button class="b s" onclick="admAcct(${u.id},'org')">להחזיר לחשבון של עמותה אחת</button>`:`<button class="b s" onclick="admCoord(${u.id})">להפוך לחשבון רכז גיוס</button>`}
        <button class="b s" onclick="admPw(${u.id})">איפוס סיסמה</button>
        <a class="b s" href="javascript:admLogFor('uid',${u.id})">כל היומן שלה</a>
      </div>
@@ -4280,6 +4280,7 @@ function admNewUser(){modal(`<h3>משתמש חדש</h3>
         <div class="vin"><input readonly dir="ltr" value="${esc(r.password)}" id="nuPw"><button class="b" onclick="navigator.clipboard.writeText($('#nuPw').value);toast('הועתק')">העתקה</button></div>
         <div class="row" style="margin-top:14px"><button class="b p" onclick="closeModal();admUser(${r.id})">לכרטיס המשתמש</button><button class="b" onclick="closeModal();route()">סגירה</button></div>`)}
     catch(e){$('#nuErr').textContent=e.message;b.disabled=false}}}
+async function admCoord(id){if(!confirm('להפוך לחשבון רכז גיוס?\n\nהחשבון האישי שלו יהיה בלי שם עמותה. העמותה הנוכחית, עם כל הקמפיינים, התורמים, ההסכם והסליקה, תעבור לרשימת "העמותות שלי" שלו. הכניסה נשארת עם אותו מייל ואותה סיסמה (הוא יתבקש להתחבר מחדש).'))return;const r=await api(`/admin/users/${id}/coordinator`,{method:'POST'});toast(r.already?'כבר חשבון רכז':'עודכן ✓');ADM.o=null;admUser(r.coordinator||id)}
 async function admAcct(id,acct){if(!confirm(acct==='agency'?'להפוך את החשבון לסוכנות גיוס? בכל קמפיין היא תבחר את העמותה שעבורה מגייסים.':'להחזיר לחשבון של עמותה אחת?'))return;await api(`/admin/users/${id}`,{method:'PATCH',body:{acct}});toast('עודכן');ADM.o=null;admUser(id)}
 async function admPw(id){if(!confirm('לאפס סיסמה למשתמש? תקבלו סיסמה זמנית להעברה.'))return;const r=await api(`/admin/users/${id}/reset`,{method:'POST'});prompt('סיסמה זמנית (העתיקו ושלחו למשתמש):',r.password)}
 async function admVerify(id,v){await api('/admin/users/'+id,{method:'PATCH',body:{org_verified:v}});toast(v?'העמותה אומתה ✓':'האימות בוטל');ADM.o=null;admBack(id)}

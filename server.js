@@ -1782,6 +1782,23 @@ app.post('/api/admin/mail/test', auth, adm, limit(5, 600000), async (req, res) =
 });
 app.patch('/api/admin/users/:id', auth, adm, (req, res) => {
   if (req.body?.email_verified !== undefined) db.prepare('UPDATE users SET email_verified=? WHERE id=?').run(req.body.email_verified ? 1 : 0, req.params.id); const b = req.body || {}; db.prepare("UPDATE users SET role=COALESCE(?,role), org_verified=COALESCE(?,org_verified), org_status=CASE WHEN ? IS NULL THEN org_status ELSE 'אומת ידנית' END, org_name=COALESCE(?,org_name) WHERE id=?").run(b.role || null, b.org_verified ?? null, b.org_verified ?? null, b.org_name || null, req.params.id); if (b.acct !== undefined) { db.prepare('UPDATE users SET acct=? WHERE id=?').run(b.acct === 'agency' ? 'agency' : null, req.params.id); ev(req, 'admin.user_acct', { meta: { target: +req.params.id, acct: b.acct === 'agency' ? 'agency' : 'org' } }); } res.json({ ok: true }); });
+// ---- an existing nonprofit account turned into a coordinator's: the row with everything in it (campaigns, donors, contract,
+// payments, payment links, team) stays as his first nonprofit, and the person moves to a new row of his own with the same
+// login. Old sessions end, so he signs in again with the same mail and password and lands in his own space.
+app.post('/api/admin/users/:id/coordinator', auth, adm, (req, res) => {
+  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.params.id); if (!u || u.parent_id || u.manager_id || u.role === 'admin') return bad(res, 'not found', 404);
+  if (u.acct === 'agency') return res.json({ ok: true, already: true, coordinator: u.id });
+  const hasOrg = String(u.org_number || '').replace(/\D/g, '').length >= 8 || !!db.prepare('SELECT 1 FROM campaigns WHERE user_id=?').get(u.id);
+  if (!hasOrg) { db.prepare("UPDATE users SET acct='agency' WHERE id=?").run(u.id); ev(req, 'admin.coordinator', { msg: u.email + ' · רכז גיוס', meta: { target: u.id } }); return res.json({ ok: true, coordinator: u.id, org: null }); }
+  let nid; db.transaction(() => {
+    db.prepare("UPDATE users SET email=NULL, pass=NULL, tv=COALESCE(tv,0)+1, acct='org', name=COALESCE(NULLIF(org_name,''),NULLIF(org,''),name) WHERE id=?").run(u.id);
+    nid = db.prepare("INSERT INTO users(email,pass,name,phone,role,acct,avatar,role_title,marketing,email_verified,consent_at,created,tv,last_seen,last_ip) VALUES(?,?,?,?,'user','agency',?,?,?,?,?,?,0,?,?)")
+      .run(u.email, u.pass, u.name, u.phone || '', u.avatar || '', u.role_title || '', u.marketing || 0, u.email_verified || 0, u.consent_at || '', u.created, u.last_seen || null, u.last_ip || '').lastInsertRowid;
+    db.prepare('UPDATE users SET manager_id=? WHERE id=?').run(nid, u.id);
+  })();
+  ev(req, 'admin.coordinator', { msg: `${u.email} · רכז גיוס; ${u.org_name || u.org || ''} עברה לרשימת העמותות שלו`, meta: { target: nid, org: u.id } });
+  res.json({ ok: true, coordinator: nid, org: u.id });
+});
 // ---- a new account opened by the site admin: a nonprofit, a campaign manager (each campaign for another nonprofit) or a private initiative ----
 app.post('/api/admin/users', auth, adm, limit(30, 600000), async (req, res) => {
   const b = req.body || {}, S = (v, n) => String(v || '').trim().slice(0, n);
