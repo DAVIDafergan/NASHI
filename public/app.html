@@ -2996,6 +2996,7 @@ function kevaWire(d){const k=kevaOf(d);if(k.on&&k.off&&k.off.act==='cancel'){['#
   if(a==='freeze'&&!confirm('להקפיא את הוראת הקבע? לא ייגבו חיובים עד שתפעילו אותה שוב. התרומה נשארת בספירה.'))return;
   $$('[data-kv]').forEach(x=>x.disabled=true);$('#kvE').textContent='';b.textContent='רגע…';
   try{const r=await api(`/campaigns/${C.id}/donations/${d.id}/keva`,{method:'POST',body:{action:a}});
+    if(r&&r.error){$('#kvE').textContent='⏳ '+r.error;$$('[data-kv]').forEach(x=>x.disabled=false);b.textContent={cancel:'ביטול הוראת הקבע',freeze:'⏸ הקפאה',resume:'▶ הפעלה מחדש'}[a];return}
     toast(a==='cancel'?(r.charged===null?`הוראת הקבע בוטלה. ${WN} לא מחזירה כמה נגבה – עדכנו את הסכום לפי הדוח שלה`:r.status==='cancelled'?'הוראת הקבע בוטלה – לא נגבה בה כלום, והתרומה ירדה מהספירה':`הוראת הקבע בוטלה – התרומה נספרת עכשיו ב-${cur}${fmt(r.charged)}`):a==='freeze'?'הוראת הקבע הוקפאה':'הוראת הקבע הופעלה שוב');
     closeModal();try{pages.c_donations.reload&&location.hash.includes('/donations')&&pages.c_donations.reload()}catch{}editDon(d.id)}
   catch(er){$('#kvE').textContent=er.message;$$('[data-kv]').forEach(x=>x.disabled=false);b.textContent={cancel:'ביטול הוראת הקבע',freeze:'⏸ הקפאה',resume:'▶ הפעלה מחדש'}[a]}})}
@@ -3010,7 +3011,7 @@ async function kevaEditForm(d){const box=$('#kvEd'),cur=SYM[C.currency]||'₪',k
   ['#kvP','#kvL','#kvN'].forEach(x=>$(x).oninput=sum);sum();$('#kvX').onclick=()=>{box.hidden=true};
   $('#kvGo').onclick=async()=>{const n=$('#kvN').value,body={action:'edit',per:+$('#kvP').value,left:+$('#kvL').value,next:n&&n!==iso(i.next)?n:''};
     if(!confirm(`לעדכן את הוראת הקבע ב${k.ned?'נדרים פלוס':k.pre+k.name}?\n${cur}${fmt(body.per)} לחודש · ${body.left} חיובים נשארו${body.next?' · החיוב הבא '+body.next.split('-').reverse().join('/'):''}`))return;
-    $('#kvGo').disabled=true;$('#kvE2').textContent='';try{const r=await api(`/campaigns/${C.id}/donations/${d.id}/keva`,{method:'POST',body});toast(`הוראת הקבע עודכנה – התרומה נספרת עכשיו ב-${cur}${fmt(r.amount)}`);closeModal();try{location.hash.includes('/donations')&&pages.c_donations.reload&&pages.c_donations.reload()}catch{}editDon(d.id)}catch(er){$('#kvE2').textContent=er.message;$('#kvGo').disabled=false}}}
+    $('#kvGo').disabled=true;$('#kvE2').textContent='';try{const r=await api(`/campaigns/${C.id}/donations/${d.id}/keva`,{method:'POST',body});if(r&&r.error){$('#kvE2').textContent='⏳ '+r.error;$('#kvGo').disabled=false;return}toast(`הוראת הקבע עודכנה – התרומה נספרת עכשיו ב-${cur}${fmt(r.amount)}`);closeModal();try{location.hash.includes('/donations')&&pages.c_donations.reload&&pages.c_donations.reload()}catch{}editDon(d.id)}catch(er){$('#kvE2').textContent=er.message;$('#kvGo').disabled=false}}}
 async function editDon(id){const d=await api(`/campaigns/${C.id}/donations/${id}`);modal(`<h3>עריכת תרומה #${id}</h3>${kevaBox(d)}${donForm(d)}<div class="row" style="margin-top:12px"><button class="b p" id="xGo">שמירה</button><button class="b" id="xDup" title="יצירת תרומה חדשה עם אותם פרטים">שכפול</button><button class="b" onclick="closeModal()">ביטול</button></div>`);donFormWire();
   kevaWire(d);
   $('#xGo').onclick=async()=>{await api(`/campaigns/${C.id}/donations/${id}`,{method:'PATCH',body:donBody()});closeModal();toast('נשמר ✓');pages.c_donations.reload()};
