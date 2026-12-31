@@ -4018,9 +4018,9 @@ async function seoTick() { if (seoBusy) return; seoBusy = true; const B = CANON;
 // the service account becomes an owner of the site in Search Console by itself (a verification file the site serves)
 const seoFiles = () => getKV('seo:vfiles') || {};
 app.get(/^\/google[\w-]+\.html$/, (req, res, next) => { const f = seoFiles()[req.path.slice(1)]; if (!f) return next(); res.type('text/html').send(f); });
-async function seoClaim(force) { if (!SEO.googleOn()) return null; const c = getKV('seo:claimed') || {}; if (c.at && !force) return c;
+async function seoClaim(force) { if (!SEO.googleOn()) return null; const c = getKV('seo:claimed') || {}; if (c.at && c.listed && !force) return c;
   const r = await SEO.claim(CANON, (name, body) => setKV('seo:vfiles', { ...seoFiles(), [name]: body }));
-  const out = { at: new Date().toISOString(), owners: r.owners }; setKV('seo:claimed', out); logEvent('seo.claim', { msg: 'חשבון השירות אומת כבעלים של האתר ב-Search Console' }); return out; }
+  const out = { at: new Date().toISOString(), owners: r.owners, listed: true }; setKV('seo:claimed', out); logEvent('seo.claim', { msg: 'חשבון השירות אומת כבעלים של האתר ב-Search Console' }); return out; }
 setTimeout(() => seoClaim().catch(e => logEvent('seo.error', { level: 'warn', msg: 'אימות האתר מול Google: ' + e.message })).finally(() => seoTick()), +process.env.SEO_FIRST_MS || 20e3).unref();
 setInterval(seoTick, +process.env.SEO_TICK_MS || 10 * 60e3).unref();
 app.post('/api/admin/seo/claim', auth, admOnly, async (req, res) => { try { res.json({ ok: true, ...(await seoClaim(true)) }); } catch (e) { bad(res, e.message, 502); } });
