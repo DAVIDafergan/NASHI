@@ -195,10 +195,13 @@ http_response_code(200);</code></pre>
     "by_type": { "one_time": {…}, "installments": {…}, "recurring": {…} } } ] }</code></pre>
 
 <h2 id="write"><span class="m">POST</span>/donations/{id}/recurring – פעולות בהוראות קבע</h2>
-<p>ביטול, הקפאה, הפעלה ושינוי של הוראת קבע – מהמערכת שלכם. הפעולה נשלחת מיד לספק הסליקה (נדרים פלוס), בדיוק כמו הכפתורים בניהול של GiveIL. רק אם הספק אישר – היא נרשמת אצלנו; אם הוא סירב, שום דבר לא משתנה ותקבלו את הסיבה.</p>
+<p>ביטול, הקפאה, הפעלה ושינוי של הוראת קבע – מהמערכת שלכם. אתם מדברים רק עם GiveIL: אנחנו מעבירים את הפעולה מיד לספק הסליקה של הקמפיין, בדיוק כמו הכפתורים בניהול של GiveIL. רק אם הספק אישר – היא נרשמת אצלנו; אם הוא סירב, שום דבר לא משתנה ותקבלו את הסיבה.</p>
+<p><b>מה אפשר בכל תרומה – כתוב עליה.</b> לא כל ספק סליקה מאפשר כל פעולה דרך הממשק שלו (יש שמאפשרים רק ביטול, יש שלא מאפשרים לשנות סכום). כל תרומה בהוראת קבע מגיעה עם <code>recurring.can</code>, שאומר בדיוק מה מותר בה עכשיו. הציגו כפתור רק כשהערך הוא <code>true</code>; פעולה שלא מותרת מקבלת <code>422 not_supported</code> ולא נשלחת לספק.</p>
+<pre><code><span class="s">"can"</span>: { "cancel": true, "pause": true, "resume": true,
+         "change": { "per_month": true, "months_left": false, "next_charge": false } }</code></pre>
 <p>צריך הרשאה: חיבור חדש הוא לקריאה בלבד, וצוות GiveIL מסמן לו "מורשה לבצע פעולות בהוראות קבע". בלי זה כל בקשה מקבלת <code>403</code>.</p>
 <table><tr><th>action</th><th>מה קורה</th><th>שדות</th></tr>
-<tr><td><code>cancel</code></td><td>ההוראה נמחקת אצל ספק הסליקה. התרומה נספרת בדוחות במה שנגבה בפועל; בדף הקמפיין הסכום לא יורד</td><td>–</td></tr>
+<tr><td><code>cancel</code></td><td>ההוראה מבוטלת אצל ספק הסליקה. התרומה נספרת בדוחות במה שנגבה בפועל; בדף הקמפיין הסכום לא יורד. ספק שלא מחזיר כמה נגבה – התרומה נשארת בסכומה, ו-<code>recurring.charged_when_cancelled</code> הוא <code>null</code></td><td>–</td></tr>
 <tr><td><code>pause</code></td><td>ההוראה מוקפאת: לא ייגבו חיובים עד שתופעל. התרומה נשארת בספירה</td><td>–</td></tr>
 <tr><td><code>resume</code></td><td>הוראה מוקפאת מופעלת שוב</td><td>–</td></tr>
 <tr><td><code>change</code></td><td>שינוי הסכום החודשי, מספר החיובים שנשארו או תאריך החיוב הבא. מה שלא נשלח – נשאר כמו שהוא</td><td><code>per_month</code> (1–1,000,000), <code>months_left</code> (1–120), <code>next_charge</code> (<code>YYYY-MM-DD</code>, יום 1–28)</td></tr></table>
@@ -228,9 +231,10 @@ http_response_code(200);</code></pre>
 <tr><td>409</td><td><code>rejected</code></td><td>המצב לא מאפשר: כבר מבוטלת, כבר מוקפאת, הפעלה של הוראה שלא מוקפאת. <code>message</code> אומר למה</td></tr>
 <tr><td>409</td><td><code>in_progress</code></td><td>בקשה עם אותו Idempotency-Key עדיין רצה</td></tr>
 <tr><td>422</td><td><code>not_recurring</code></td><td>לתרומה אין הוראת קבע אצל ספק הסליקה</td></tr>
+<tr><td>422</td><td><code>not_supported</code></td><td>ספק הסליקה של התרומה לא מאפשר את הפעולה הזו דרך הממשק שלו (ראו <code>recurring.can</code>)</td></tr>
 <tr><td>502</td><td><code>provider_error</code></td><td>ספק הסליקה סירב או לא ענה. שום דבר לא השתנה; <code>message</code> נותן את הסיבה שלו</td></tr></table>
 <h3 id="sync">שינויים שנעשים ישירות אצל ספק הסליקה</h3>
-<p>אם מישהו מבטל, מקפיא, מפעיל או משנה סכום של הוראה ישירות במערכת של נדרים פלוס (ולא דרך GiveIL) – GiveIL בודקת כל לילה בסביבות 03:30 (שעון ישראל) את כל ההוראות מול נדרים, מעדכנת את התרומה, ושולחת לכם את האירוע הרגיל (<code>recurring.cancelled</code> וכו'). בהיסטוריה הוא רשום כ"שינוי ישיר בנדרים". הוראה שכל החיובים שלה נעשו לא מסומנת כמבוטלת.</p>
+<p>אם מישהו מבטל, מקפיא, מפעיל או משנה סכום של הוראה ישירות במערכת של ספק הסליקה (ולא דרך GiveIL) – GiveIL בודקת כל לילה בסביבות 03:30 (שעון ישראל) את ההוראות מול הספק, מעדכנת את התרומה, ושולחת לכם את האירוע הרגיל (<code>recurring.cancelled</code> וכו'). בהיסטוריה הוא רשום כ"שינוי ישיר" אצל הספק. הוראה שכל החיובים שלה נעשו לא מסומנת כמבוטלת. אצל ספק שלא מאפשר לקרוא הוראה דרך הממשק שלו, שינוי שנעשה ישירות אצלו לא נקלט – ולכן עדיף לבצע פעולות דרך GiveIL.</p>
 
 <h2 id="errors">שגיאות ומגבלות</h2>
 <pre><code>{ <span class="s">"error"</span>: { "code": "not_found", "message": "No such donation on this connection" } }</code></pre>
@@ -269,6 +273,7 @@ http_response_code(200);</code></pre>
 <pre><code><span class="s">"recurring"</span>: {
   "order_id": "2689155",            <span class="c">// מספר ההוראה אצל ספק הסליקה</span>
   "state": "active",                <span class="c">// active | paused | cancelled | missing | pending</span>
+  "can": { "cancel": true, "pause": true, "resume": true, "change": { … } },  <span class="c">// מה מותר לבקש עכשיו – ראו "פעולות"</span>
   "per_month": 45, "months": 12,
   "first_month_charged_at_signup": true,
   "needs_new_card": false,          <span class="c">// true: חיוב נדחה, צריך אמצעי תשלום חדש מהתורם</span>
