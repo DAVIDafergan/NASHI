@@ -741,23 +741,6 @@ body.closed .hacts .hdon,body.ended:not(.endopen) .hacts .hdon,html.emb .hacts .
 body:has(.mod.on) .sticky,body:has(#jmod.on) .sticky,body:has(#vmod.on) .sticky,html.emb .sticky{display:none!important}
 /* desktop: on a short laptop screen the banner leaves room for the total and the donate button */
 @media(min-width:901px){body .cover .fr{height:max(300px,min(clamp(300px,38vw,620px),calc(100svh - 340px)))}}
-/* phone: a banner with its own text gets the title under it, never on top of it */
-@media(max-width:640px){
-  .cover.hasimg:not(.notitle) .fr{height:auto;background:transparent;box-shadow:none;overflow:visible}
-  .cover.hasimg:not(.notitle) #slides{position:relative;width:100%;height:min(100vw,520px);overflow:hidden;background:#0c1330 center/cover no-repeat}
-  .cover.hasimg.mr:not(.notitle) #slides{height:auto;aspect-ratio:var(--ir,4/5)}
-  .cover.hasimg:not(.notitle) .fr .bg{transform:none}
-  .cover.hasimg:not(.notitle) .fr .ov{position:static;background:none;color:var(--ink);padding:16px 18px 44px}
-  .cover.hasimg:not(.notitle) .fr .ov p{color:var(--mut);opacity:1}
-}
-/* computer: same, the title of a banner with its own text sits under the banner */
-@media(min-width:641px){
-  .cover.hasimg:not(.notitle) .fr{height:auto;background:transparent;box-shadow:none;overflow:visible}
-  .cover.hasimg:not(.notitle) #slides{position:relative;width:100%;height:clamp(300px,38vw,620px);overflow:hidden;background:#0c1330 center/cover no-repeat}
-  .cover.hasimg:not(.notitle) .fr .ov{position:static;background:none;color:var(--ink);padding-top:22px;padding-bottom:78px}
-  .cover.hasimg:not(.notitle) .fr .ov p{color:var(--mut);opacity:1}
-}
-@media(min-width:901px){.cover.hasimg:not(.notitle) #slides{height:clamp(300px,34vw,620px)}}
 /* new-donation note: one slim line under the header, the whole note is the button */
 .ncard.cta{cursor:pointer}
 @media(max-width:640px){
@@ -994,7 +977,7 @@ let LANG='he';const T=(k,v={})=>Object.entries(v).reduce((s,[a,b])=>s.replace('{
 let slTimer;function initBanner(c){const m=(c.settings&&c.settings.media)||{};const def=m.default||{};const own=LANG!==(c.lang||'he')&&m[LANG]?m[LANG]:null;const uniq=a=>[...new Set(a.filter(Boolean))];
   const desk=own&&(own.desktop||[]).length?own.desktop:uniq([c.cover,...(def.desktop||[])]);const mob=own&&(own.mobile||[]).length?own.mobile:(def.mobile||[]);const lm={video:(own&&own.video)||def.video||''};
   const mobile=innerWidth<700;let imgs=mobile&&mob.length?mob:desk;
-  const sl=$('#slides');const cv=document.querySelector('.cover');const noT=!!(c.settings&&c.settings.showTitle===false)&&!!imgs.length;cv.classList.toggle('img',noT);cv.classList.toggle('notitle',noT);cv.classList.toggle('mr',mobile&&mob.length>0&&imgs===mob);cv.classList.toggle('hasimg',imgs.length>0);if(imgs.length){const im=new Image();im.onload=()=>{if(im.naturalWidth)cv.style.setProperty('--ir',im.naturalWidth+'/'+im.naturalHeight)};im.src=imgs[0]}const esc1=u=>esc(String(u).replace(/['()\\]/g,c=>'%'+c.charCodeAt(0).toString(16)));
+  const sl=$('#slides');const cv=document.querySelector('.cover');const noT=!!(c.settings&&c.settings.showTitle===false)&&!!imgs.length;cv.classList.toggle('img',noT);cv.classList.toggle('notitle',noT);cv.classList.toggle('mr',mobile&&mob.length>0&&imgs===mob);if(imgs.length){const im=new Image();im.onload=()=>{if(im.naturalWidth)cv.style.setProperty('--ir',im.naturalWidth+'/'+im.naturalHeight)};im.src=imgs[0]}const esc1=u=>esc(String(u).replace(/['()\\]/g,c=>'%'+c.charCodeAt(0).toString(16)));
   // the first image is painted on the container itself: while a slide's own layer is still being drawn
   // (iOS repaints a large crossfading layer in tiles) the gap shows the banner, never an empty dark box
   sl.style.backgroundImage=imgs.length?`url('${esc1(imgs[0])}')`:'';
