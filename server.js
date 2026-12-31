@@ -102,6 +102,8 @@ try { db.exec('ALTER TABLE donations ADD COLUMN reminded_at TEXT'); } catch { }
 // a standing order cancelled or lowered at Nedarim keeps what it showed, so a total on the page never goes down; the reports
 // tell the counted sum and this gap apart. NULL = the same as amount.
 try { db.exec('ALTER TABLE donations ADD COLUMN shown INTEGER'); } catch { }
+// a donation paid in a currency other than the campaign's: one unit of its currency in the campaign's, on the day it was made. NULL = same currency
+try { db.exec('ALTER TABLE donations ADD COLUMN fx REAL'); } catch { }
 // the parameters on the link the donor came by (?ref=…&utm_campaign=…), kept for the organisation's own systems (API)
 try { db.exec('ALTER TABLE donations ADD COLUMN params TEXT'); } catch { }
 // the API for outside systems, installed further down; until then its events go nowhere
@@ -272,14 +274,16 @@ const emitTeams = (c, test) => { if (!subs.get(c.id)?.size || teamTimers.has(c.i
 function stats(c, test) {
   const t = test ? 1 : 0;
   // the total shown never goes down when a standing order is cancelled or lowered (see "shown"); counted = what the donations add up to now
-  const r = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(${SHOWN_AMT('')}),0) s, COALESCE(SUM(CASE WHEN status='paid' THEN amount ELSE 0 END),0) a, SUM(status='paid') pn FROM donations WHERE campaign_id=? AND ${SHOWN_IN('')} AND test=?`).get(c.id, t);
+  const r = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(${SHOWN_AMT('')}),0) s, COALESCE(SUM(CASE WHEN status='paid' THEN ROUND(amount*COALESCE(fx,1)) ELSE 0 END),0) a, SUM(status='paid') pn FROM donations WHERE campaign_id=? AND ${SHOWN_IN('')} AND test=?`).get(c.id, t);
   const mult = 1; // multipliers removed from the product
   return { count: r.n, raised: r.s, total: Math.round(r.s * mult), goal: c.goal, bonus_goal: c.bonus_goal, multiplier: mult, pct: c.goal ? Math.min(999, Math.round(r.s * mult / c.goal * 1000) / 10) : 0, counted: Math.round(r.a), countedN: r.pn || 0 };
 }
 // a donation in the totals people see: paid, or a standing order cancelled before any charge (it showed, so it stays shown)
 function SHOWN_IN(p) { return `(${p}status='paid' OR (${p}status='cancelled' AND ${p}shown IS NOT NULL))`; }
-function SHOWN_AMT(p) { return `COALESCE(${p}shown,${p}amount)`; }
-function publicDonation(d) { return { id: d.id, name: d.anonymous ? '' : d.name, amount: d.amount, currency: d.currency, dedication: d.dedication, team_id: d.team_id, anonymous: !!d.anonymous, created: d.paid_at || d.created, monthly: !!d.monthly, months: d.monthly && d.installments > 1 ? d.installments : undefined, likes: d.likes || 0 }; }
+// in the campaign's own currency: a donation paid in another currency counts by the rate it was made at (fx)
+function SHOWN_AMT(p) { return `ROUND(COALESCE(${p}shown,${p}amount)*COALESCE(${p}fx,1))`; }
+const inCamp = d => Math.round((+d.amount || 0) * (+d.fx || 1));
+function publicDonation(d) { return { id: d.id, name: d.anonymous ? '' : d.name, amount: d.amount, currency: d.currency, ...(d.fx && d.fx !== 1 ? { camp: inCamp(d) } : {}), dedication: d.dedication, team_id: d.team_id, anonymous: !!d.anonymous, created: d.paid_at || d.created, monthly: !!d.monthly, months: d.monthly && d.installments > 1 ? d.installments : undefined, likes: d.likes || 0 }; }
 function markPaid(id, { ref = '', meta = {}, amount } = {}) {
   const d = db.prepare('SELECT * FROM donations WHERE id=?').get(id); if (!d) return null;
   if (d.status === 'paid') return d;
@@ -324,15 +328,17 @@ async function ownerNotify(c, d) {
   if (d.test || !mail.enabled()) return; const cfg = orgNotify(c.user_id); const why = [];
   if (cfg.donation) why.push('donation');
   if (cfg.monthly && d.monthly) why.push('monthly');
-  if (+cfg.big > 0 && +d.amount >= +cfg.big) why.push('big');
+  if (+cfg.big > 0 && inCamp(d) >= +cfg.big) why.push('big');
   if (cfg.donor) { const k = db.prepare(`SELECT ${donKey} k FROM donations d WHERE d.id=?`).get(d.id).k; const n = db.prepare(`SELECT COUNT(*) n FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=? AND d.status='paid' AND d.test=0 AND ${donKey}=?`).get(c.user_id, k).n; if (n === 1) why.push('donor'); }
-  const st = stats(c, false), goal = +c.goal || 0, before = (+st.total || 0) - (+d.amount || 0); let mile = 0;
+  const st = stats(c, false), goal = +c.goal || 0, before = (+st.total || 0) - inCamp(d); let mile = 0;
   if (cfg.goal && goal > 0) for (const m of [1, 0.5]) if (before < goal * m && st.total >= goal * m) { mile = m; break; }
   if (!why.length && !mile) return;
   const to = cnTo(c, cfg); if (!to.length) return;
   const now = Date.now(), log = (cnSent.get(c.id) || []).filter(t => now - t < 3600e3); const CAP = 30;
   if (!mile && log.length >= CAP) return; log.push(now); cnSent.set(c.id, log);
-  const cs = CSYM(c.currency), money = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '', e = mail.esc;
+  const cs = CSYM(c.currency), money0 = v => cs + Math.round(+v || 0).toLocaleString('en-US'), B = process.env.BASE_URL || '', e = mail.esc;
+  // the donation is told in the currency it was paid in; the campaign's totals in the campaign's own
+  const money = v => v === d.amount && d.currency && d.currency !== (c.currency || 'ILS') ? CSYM(d.currency) + Math.round(+v || 0).toLocaleString('en-US') + ` (${money0(inCamp(d))})` : money0(v);
   const subject = mile ? (mile === 1 ? `הגעתם ליעד! ${c.title}` : `חצי מהיעד מאחוריכם: ${c.title}`) : `${why.includes('donor') ? 'תורם חדש' : why.includes('big') ? 'תרומה גדולה' : why.includes('monthly') ? 'הוראת קבע חדשה' : 'תרומה חדשה'}: ${money(d.amount)} מ${d.name || 'תורם'}`;
   const rows = [['תורם', d.name || 'ללא שם'], ['סכום', money(d.amount) + (d.monthly ? ' בהוראת קבע' : '')], d.phone ? ['טלפון', d.phone] : null, d.email ? ['מייל', d.email] : null, d.dedication ? ['הקדשה', [d.ded_kind, d.dedication].filter(Boolean).join(' ')] : null, ['נאסף עד עכשיו', `${money(st.total)}${goal ? ` מתוך ${money(goal)} (${st.pct}%)` : ''}`]].filter(Boolean);
   const html = mail.layout(mile ? (mile === 1 ? 'הגעתם ליעד' : 'חצי מהיעד מאחוריכם') : 'תרומה חדשה נכנסה', `<p style="margin:0 0 12px">${e(c.title)}</p><table style="border-collapse:collapse;width:100%">${rows.map(([a, b]) => `<tr><td style="padding:7px 0;color:#78716c;width:120px">${e(a)}</td><td style="padding:7px 0;font-weight:bold">${e(b)}</td></tr>`).join('')}</table>${log.length === CAP ? '<p style="margin:14px 0 0;color:#78716c">נכנסות הרבה תרומות עכשיו, אז עצרנו את המיילים לשעה הקרובה. הכול מופיע בסקירת הקמפיין.</p>' : ''}<p style="margin:16px 0 0"><a href="${B}/app#/c/${c.id}/donations">לכל התרומות</a></p>`, `קיבלתם את העדכון כי הפעלתם עדכונים במייל בהגדרות החשבון. <a href="${B}/app#/account?t=upd">לשינוי</a>`);
@@ -345,7 +351,7 @@ async function ownerDaily() {
   for (const r of db.prepare('SELECT org FROM org_notify').all()) { try {
     const cfg = orgNotify(r.org); if (!cfg.daily) continue; const B = process.env.BASE_URL || '', rows = []; let sum = 0, n = 0;
     for (const c of db.prepare("SELECT * FROM campaigns WHERE user_id=? AND status='live'").all(r.org)) {
-      const t = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid' AND paid_at >= datetime('now','-24 hours')").get(c.id); if (!t.n) continue;
+      const t = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid' AND paid_at >= datetime('now','-24 hours')").get(c.id); if (!t.n) continue;
       const st = stats(c, false), cs = CSYM(c.currency), money = v => cs + Math.round(+v || 0).toLocaleString('en-US'); sum += t.s; n += t.n;
       rows.push(`<tr><td style="padding:10px 0;border-top:1px solid #e7e5e4"><b>${mail.esc(c.title)}</b><br><span style="color:#78716c">${money(t.s)} ב-${t.n} תרומות היום · נאסף עד עכשיו ${money(st.total)}${+c.goal ? ` מתוך ${money(c.goal)} (${st.pct}%)` : ''}</span></td><td style="padding:10px 0;border-top:1px solid #e7e5e4;text-align:left"><a href="${B}/app#/c/${c.id}/overview">לסקירה</a></td></tr>`);
     }
@@ -442,7 +448,7 @@ async function thankSms(c, d) {
   const a = autoOf(c); if (!a.sms || d.test || !chOn(c, 'sms')) return;
   const ph = String(d.phone || '').replace(/[^\d+]/g, ''); if (ph.replace(/\D/g, '').length < 9) return;
   if (d.amount < a.smsMin) return; if (a.smsSkipMail && a.email && d.email && mail.enabled()) return;
-  const text = waFill(a.smsText, { name: first(d.name), fullname: d.name || '', amount: nis(d.amount, c), campaign: smsName(c), link: bareUrl(`${SITE()}/c/${c.slug}`) }).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
+  const text = waFill(a.smsText, { name: first(d.name), fullname: d.name || '', amount: nis(d.amount, d.currency ? d : c), campaign: smsName(c), link: bareUrl(`${SITE()}/c/${c.slug}`) }).replace(/[☀-➿\u{1F300}-\u{1FAFF}️]/gu, '').replace(/[ \t]{2,}/g, ' ').trim().slice(0, 600);
   try { await smsFor(c, ph, text, { svc: true }); donLog(d, 'נשלח לתורם SMS תודה'); logEvent('sms.sent', { cid: c.id, msg: `תודה לתורם → ${ph.slice(0, 4)}…${ph.slice(-3)}`, meta: { did: d.id } }); }
   catch (e) { donLog(d, 'SMS התודה לא נשלח: ' + e.message); logEvent('sms.error', { level: 'warn', cid: c.id, msg: `תודה לתורם: ${e.message}`.slice(0, 200), meta: { did: d.id } }); }
 }
@@ -450,7 +456,7 @@ async function thankMail(c, d) {
   if (!mail.enabled() || !d.email || d.test || !autoOf(c).email) return;
   const owner = db.prepare(OWNER_MAIL_Q).get(c.user_id) || {};
   // a standing order needs its months, its meta and its date, so the mail says per month, how many months and the next charge
-  const r = { name: d.name, amount: d.amount, email: d.email, link: '/c/' + c.slug, monthly: d.monthly, installments: d.installments, meta: d.meta, created: d.created };
+  const r = { name: d.name, amount: d.amount, currency: d.currency, email: d.email, link: '/c/' + c.slug, monthly: d.monthly, installments: d.installments, meta: d.meta, created: d.created };
   const { subject, html } = renderMail(c, 'thanks', r, process.env.BASE_URL || '');
   try { await mailFor(c, { to: d.email, subject, html, replyTo: owner.email }); donLog(d, 'נשלח לתורם מייל תודה'); } catch (e) { donLog(d, 'מייל התודה לא נשלח: ' + e.message); throw e; }
 }
@@ -569,6 +575,23 @@ const pricingFor = uid => { const p = pricing(); let u = uid ? db.prepare('SELEC
 // superadmin sets on that campaign (settings.bigQuote = { price, at }); that price is what the campaign pays, whatever plan
 // the nonprofit is on. Gifts are never stopped: a campaign that outgrows the cap only alerts the superadmin, once.
 const FX_ILS = { ILS: 1, USD: 3.7, EUR: 4, GBP: 4.7 }; // rough, only to tell whether a goal crosses the threshold
+// ---- several currencies in one campaign ----
+// The campaign counts in its own currency. A donor may pay in another one the campaign opened (settings.curs): the donation
+// keeps what was really charged (amount, currency) and the rate of that day (fx), so every total is amount × fx.
+// Rates are the Bank of Israel's representative rates (shekels per one unit), read at start and every six hours and kept.
+const PAY_CURS = ['ILS', 'USD', 'EUR'];
+let FX = null;
+const fxNow = () => { if (!FX) { try { const k = getKV('fx'); if (k && k.r) FX = k; } catch { } } return FX; };
+// how much of `to` one unit of `from` is; null when no rate is known (then that currency is not offered)
+const fxRate = (from, to) => { from = from || 'ILS'; to = to || 'ILS'; if (from === to) return 1; const f = fxNow(), r = f && { ...f.r, ILS: 1 }; if (!r || !(r[from] > 0) || !(r[to] > 0)) return null; return r[from] / r[to]; };
+async function fxLoad() {
+  try { const j = await (await fetch(process.env.FX_URL || 'https://boi.org.il/PublicApi/GetExchangeRates?asXml=false', { signal: AbortSignal.timeout(10000) })).json(); const r = {};
+    for (const x of (j && j.exchangeRates) || []) { const v = +x.currentExchangeRate / (+x.unit || 1); if (PAY_CURS.includes(x.key) && v > 0.5 && v < 20) r[x.key] = Math.round(v * 10000) / 10000; }
+    if (r.USD && r.EUR) { FX = { at: new Date().toISOString(), r }; setKV('fx', FX); } }
+  catch (e) { console.error('fx', e.message); } }
+setTimeout(fxLoad, 3000); { const t = setInterval(fxLoad, 6 * 3600 * 1000); if (t.unref) t.unref(); }
+// what a donor can pay in: the campaign's own currency first, then the ones it opened, when its provider takes them and a rate is known
+const payCurs = c => { const base = c.currency || 'ILS', can = isTest(c) ? PAY_CURS : curOf(provOf(c).P); return [base, ...[...new Set(J(c.settings).curs || [])].filter(x => PAY_CURS.includes(x) && x !== base && can.includes(x) && fxRate(x, base))]; };
 const bigCap = () => Math.max(0, +pricing().bigCap || 0);
 const goalILS = c => Math.round((+(c && c.goal) || 0) * (FX_ILS[c && c.currency] || 1));
 const isBig = c => { const cap = bigCap(); return !!(c && cap && goalILS(c) > cap); };
@@ -586,7 +609,7 @@ const bigSeen = new Map();
 function bigOvershoot(c) {
   const cap = bigCap(); if (!cap || c.status !== 'live') return; const now = Date.now(); if (now - (bigSeen.get(c.id) || 0) < 60000) return; bigSeen.set(c.id, now);
   const st = J(db.prepare('SELECT settings FROM campaigns WHERE id=?').get(c.id)?.settings); if (st.bigQuote || st.bigAlerted) return;
-  const raised = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=0").get(c.id).s * (FX_ILS[c.currency] || 1); if (raised <= cap) return;
+  const raised = db.prepare("SELECT COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=0").get(c.id).s * (FX_ILS[c.currency] || 1); if (raised <= cap) return;
   st.bigAlerted = new Date().toISOString(); db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(st), c.id);
   logEvent('billing.big', { level: 'warn', uid: c.user_id, cid: c.id, msg: `${c.title}: הגיוס עבר ${nis(cap)} בלי הצעת מחיר. התרומות ממשיכות כרגיל.` });
 }
@@ -1283,7 +1306,7 @@ const isCoord = req => !req.user.sub && !req.user.ws && req.user.acct === 'agenc
 const orgOut = o => { const n = q => db.prepare(q).get(o.id).n;
   return { id: o.id, name: o.org_name || o.org || o.name || '', number: o.org_number || '', verified: o.org_verified === 1, pending: o.org_verified === 2, status: o.org_status || '', logo: o.logo || '', created: o.created,
     campaigns: n('SELECT COUNT(*) n FROM campaigns WHERE user_id=?'), live: n("SELECT COUNT(*) n FROM campaigns WHERE user_id=? AND status='live'"),
-    raised: Math.round(n("SELECT COALESCE(SUM(d.amount),0) n FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=? AND d.status='paid' AND d.test=0")) }; };
+    raised: Math.round(n("SELECT COALESCE(SUM(ROUND(d.amount*COALESCE(d.fx,1))),0) n FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=? AND d.status='paid' AND d.test=0")) }; };
 const orgsOf = mid => db.prepare('SELECT * FROM users WHERE manager_id=? AND COALESCE(blocked,0)=0 ORDER BY COALESCE(NULLIF(org_name,\'\'),org)').all(mid);
 async function orgCheck(id, num) {   // the registry check, as for a nonprofit's own account
   try { const o = await lookupOrg(num);
@@ -1399,11 +1422,11 @@ app.get('/api/home', auth, (req, res) => {
   const H = Array(24).fill(0); let hour = { n: 0, s: 0 }, day = { n: 0, s: 0 }, total = 0, donors = 0, pending = 0; const feed = []; const ending = [];
   const out = camps.map(c => {
     const test = isTest(c) ? 1 : 0; const st = stats(c, test); total += st.total; donors += st.count;
-    const rows = db.prepare("SELECT d.id,d.name,d.anonymous,d.amount,d.dedication,d.paid_at,d.created,d.monthly,t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? AND COALESCE(d.paid_at,d.created) > datetime('now','-1 day') ORDER BY d.id DESC").all(c.id, test);
+    const rows = db.prepare("SELECT d.id,d.name,d.anonymous,ROUND(d.amount*COALESCE(d.fx,1)) amount,d.dedication,d.paid_at,d.created,d.monthly,t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? AND COALESCE(d.paid_at,d.created) > datetime('now','-1 day') ORDER BY d.id DESC").all(c.id, test);
     let cd = { n: 0, s: 0 }, ch = { n: 0, s: 0 };
     for (const d of rows) { const t = Date.parse((d.paid_at || d.created).replace(' ', 'T') + 'Z'); const ago = now - t; cd.n++; cd.s += d.amount; if (ago < 36e5) { ch.n++; ch.s += d.amount; } const hi = 23 - Math.min(23, Math.floor(ago / 36e5)); H[hi] += d.amount; }
     day.n += cd.n; day.s += cd.s; hour.n += ch.n; hour.s += ch.s;
-    for (const d of db.prepare("SELECT d.id,d.name,d.anonymous,d.amount,d.dedication,d.paid_at,d.created,d.monthly,t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? ORDER BY COALESCE(d.paid_at,d.created) DESC LIMIT 12").all(c.id, test))
+    for (const d of db.prepare("SELECT d.id,d.name,d.anonymous,ROUND(d.amount*COALESCE(d.fx,1)) amount,d.dedication,d.paid_at,d.created,d.monthly,t.name team FROM donations d LEFT JOIN teams t ON t.id=d.team_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? ORDER BY COALESCE(d.paid_at,d.created) DESC LIMIT 12").all(c.id, test))
       feed.push({ id: d.id, cid: c.id, ctitle: c.title, name: names ? d.name : '', anonymous: !!d.anonymous, amount: d.amount, dedication: names ? (d.dedication || '') : '', team: d.team || '', monthly: !!d.monthly, at: d.paid_at || d.created, test: !!test });
     if (c.status === 'live') { const p = db.prepare("SELECT COUNT(*) n FROM donations WHERE campaign_id=? AND status='pending' AND test=0 AND created > datetime('now','-2 day') AND created < datetime('now','-10 minutes')").get(c.id).n; pending += p;
       const end = c.end_at ? Date.parse((ilToUtc(c.end_at) || '').replace(' ', 'T') + 'Z') : 0; if (end && end > now && end - now < 48 * 36e5) ending.push({ id: c.id, title: c.title, hours: Math.round((end - now) / 36e5) }); }
@@ -1482,13 +1505,15 @@ app.put('/api/campaigns/:id', auth, own, (req, res) => {
   }
   // a currency the campaign's payment provider does not charge through GiveIL is refused here, before a donor meets it
   // (with PayPal beside the main provider, a currency PayPal takes is allowed: PayPal is then the way to pay in it)
-  if (b.currency !== undefined && !CURS.includes(b.currency)) return bad(res, 'מטבע לא מוכר');
+  if (b.currency !== undefined && b.currency !== c.currency && !CURS.includes(b.currency)) return bad(res, 'מטבע לא מוכר');
+  // the other currencies donors may pay in: only known ones, never the campaign's own twice
+  if (b.settings && b.settings.curs !== undefined) { const main = b.currency ?? c.currency ?? 'ILS'; b.settings.curs = [...new Set(Array.isArray(b.settings.curs) ? b.settings.curs : [])].filter(x => PAY_CURS.includes(x) && x !== main); }
   if (b.currency !== undefined && b.currency !== c.currency && b.currency !== 'ILS') { const pv = b.provider !== undefined ? (typeof b.provider === 'string' ? J(b.provider) : b.provider || {}) : PV_(c.provider), pt = pv.type, Pp = providers[pt];
     const pp = pt !== 'paypal' && extraCfg(pv, 'paypal') && (extraCfg(pv, 'paypal').clientId) && curOf(providers.paypal).includes(b.currency);
     if (pt && pt !== 'test' && Pp && !curOf(Pp).includes(b.currency) && !pp) return bad(res, `${Pp.label} לא גובה ${CUR.NAME[b.currency] ? 'ב' + CUR.NAME[b.currency] : 'ב-' + b.currency} דרך GiveIL. אפשר: ${curOf(Pp).map(x => CUR.NAME[x] || x).join(', ')}${curOf(providers.paypal).includes(b.currency) ? '. אפשר להוסיף PayPal כאמצעי תשלום נוסף – PayPal גובה ב' + (CUR.NAME[b.currency] || b.currency) : ''}`); }
   const f = {
     title: String(b.title ?? c.title).slice(0, 120), subtitle: String(b.subtitle ?? c.subtitle).slice(0, 200), story: String(b.story ?? c.story).slice(0, 20000),
-    goal: +(b.goal ?? c.goal) || 0, bonus_goal: +(b.bonus_goal ?? c.bonus_goal) || 0, currency: CURS.includes(b.currency ?? c.currency) ? (b.currency ?? c.currency) : 'ILS', multiplier: 1,
+    goal: +(b.goal ?? c.goal) || 0, bonus_goal: +(b.bonus_goal ?? c.bonus_goal) || 0, currency: (b.currency ?? c.currency) === c.currency || CURS.includes(b.currency) ? (b.currency ?? c.currency) || 'ILS' : 'ILS', multiplier: 1,
     start_at: b.start_at ?? c.start_at, end_at: b.end_at ?? c.end_at, cover: safeUrl(b.cover ?? c.cover), logo: safeUrl(b.logo ?? c.logo), video: safeUrl(b.video ?? c.video),
     color: /^#[0-9a-f]{6}$/i.test(b.color || '') ? b.color : c.color, lang: b.lang === 'en' ? 'en' : 'he',
     settings: JSON.stringify({ ...J(c.settings), ...(b.settings || {}) }), provider: b.provider ? provEnc({ ...PV_(c.provider), ...b.provider }) : c.provider
@@ -1550,7 +1575,7 @@ app.put('/api/me/notify', auth, (req, res) => { if (req.user.sub) return bad(res
   cfg.big = Math.max(0, Math.min(10000000, Math.round(+b.big || 0)));
   const to = String(b.to || '').split(/[,;\s]+/).filter(Boolean).slice(0, 5); if (to.some(x => !ADDR_OK(x))) return bad(res, 'אחת מכתובות המייל לא תקינה'); cfg.to = to.join(', ');
   db.prepare('INSERT INTO org_notify(org,cfg) VALUES(?,?) ON CONFLICT(org) DO UPDATE SET cfg=excluded.cfg').run(req.user.oid, JSON.stringify(cfg)); res.json({ ok: true, cfg }); });
-app.delete('/api/campaigns/:id', auth, own, (req, res) => { if (J(req.c.settings).demo) return bad(res, 'זה קמפיין הדוגמה שמוצג בדף הבית של GiveIL, ולכן אי אפשר למחוק אותו. הוא לא מופיע ברשימת הקמפיינים שלכם, ואפשר לערוך אותו מניהול-על.'); const real = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid'").get(req.c.id); if (real.n && req.user.role !== 'admin') return bad(res, `בקמפיין יש ${real.n} תרומות אמיתיות, ולכן אי אפשר למחוק אותו. אפשר לסיים אותו, או לפנות אלינו.`); db.prepare('DELETE FROM campaigns WHERE id=?').run(req.c.id); ev(req, 'campaign.delete', { level: real.n ? 'warn' : 'info', cid: req.c.id, msg: `${req.c.title}${real.n ? ` (${real.n} תרומות, ₪${real.s})` : ''}` }); res.json({ ok: true }); });
+app.delete('/api/campaigns/:id', auth, own, (req, res) => { if (J(req.c.settings).demo) return bad(res, 'זה קמפיין הדוגמה שמוצג בדף הבית של GiveIL, ולכן אי אפשר למחוק אותו. הוא לא מופיע ברשימת הקמפיינים שלכם, ואפשר לערוך אותו מניהול-על.'); const real = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE campaign_id=? AND test=0 AND status='paid'").get(req.c.id); if (real.n && req.user.role !== 'admin') return bad(res, `בקמפיין יש ${real.n} תרומות אמיתיות, ולכן אי אפשר למחוק אותו. אפשר לסיים אותו, או לפנות אלינו.`); db.prepare('DELETE FROM campaigns WHERE id=?').run(req.c.id); ev(req, 'campaign.delete', { level: real.n ? 'warn' : 'info', cid: req.c.id, msg: `${req.c.title}${real.n ? ` (${real.n} תרומות, ₪${real.s})` : ''}` }); res.json({ ok: true }); });
 app.post('/api/campaigns/:id/duplicate', auth, own, (req, res) => {
   const c = req.c; let slug = c.slug + '-copy'; while (db.prepare('SELECT 1 FROM campaigns WHERE slug=?').get(slug)) slug += crypto.randomBytes(1).toString('hex');
   const r = db.prepare('INSERT INTO campaigns(user_id,slug,title,subtitle,story,goal,bonus_goal,currency,multiplier,start_at,end_at,cover,logo,video,color,lang,settings,provider) SELECT user_id,?,title||\' (עותק)\',subtitle,story,goal,bonus_goal,currency,multiplier,start_at,end_at,cover,logo,video,color,lang,settings,provider FROM campaigns WHERE id=?').run(slug, c.id);
@@ -1636,7 +1661,8 @@ app.get('/api/campaigns/:id/donations', auth, own, (req, res) => {
       if (ph.length === 9) add('p' + ph + kind, d); else if (em) add('e' + em + kind, d); }
     for (const [k, ds] of Object.entries(g)) { if (ds.length < 2) continue; const t = d => Date.parse(String(d.created).replace(' ', 'T') + 'Z');
       for (const a of ds) { const others = ds.filter(b => b.id !== a.id && (k[0] === 'r' || Math.abs(t(a) - t(b)) < 3 * 864e5)).map(b => b.id); if (others.length) DUP[a.id] = [...new Set([...(DUP[a.id] || []), ...others])]; } } }
-  res.json(db.prepare(sql).all(...p).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id, doneLater: d.doneLater } : ({ ...d, how: payWay(d), meta: undefined, keva_missing: kevaMissing(d) || undefined, dup: DUP[d.id] })));
+  // the management screens count in the campaign's currency: a donation paid in another one comes by its value, with what was charged beside it
+  res.json(db.prepare(sql).all(...p).map(d => d.fx && d.fx !== 1 ? { ...d, paid_in: { amount: d.amount, currency: d.currency, sym: CSYM(d.currency) }, amount: inCamp(d), shown: d.shown != null ? Math.round(d.shown * d.fx) : d.shown } : d).map(d => lite ? { id: d.id, amount: d.amount, status: d.status, test: d.test, created: d.created, paid_at: d.paid_at, monthly: d.monthly, team_id: d.team_id, doneLater: d.doneLater } : ({ ...d, how: payWay(d), meta: undefined, keva_missing: kevaMissing(d) || undefined, dup: DUP[d.id] })));
 });
 const XLSX = require('./lib/xlsx');
 const ST_HE = { paid: 'שולם', pending: 'ממתין', failed: 'נכשל', refunded: 'הוחזר', cancelled: 'בוטל' };
@@ -1647,6 +1673,8 @@ const today = () => new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jer
 app.get('/api/campaigns/:id/donations.xlsx', auth, own, (req, res) => {
   const c = req.c; const all = db.prepare("SELECT d.*, t.name team, g.name grp FROM donations d LEFT JOIN teams t ON t.id=d.team_id LEFT JOIN team_groups g ON g.id=t.group_id WHERE d.campaign_id=? AND (d.test=? OR d.provider='import') ORDER BY COALESCE(d.paid_at,d.created), d.id").all(c.id, isTest(c) ? 1 : 0);
   const kind = d => d.monthly ? 'הוראת קבע' : (d.installments > 1 ? 'תשלומים' : 'חד-פעמי');
+  // the report is in the campaign's currency: a donation paid in another one is listed by its value, and the note says what was charged
+  for (const d of all) if (d.fx && d.fx !== 1) { d.note = `שולם ${CSYM(d.currency)}${(+d.amount || 0).toLocaleString('en-US')} (שער ${d.fx})${d.note ? ' · ' + d.note : ''}`; if (d.shown != null) d.shown = Math.round(d.shown * d.fx); d.amount = inCamp(d); }
   const GS = groupStats(c, isTest(c)), hasG = GS.length > 0;
   // each donation's history in one cell, oldest first: when, who, what changed
   const HL = {}, hd = v => new Date(String(v).replace(' ', 'T') + 'Z').toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -1738,7 +1766,9 @@ function donUpdate(c, d, b, user) {
 app.patch('/api/campaigns/:id/donations/:did', auth, own, (req, res) => {
   actor(actorOf(req.user));
   const d = db.prepare('SELECT * FROM donations WHERE id=? AND campaign_id=?').get(req.params.did, req.c.id); if (!d) return bad(res, 'not found', 404);
-  donUpdate(req.c, d, { ...(req.body || {}) }, req.user);
+  // a sum typed in the management screen is in the campaign's currency; a donation paid in another one keeps its own
+  const body = { ...(req.body || {}) }; if (d.fx && d.fx !== 1 && body.amount !== undefined && +body.amount > 0) { const same = [inCamp(d), Math.round(inCamp(d) / Math.max(1, +d.installments || 1))].some(v => Math.abs(+body.amount - v) <= 1); if (!same) return bad(res, `התרומה שולמה ב${CUR.NAME[d.currency] || d.currency} (${CSYM(d.currency)}${d.amount}). את הסכום שלה לא משנים כאן`); delete body.amount; }
+  donUpdate(req.c, d, body, req.user);
   emit(req.c.id, 'refresh', { stats: stats(req.c, d.test), teams: teamStats(req.c, d.test) }); res.json({ ok: true });
 });
 app.post('/api/campaigns/:id/donations/bulk', auth, own, (req, res) => {
@@ -1770,11 +1800,11 @@ app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
 app.get('/api/admin/overview', auth, adm, (req, res) => res.json({
   users: db.prepare('SELECT id,parent_id,manager_id,(SELECT m.email FROM users m WHERE m.id=users.manager_id) mgr_email,email,name,org,org_number,org_name,acct,org_verified,org_status,phone,role,created,role_title,address,city,website,s46,consent_at,marketing,email_verified,plan_until,blocked,block_note,last_seen,logins,(SELECT COUNT(*) FROM contracts WHERE user_id=users.id) contracts,(SELECT status FROM contracts WHERE user_id=users.id ORDER BY id DESC LIMIT 1) contract_status,(SELECT COUNT(*) FROM campaigns WHERE user_id=users.id) campaigns FROM users ORDER BY id DESC').all(),
-  campaigns: db.prepare("SELECT c.id,c.slug,c.title,c.status,c.paid,c.user_id,c.settings,(SELECT COALESCE(SUM(n),0) FROM pv WHERE k='c:'||c.id AND day>=date('now','-6 day')) views7,u.plan_until,c.goal,c.multiplier,c.end_at,c.created,u.email owner,u.org_name, (SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n, (SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, providerOk: !!st.providerOk, msg: { email: (st.msg || {}).email !== false, wa: !!(st.msg || {}).wa, sms: !!(st.msg || {}).sms } }; }),
-  totals: db.prepare("SELECT COUNT(*) donations, COALESCE(SUM(amount),0) raised FROM donations WHERE status='paid' AND test=0").get(),
+  campaigns: db.prepare("SELECT c.id,c.slug,c.title,c.status,c.paid,c.user_id,c.settings,(SELECT COALESCE(SUM(n),0) FROM pv WHERE k='c:'||c.id AND day>=date('now','-6 day')) views7,u.plan_until,c.goal,c.multiplier,c.end_at,c.created,u.email owner,u.org_name, (SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n, (SELECT COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, providerOk: !!st.providerOk, msg: { email: (st.msg || {}).email !== false, wa: !!(st.msg || {}).wa, sms: !!(st.msg || {}).sms } }; }),
+  totals: db.prepare("SELECT COUNT(*) donations, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) raised FROM donations WHERE status='paid' AND test=0").get(),
   live: db.prepare("SELECT COUNT(*) c FROM campaigns WHERE status='live'").get().c,
-  today: db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE status='paid' AND test=0 AND date(paid_at)=date('now')").get(),
-  daily: db.prepare("SELECT date(paid_at) d, COUNT(*) n, SUM(amount) s FROM donations WHERE status='paid' AND test=0 AND paid_at>=date('now','-30 day') GROUP BY d ORDER BY d").all()
+  today: db.prepare("SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE status='paid' AND test=0 AND date(paid_at)=date('now')").get(),
+  daily: db.prepare("SELECT date(paid_at) d, COUNT(*) n, SUM(ROUND(amount*COALESCE(fx,1))) s FROM donations WHERE status='paid' AND test=0 AND paid_at>=date('now','-30 day') GROUP BY d ORDER BY d").all()
 }));
 app.get('/api/admin/contracts', auth, adm, (_, res) => res.json(db.prepare("SELECT id,user_id,name,id_number,role_title,org,org_number,email,phone,sent,created,method,file,docs,status,review_note FROM contracts ORDER BY status='pending' DESC, id DESC").all().map(c => ({ ...c, docs: J(c.docs) }))));
 app.post('/api/admin/users/:id/reset', auth, adm, (req, res) => { const pw = 'Ttm' + crypto.randomBytes(3).toString('hex') + '!'; db.prepare('UPDATE users SET pass=?, tv=COALESCE(tv,0)+1 WHERE id=?').run(hashPw(pw), req.params.id); ev(req, 'admin.reset_pw', { meta: { target: +req.params.id } }); res.json({ ok: true, password: pw }); });
@@ -1840,7 +1870,7 @@ app.post('/api/admin/users', auth, adm, limit(30, 600000), async (req, res) => {
 const wipePlan = id => {
   const cids = db.prepare('SELECT id FROM campaigns WHERE user_id=?').all(id).map(c => c.id);
   const q = cids.length ? `(${cids.map(() => '?').join(',')})` : '(NULL)';
-  const d = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN status='paid' AND test=0 THEN amount END),0) s, COALESCE(SUM(CASE WHEN status='paid' AND test=0 THEN 1 END),0) paid FROM donations WHERE campaign_id IN ${q}`).get(...cids);
+  const d = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN status='paid' AND test=0 THEN ROUND(amount*COALESCE(fx,1)) END),0) s, COALESCE(SUM(CASE WHEN status='paid' AND test=0 THEN 1 END),0) paid FROM donations WHERE campaign_id IN ${q}`).get(...cids);
   return {
     cids, campaigns: cids.length, live: db.prepare(`SELECT COUNT(*) n FROM campaigns WHERE user_id=? AND status='live'`).get(id).n,
     donations: d.n, paid: d.paid, raised: d.s,
@@ -1905,9 +1935,9 @@ app.get('/api/admin/live', auth, adm, (req, res) => {
     health: { uptime: Math.round((Date.now() - BOOT) / 1000), rss: m.rss, heap: m.heapUsed, node: process.version, db: z.db, uploads: z.uploads, priv: z.priv, commit: (process.env.RAILWAY_GIT_COMMIT_SHA || '').slice(0, 7), backups: (() => { try { const l = fs.readdirSync(BK_DIR).sort(); return { n: l.length, last: l.filter(x => x.startsWith('hourly')).pop() || '' }; } catch { return { n: 0, last: '' }; } })(), mail: mail.enabled(), sse: [...subs.values()].reduce((a, s) => a + s.size, 0) },
     today: {
       signups: dayCount('user.signup'), logins: dayCount('auth.login'), failed: dayCount('auth.fail'), created: dayCount('campaign.create'),
-      donations: q1("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE status='paid' AND test=0 AND paid_at>=datetime('now','start of day')"),
+      donations: q1("SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE status='paid' AND test=0 AND paid_at>=datetime('now','start of day')"),
       pending: q1("SELECT COUNT(*) n FROM donations WHERE status='pending' AND test=0 AND created>=datetime('now','start of day')").n,
-      recovered: q1("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE status='paid' AND test=0 AND resumed_from IS NOT NULL AND paid_at>=datetime('now','start of day')"),
+      recovered: q1("SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE status='paid' AND test=0 AND resumed_from IS NOT NULL AND paid_at>=datetime('now','start of day')"),
       failedPay: q1("SELECT COUNT(*) n FROM donations WHERE status='failed' AND test=0 AND created>=datetime('now','start of day')").n,
       views: db.prepare("SELECT k, n FROM pv WHERE day=date('now') ORDER BY n DESC").all(),
       errors: q1("SELECT COUNT(*) n FROM events WHERE level='error' AND at>=datetime('now','-1 day')").n,
@@ -1932,8 +1962,8 @@ app.get('/api/admin/live', auth, adm, (req, res) => {
     alerts: evRows("WHERE e.level IN ('error','warn')", [], 12),
     feed: evRows("WHERE e.type NOT IN ('donation.test')", [], 40),
     board: {
-      camps: db.prepare("SELECT c.id,c.slug,c.title,c.goal,c.paid,c.end_at,c.settings,u.plan_until,u.org_name,u.org,u.email,u.id uid,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) sToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) nToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='pending' AND d.test=0 AND d.created<datetime('now','-30 minute') AND d.created>=datetime('now','-7 day') AND NOT EXISTS (SELECT 1 FROM donations p WHERE p.campaign_id=d.campaign_id AND p.status='paid' AND p.test=d.test AND p.id>d.id AND (p.resumed_from=d.id OR (COALESCE(d.phone,'')<>'' AND REPLACE(REPLACE(COALESCE(p.phone,''),'-',''),' ','')=REPLACE(REPLACE(d.phone,'-',''),' ','')) OR (COALESCE(d.email,'')<>'' AND LOWER(COALESCE(p.email,''))=LOWER(d.email))))) stuck,(SELECT MAX(paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) last FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' ORDER BY sToday DESC, raised DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, provider: st.provider?.type || '', providerOk: !!st.providerOk, providerWait: st.providerReview?.status === 'pending', unpaid: !c.paid && !(c.plan_until && c.plan_until >= new Date().toISOString().slice(0, 10)), viewers: (subs.get(c.id) || { size: 0 }).size }; }),
-      stuck: q1(`SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations d WHERE status='pending' AND test=0 AND created<datetime('now','-30 minute') AND created>=datetime('now','-7 day') AND NOT ${DONE_LATER}`),
+      camps: db.prepare("SELECT c.id,c.slug,c.title,c.goal,c.paid,c.end_at,c.settings,u.plan_until,u.org_name,u.org,u.email,u.id uid,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised,(SELECT COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) sToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0 AND d.paid_at>=datetime('now','start of day')) nToday,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='pending' AND d.test=0 AND d.created<datetime('now','-30 minute') AND d.created>=datetime('now','-7 day') AND NOT EXISTS (SELECT 1 FROM donations p WHERE p.campaign_id=d.campaign_id AND p.status='paid' AND p.test=d.test AND p.id>d.id AND (p.resumed_from=d.id OR (COALESCE(d.phone,'')<>'' AND REPLACE(REPLACE(COALESCE(p.phone,''),'-',''),' ','')=REPLACE(REPLACE(d.phone,'-',''),' ','')) OR (COALESCE(d.email,'')<>'' AND LOWER(COALESCE(p.email,''))=LOWER(d.email))))) stuck,(SELECT MAX(paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) last FROM campaigns c JOIN users u ON u.id=c.user_id WHERE c.status='live' ORDER BY sToday DESC, raised DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, provider: st.provider?.type || '', providerOk: !!st.providerOk, providerWait: st.providerReview?.status === 'pending', unpaid: !c.paid && !(c.plan_until && c.plan_until >= new Date().toISOString().slice(0, 10)), viewers: (subs.get(c.id) || { size: 0 }).size }; }),
+      stuck: q1(`SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations d WHERE status='pending' AND test=0 AND created<datetime('now','-30 minute') AND created>=datetime('now','-7 day') AND NOT ${DONE_LATER}`),
       payFail: q1("SELECT COUNT(*) n FROM events WHERE type='payment.error' AND at>=datetime('now','-1 day')").n,
       pays: db.prepare("SELECT p.id,p.kind,p.amount,p.ref,p.created,p.user_id,u.org_name,u.org,u.email,c.title FROM payments p LEFT JOIN users u ON u.id=p.user_id LEFT JOIN campaigns c ON c.id=p.campaign_id WHERE p.status='pending' ORDER BY p.id DESC LIMIT 12").all()
     }
@@ -1970,8 +2000,8 @@ app.get('/api/admin/users/:id', auth, adm, (req, res) => {
   const u = db.prepare('SELECT id,email,name,phone,org,org_name,org_number,acct,org_verified,org_status,role,role_title,address,city,website,created,email_verified,plan_until,blocked,block_note,last_seen,last_ip,logins,price_campaign,price_monthly,manager_id FROM users WHERE id=?').get(req.params.id); if (!u) return bad(res, 'not found', 404);
   // a coordinator and the nonprofits he runs, both ways
   const manager = u.manager_id ? db.prepare('SELECT id,name,phone,email FROM users WHERE id=?').get(u.manager_id) : null;
-  const managed = db.prepare("SELECT u.id,u.org_name,u.org,u.org_number,u.org_verified,(SELECT COUNT(*) FROM campaigns c WHERE c.user_id=u.id) campaigns,(SELECT COUNT(*) FROM campaigns c WHERE c.user_id=u.id AND c.status='live') live,(SELECT COALESCE(SUM(d.amount),0) FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=u.id AND d.status='paid' AND d.test=0) raised FROM users u WHERE u.manager_id=? ORDER BY u.id").all(u.id);
-  res.json({ user: u, manager, managed, base: pricing(), team: db.prepare('SELECT id,name,phone,role_title,last_seen,' + 'em' + 'ail FROM users WHERE parent_id=? ORDER BY id').all(u.id), campaigns: db.prepare("SELECT c.id,c.title,c.slug,c.status,c.paid,c.goal,c.currency,c.settings,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c WHERE c.user_id=? ORDER BY c.id DESC").all(u.id).map(c => ({ ...c, big: isBig(c), quote: bigQuote(c) ? bigQuote(c).price : null, asked: !!J(c.settings).quoteAsked, settings: undefined })), payments: db.prepare('SELECT id,kind,amount,status,created FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(u.id), contracts: db.prepare('SELECT id,status,created,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 5').all(u.id), events: evRows('WHERE e.user_id=?', [u.id], 60) });
+  const managed = db.prepare("SELECT u.id,u.org_name,u.org,u.org_number,u.org_verified,(SELECT COUNT(*) FROM campaigns c WHERE c.user_id=u.id) campaigns,(SELECT COUNT(*) FROM campaigns c WHERE c.user_id=u.id AND c.status='live') live,(SELECT COALESCE(SUM(ROUND(d.amount*COALESCE(d.fx,1))),0) FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=u.id AND d.status='paid' AND d.test=0) raised FROM users u WHERE u.manager_id=? ORDER BY u.id").all(u.id);
+  res.json({ user: u, manager, managed, base: pricing(), team: db.prepare('SELECT id,name,phone,role_title,last_seen,' + 'em' + 'ail FROM users WHERE parent_id=? ORDER BY id').all(u.id), campaigns: db.prepare("SELECT c.id,c.title,c.slug,c.status,c.paid,c.goal,c.currency,c.settings,(SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n,(SELECT COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c WHERE c.user_id=? ORDER BY c.id DESC").all(u.id).map(c => ({ ...c, big: isBig(c), quote: bigQuote(c) ? bigQuote(c).price : null, asked: !!J(c.settings).quoteAsked, settings: undefined })), payments: db.prepare('SELECT id,kind,amount,status,created FROM payments WHERE user_id=? ORDER BY id DESC LIMIT 20').all(u.id), contracts: db.prepare('SELECT id,status,created,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 5').all(u.id), events: evRows('WHERE e.user_id=?', [u.id], 60) });
 });
 app.post('/api/admin/users/:id/block', auth, adm, (req, res) => {
   const id = +req.params.id; if (id === req.user.id) return bad(res, 'אי אפשר להשעות את עצמכם');
@@ -2033,7 +2063,7 @@ app.get('/api/c/:slug', (req, res) => {
   const t = req.query.team ? db.prepare('SELECT id,slug,name,goal,photo,descr,group_id FROM teams WHERE campaign_id=? AND slug=?').get(c.id, req.query.team) : null;
   const ts = teamStats(c, test);
   res.json({
-    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || (isEnded(c) && !openAfterEnd(c)) ||(!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), openAfter: openAfterEnd(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
+    campaign: { closed: (!isTest(c) && (PV_(c.provider).type || 'test') === 'test') || paused || (isEnded(c) && !openAfterEnd(c)) ||(!!J(c.settings).standing && !!campLimit(c)), paused, ended: isEnded(c), openAfter: openAfterEnd(c), payMethods: payMethods(c), updates: db.prepare('SELECT id,title,body,image,created FROM updates WHERE campaign_id=? ORDER BY id DESC LIMIT 20').all(c.id), id: c.id, slug: c.slug, title: c.title, subtitle: c.subtitle, story: c.story, goal: c.goal, bonus_goal: c.bonus_goal, currency: c.currency, curs: payCurs(c).map(k => ({ code: k, sym: CSYM(k), rate: fxRate(k, c.currency || 'ILS') })), multiplier: c.multiplier, start_at: c.start_at, end_at: c.end_at, status: c.status, cover: c.cover, logo: c.logo, video: c.video, color: c.color, lang: c.lang, settings: s, test, providerType: PV_(c.provider).type || 'test', noMonthly: monthlyOff(c), noInst: instOff(c), org: orgOf(c) },
     levels: db.prepare('SELECT id,name,amount,descr,stock,icon,monthly,months,kind,(SELECT COALESCE(SUM(COALESCE(qty,1)),0) FROM donations WHERE level_id=levels.id AND status=\'paid\' AND test=?) used FROM levels WHERE campaign_id=? ORDER BY pos,id').all(test ? 1 : 0, c.id).filter(l => !(l.monthly && monthlyOff(c))),
     torah: (() => { const t = TORAH(c); if (!t.on) return null; const by = {}; for (const r of db.prepare("SELECT l.kind k, COALESCE(SUM(COALESCE(d.qty,1)),0) n FROM donations d JOIN levels l ON l.id=d.level_id WHERE d.campaign_id=? AND d.status='paid' AND d.test=? GROUP BY l.kind").all(c.id, test ? 1 : 0)) if (r.k) by[r.k] = r.n; return { ...t, sold: by, parashot: PARASHA, taken: takenParashot(c, test) }; })(),
     teams: ts, groups: groupStats(c, test, ts), team: t, matchers: db.prepare('SELECT name,logo FROM matchers WHERE campaign_id=? ORDER BY pos,id').all(c.id),
@@ -2107,7 +2137,12 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (isEnded(c) && !openAfterEnd(c)) return bad(res, 'הקמפיין הסתיים – תודה לכל מי שתרם!');
   const s = J(c.settings); const b = req.body || {};
   if (s.adminPaused) return bad(res, 'התרומות בקמפיין מושהות זמנית');
-  const amount = Math.round(+b.amount || 0); if (amount < (s.minAmount || 1)) return bad(res, `סכום מינימלי ₪${s.minAmount || 1}`); if (amount > 5000000) return bad(res, 'סכום גבוה מדי');
+  // the donor may pay in another currency the campaign opened: the amount is then in that currency, and the rate is kept with the donation
+  const baseCur = c.currency || 'ILS', payCur = b.cur && String(b.cur) !== baseCur ? String(b.cur) : baseCur, fx = payCur === baseCur ? null : (payCurs(c).includes(payCur) ? fxRate(payCur, baseCur) : 0);
+  if (payCur !== baseCur && !fx) return bad(res, 'אי אפשר לתרום במטבע הזה בקמפיין – בחרו מטבע אחר');
+  if (payCur !== baseCur && (b.level_id || b.parasha || +b.qty > 1)) return bad(res, `תרומה זו נעשית ב${CUR.NAME[baseCur] || baseCur} בלבד`);
+  const amount = Math.round(+b.amount || 0), minPay = fx ? Math.max(1, Math.ceil((s.minAmount || 1) / fx)) : (s.minAmount || 1);
+  if (amount < minPay) return bad(res, `סכום מינימלי ${CSYM(payCur)}${minPay}`); if (amount * (fx || 1) > 5000000) return bad(res, 'סכום גבוה מדי');
   const name = String(b.name || '').trim().slice(0, 80); if (name.length < 2) return bad(res, 'נא להזין שם');
   const phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20); const email = String(b.email || '').trim().slice(0, 120);
   // each field is judged on its own, so the donor is told which one is wrong - and a mistyped
@@ -2148,7 +2183,7 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   const type = isTest(c) ? 'test' : (prov.type || 'test'); const cfg = prov;
   if (!isTest(c) && type === 'test') return bad(res, 'התרומות בקמפיין זה סגורות');
   const P = providers[type]; if (!P) return bad(res, 'ספק סליקה לא מוגדר');
-  if (!isTest(c) && !curOf(P).includes(c.currency || 'ILS')) return bad(res, (curOf(P).length === 1 ? `${P.label} גובה בשקלים בלבד` : `${P.label} לא גובה במטבע הזה`) + ' – פנו לעמותה');
+  if (!isTest(c) && !curOf(P).includes(payCur)) return bad(res, (curOf(P).length === 1 ? `${P.label} גובה בשקלים בלבד` : `${P.label} לא גובה במטבע הזה`) + ' – פנו לעמותה');
   const viaNoMonthly = via && (P.noMonthly || (P.monthlyOk && !P.monthlyOk(cfg)));
   if (viaNoMonthly && (b.monthly || (level && level.monthly))) return bad(res, `ב-${P.label} התרומה היא חד-פעמית. להוראת קבע בחרו כרטיס אשראי`);
   if (via && P.noInstallments && (+b.installments || 1) > 1) return bad(res, `ב-${P.label} התרומה היא בתשלום אחד`);
@@ -2169,8 +2204,9 @@ app.post('/api/c/:slug/donate', limit(600, 60000), async (req, res) => {
   if (s.idField === 'required') { const z = String(b.id_number || '').replace(/\D/g, ''); if (z.length < 8 || z.length > 9) return bad(res, 'נא להזין מספר תעודת זהות תקין'); }
   // the link's own parameters: up to 20, plain keys, short values (anything else is dropped, never refused)
   const params = {}; if (b.params && typeof b.params === 'object' && !Array.isArray(b.params)) for (const [k, v] of Object.entries(b.params).slice(0, 20)) { if (/^[A-Za-z0-9_.\-]{1,40}$/.test(k) && (typeof v === 'string' || typeof v === 'number')) params[k] = String(v).slice(0, 200); }
-  const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind,params) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, c.currency, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null, Object.keys(params).length ? JSON.stringify(params) : null);
+  const r = db.prepare('INSERT INTO donations(campaign_id,team_id,level_id,amount,currency,name,phone,email,id_number,dedication,anonymous,status,test,provider,installments,monthly,token,qty,parasha,ded_kind,params) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(c.id, team ? team.id : null, level ? level.id : null, finalAmount, payCur, name, phone, email, String(b.id_number || '').replace(/\D/g, '').slice(0, 9), String(b.dedication || '').slice(0, 300), b.anonymous && s.allowAnon !== false ? 1 : 0, 'pending', isTest(c) ? 1 : 0, type, inst, isMonthly ? 1 : 0, token, qty, parasha || null, ['לזכות','לעילוי נשמת','לרפואת','לזכר','להצלחת','לרפואה שלמה'].includes(String(b.ded_kind||'').trim()) ? String(b.ded_kind).trim() : null, Object.keys(params).length ? JSON.stringify(params) : null);
   if (resumed) db.prepare('UPDATE donations SET resumed_from=? WHERE id=?').run(resumed.id, r.lastInsertRowid);
+  if (fx) db.prepare('UPDATE donations SET fx=? WHERE id=?').run(Math.round(fx * 1e6) / 1e6, r.lastInsertRowid);
   if (tname) db.prepare('UPDATE donations SET tname=? WHERE id=?').run(tname, r.lastInsertRowid);
   if (b.mkt === true && !isTest(c)) { const on = ((s.org || {}).name) || senderOf(c.user_id).name || c.title; db.prepare('UPDATE donations SET mkt=1 WHERE id=?').run(r.lastInsertRowid); consentGrant(c.user_id, { phone, email }, 'donation', req, 'd' + r.lastInsertRowid, CONSENT_TXT(on)); }
   try { queueSse(c.id, 'started', null); } catch { } // the dashboard shows the donation as "in process" right away (at most once per batch)
@@ -2318,10 +2354,10 @@ async function ambassadorFlow(c, d) { // called after a donation is paid
   const pre = d.test ? '[בדיקה] ' : '', A = autoOf(c), wa = waOn(c);
   // the thank-you also invites the donor to raise money for the campaign, so it goes only to a donor who ticked the box
   if (wa && d.phone && (d.test || mktOk(c.user_id, d)) && J(c.settings).allowJoin !== false && !isEnded(c) && !db.prepare('SELECT 1 FROM teams WHERE campaign_id=? AND (phone=? OR from_donation=?)').get(c.id, d.phone, d.id))
-    await waSend(c, d.phone, pre + waFill(waTpl(c, 'thanks'), { name: first(d.name), amount: nis(d.amount, c), campaign: c.title, join: `${SITE()}/j/${d.token}`, link: `${SITE()}/c/${c.slug}` }) + tailOut(c.user_id, d), 'תודה לתורם');
+    await waSend(c, d.phone, pre + waFill(waTpl(c, 'thanks'), { name: first(d.name), amount: nis(d.amount, d.currency ? d : c), campaign: c.title, join: `${SITE()}/j/${d.token}`, link: `${SITE()}/c/${c.slug}` }) + tailOut(c.user_id, d), 'תודה לתורם');
   if (d.team_id) {
     const t = db.prepare('SELECT * FROM teams WHERE id=?').get(d.team_id); if (!t || optedOut(c.user_id, t)) return;
-    const p = teamProgress(t, d.test); const v = { donor: d.anonymous ? 'תורם/ת אנונימי/ת' : first(d.name), amount: nis(d.amount, c), raised: nis(p.s, c), ofgoal: t.goal ? ` מתוך ${nis(t.goal, c)}` : '', count: p.n, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}`, name: first(t.name), campaign: c.title };
+    const p = teamProgress(t, d.test); const v = { donor: d.anonymous ? 'תורם/ת אנונימי/ת' : first(d.name), amount: nis(d.amount, d.currency ? d : c), raised: nis(p.s, c), ofgoal: t.goal ? ` מתוך ${nis(t.goal, c)}` : '', count: p.n, link: `${SITE()}/c/${c.slug}/${t.slug}`, area: `${SITE()}/c/${c.slug}/${t.slug}`, name: first(t.name), campaign: c.title };
     if (wa && t.phone) await waSend(c, t.phone, pre + waFill(waTpl(c, 'donation'), v) + tailOut(c.user_id, t), 'עדכון לשגריר');
     if (A.ambDonSms && !d.test && t.phone && chOn(c, 'sms')) smsFor(c, String(t.phone).replace(/[^\d+]/g, ''), smsClean(waFill(A.ambDonSmsText, { ...v, campaign: smsName(c), link: bareUrl(v.link), area: bareUrl(v.area) })), { svc: true }).catch(e => logEvent('sms.error', { level: 'warn', cid: c.id, msg: `עדכון לשגריר: ${e.message}`.slice(0, 200) }));
     if (A.ambDonMail && t.email && mail.enabled() && !d.test) mailFor(c, { to: t.email, subject: `🎉 ${v.donor} תרם/ה ${v.amount} דרככם – ${c.title}`, html: mail.layout(`${v.donor} תרם/ה ${v.amount} דרככם! 🎉`, `<p>עד עכשיו גייסתם <b>${v.raised}</b>${v.ofgoal} מ-${v.count} תורמים.</p><p>הדף שלכם בקמפיין: <a href="${v.link}">${v.link}</a></p>`, adFooter(c.user_id, t)) }).catch(() => { });
@@ -2360,7 +2396,7 @@ app.get('/r/:token', (req, res) => {
 });
 app.get('/api/resume/:token', (req, res) => {
   const d = db.prepare('SELECT * FROM donations WHERE token=?').get(req.params.token); if (!d || (d.status === 'paid' && !needsRecharge(d))) return bad(res, 'not found', 404);
-  res.json({ name: d.name, phone: d.phone, email: d.email, dedication: d.dedication, anonymous: !!d.anonymous, team_id: d.team_id, level_id: d.level_id, monthly: !!d.monthly, months: d.installments, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount });
+  res.json({ name: d.name, phone: d.phone, email: d.email, dedication: d.dedication, anonymous: !!d.anonymous, team_id: d.team_id, level_id: d.level_id, monthly: !!d.monthly, months: d.installments, cur: d.currency, amount: d.monthly && d.installments > 1 ? Math.round(d.amount / d.installments) : d.amount });
 });
 app.get('/a/:key', (req, res) => { const x = ambGet(req.params.key); res.redirect(x ? `/c/${encodeURIComponent(x.c.slug)}/${encodeURIComponent(x.t.slug)}` : '/'); });
 app.get('/j/:token', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Robots-Tag', 'noindex'); res.sendFile(pub('amb.html')); });
@@ -2369,7 +2405,7 @@ app.get('/api/amb/:key', (req, res) => {
   const x = ambGet(req.params.key); if (!x) return bad(res, 'not found', 404); const { t, c } = x; const test = isTest(c); const s = J(c.settings);
   const p = teamProgress(t, test); const all = teamStats(c, test); const rank = all.findIndex(a => a.id === t.id) + 1;
   const GS = t.group_id ? groupStats(c, test, all) : [], gi = GS.findIndex(g => g.id === t.group_id), g = GS[gi];
-  const donors = db.prepare("SELECT name, anonymous, amount, dedication, paid_at FROM donations WHERE team_id=? AND status='paid' AND test=? ORDER BY id DESC LIMIT 200").all(t.id, test ? 1 : 0).map(d => ({ name: d.anonymous ? '' : d.name, amount: d.amount, dedication: d.dedication || '', at: d.paid_at }));
+  const donors = db.prepare("SELECT name, anonymous, amount, currency, dedication, paid_at FROM donations WHERE team_id=? AND status='paid' AND test=? ORDER BY id DESC LIMIT 200").all(t.id, test ? 1 : 0).map(d => ({ name: d.anonymous ? '' : d.name, amount: d.amount, currency: d.currency, dedication: d.dedication || '', at: d.paid_at }));
   res.json({ team: { name: t.name, slug: t.slug, goal: t.goal, descr: t.descr, phone: t.phone ? t.phone.slice(0, 3) + '•••' + t.phone.slice(-3) : '' }, campaign: { title: c.title, slug: c.slug, goal: c.goal, currency: c.currency, end_at: c.end_at, cover: c.cover || (s.media?.default?.desktop || [])[0] || '', color: c.color, ended: isEnded(c), test, stats: stats(c, test) }, me: { raised: p.s, count: p.n, rank, of: all.length }, group: g ? { name: g.name, goal: g.goal, raised: g.total, count: g.n, members: g.members, rank: gi + 1, of: GS.length } : null, top: all.slice(0, 5).map(a => ({ name: a.name, s: a.s, me: a.id === t.id })), donors, link: `${SITE()}/c/${c.slug}/${t.slug}`, waAuto: !!(getKV('msg').wa || {}).type && waOn(c) });
 });
 app.put('/api/amb/:key', limit(20, 600000), (req, res) => {
@@ -3290,7 +3326,7 @@ function renderMail(c, kind, r, baseUrl, footer = '') {
   const owner = db.prepare('SELECT org_name, org FROM users WHERE id=?').get(c.user_id) || {};
   return { subject: f(t.subject), html: mail.template({ title: f(t.title), body: f(t.body), image: t.image, btnText: f(t.btnText), btnUrl: f(t.btnUrl), color: t.color, logo: c.logo ? (baseUrl + c.logo) : '', org: (J(c.settings).org || {}).name || owner.org_name || owner.org || '', footer }) };
 }
-const fill = (tpl, r, c, baseUrl) => String(tpl).replace(/\{name\}/g, (r.name || '').split(' ')[0]).replace(/\{fullname\}/g, r.name || '').replace(/\{amount\}/g, r.amount ? String(r.amount) : '').replace(/\{link\}/g, baseUrl + (r.link || '/c/' + c.slug)).replace(/\{campaign\}/g, c.title).replace(/\{raised\}/g, String(stats(c, isTest(c)).total));
+const fill = (tpl, r, c, baseUrl) => String(tpl).replace(/₪\{amount\}/g, r.amount ? CSYM(r.currency || c.currency) + '{amount}' : '₪{amount}').replace(/\{name\}/g, (r.name || '').split(' ')[0]).replace(/\{fullname\}/g, r.name || '').replace(/\{amount\}/g, r.amount ? String(r.amount) : '').replace(/\{link\}/g, baseUrl + (r.link || '/c/' + c.slug)).replace(/\{campaign\}/g, c.title).replace(/\{raised\}/g, String(stats(c, isTest(c)).total));
 async function sendSms(cfg, phone, text) {
   const to = phone.startsWith('0') ? '+972' + phone.slice(1) : (phone.startsWith('+') ? phone : '+' + phone);
   if (cfg.type === 'twilio') {
@@ -3328,9 +3364,9 @@ app.get('/api/support', (_, res) => { const s = getKV('support'); if (!s.phone) 
 app.put('/api/admin/support', auth, adm, (req, res) => { const b = req.body || {}; setKV('support', { phone: String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 20), email: String(b.email || '').slice(0, 120), text: String(b.text || '').slice(0, 200) }); res.json({ ok: true }); });
 app.get('/api/campaigns/:id/unfinished', auth, own, (req, res) => {
   const test = isTest(req.c) ? 1 : 0; const list = recipients(req.c, 'unfinished', false);
-  const all = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') AND NOT ${DONE_LATER}`).get(req.c.id, test);
+  const all = db.prepare(`SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') AND NOT ${DONE_LATER}`).get(req.c.id, test);
   const later = db.prepare(`SELECT COUNT(*) n FROM donations d WHERE campaign_id=? AND test=? AND status IN ('pending','failed') AND ${DONE_LATER}`).get(req.c.id, test).n;
-  const rec = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND resumed_from IS NOT NULL").get(req.c.id, test);
+  const rec = db.prepare("SELECT COUNT(*) n, COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE campaign_id=? AND test=? AND status='paid' AND resumed_from IS NOT NULL").get(req.c.id, test);
   res.json({ n: all.n, sum: all.s, doneLater: later, reachable: list.length, reachableSum: list.reduce((a, r) => a + (r.amount || 0), 0), recovered: rec });
 });
 // a paid pack opens SMS for the campaign by itself and adds its messages to the allowance (once per payment)
@@ -3444,7 +3480,7 @@ function guideCtx(uid, cid, req) {
   const adminU = db.prepare('SELECT role FROM users WHERE id=?').get(uid)?.role === 'admin'; const c = cid ? (adminU ? db.prepare('SELECT * FROM campaigns WHERE id=?').get(cid) : db.prepare('SELECT * FROM campaigns WHERE id=? AND user_id=?').get(cid, uid)) : null; if (!c) return null; uid = c.user_id;
   const st = stats(c, isTest(c)); const u = db.prepare('SELECT org_name,org,email_verified,plan_until,acct,plan_org FROM users WHERE id=?').get(uid) || {};
   const prov = PV_(c.provider), sett = J(c.settings); const ct = db.prepare('SELECT status FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(uid);
-  const top = db.prepare("SELECT t.name FROM teams t JOIN donations d ON d.team_id=t.id AND d.status='paid' WHERE t.campaign_id=? GROUP BY t.id ORDER BY SUM(d.amount) DESC LIMIT 1").get(c.id);
+  const top = db.prepare("SELECT t.name FROM teams t JOIN donations d ON d.team_id=t.id AND d.status='paid' WHERE t.campaign_id=? GROUP BY t.id ORDER BY SUM(d.amount*COALESCE(d.fx,1)) DESC LIMIT 1").get(c.id);
   let unfinished = 0; try { unfinished = recipients(c, 'unfinished', false).length; } catch { }
   const levels = db.prepare('SELECT COUNT(*) n FROM levels WHERE campaign_id=?').get(c.id).n;
   const paidTest = db.prepare("SELECT COUNT(*) n FROM donations WHERE campaign_id=? AND status='paid'").get(c.id).n;
@@ -3808,7 +3844,7 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   // what the campaign is, in the language search engines read: who is raising, for what, how much and in which currency
   const owner = db.prepare('SELECT org,org_name,org_number,website FROM users WHERE id=?').get(c.user_id) || {};
   const org = String(st.contact?.org || owner.org_name || owner.org || '').trim(), url = base(req) + '/c/' + c.slug;
-  const raised = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=0").get(c.id).s;
+  const raised = db.prepare("SELECT COALESCE(SUM(ROUND(amount*COALESCE(fx,1))),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=0").get(c.id).s;
   const ld = !['live', 'ended'].includes(c.status) || req.query.embed ? '' : `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org', '@type': 'WebPage', name: c.title, description: c.subtitle || '', url, inLanguage: c.lang || 'he',
     primaryImageOfPage: { '@type': 'ImageObject', url: img },
