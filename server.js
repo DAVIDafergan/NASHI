@@ -4015,7 +4015,15 @@ async function seoTick() { if (seoBusy) return; seoBusy = true; const B = CANON;
         const last = Date.parse(so.checked || 0) || 0; return now - last > (so.state === 'indexed' ? 7 : 1) * 864e5 - 3600e3 && now - Date.parse(so.sent) > (+process.env.SEO_DELAY_MS || 30 * 60e3); }).slice(0, 40);
       for (const c of due) { try { await seoCheck(c, B); } catch (e) { logEvent('seo.error', { level: 'warn', cid: c.id, msg: 'בדיקה בגוגל: ' + e.message }); if (e.status === 401 || e.status === 403) break; } await new Promise(z => setTimeout(z, 1500)); } }
   } catch (e) { console.log('seo', e.message); } finally { seoBusy = false; } }
-setTimeout(seoTick, 60e3).unref(); setInterval(seoTick, +process.env.SEO_TICK_MS || 10 * 60e3).unref();
+// the service account becomes an owner of the site in Search Console by itself (a verification file the site serves)
+const seoFiles = () => getKV('seo:vfiles') || {};
+app.get(/^\/google[\w-]+\.html$/, (req, res, next) => { const f = seoFiles()[req.path.slice(1)]; if (!f) return next(); res.type('text/html').send(f); });
+async function seoClaim(force) { if (!SEO.googleOn()) return null; const c = getKV('seo:claimed') || {}; if (c.at && !force) return c;
+  const r = await SEO.claim(CANON, (name, body) => setKV('seo:vfiles', { ...seoFiles(), [name]: body }));
+  const out = { at: new Date().toISOString(), owners: r.owners }; setKV('seo:claimed', out); logEvent('seo.claim', { msg: 'חשבון השירות אומת כבעלים של האתר ב-Search Console' }); return out; }
+setTimeout(() => seoClaim().catch(e => logEvent('seo.error', { level: 'warn', msg: 'אימות האתר מול Google: ' + e.message })).finally(() => seoTick()), +process.env.SEO_FIRST_MS || 20e3).unref();
+setInterval(seoTick, +process.env.SEO_TICK_MS || 10 * 60e3).unref();
+app.post('/api/admin/seo/claim', auth, admOnly, async (req, res) => { try { res.json({ ok: true, ...(await seoClaim(true)) }); } catch (e) { bad(res, e.message, 502); } });
 app.get('/' + SEO.nowKey(SECRET) + '.txt', (_, res) => res.type('text/plain').send(SEO.nowKey(SECRET)));
 // the admin: ask Google now, or announce again
 app.post('/api/admin/campaigns/:id/seo', auth, admOnly, async (req, res) => { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(req.params.id); if (!c) return bad(res, 'not found', 404);
