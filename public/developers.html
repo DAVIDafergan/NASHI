@@ -69,7 +69,7 @@ main{min-width:0}pre{max-width:100%}
   <li><b>סוד חתימה</b> (מתחיל ב-<code>whsec_</code>) – לאימות שההודעות באמת מאיתנו.</li>
   <li>את רשימת הקמפיינים המחוברים, ולכל אחד <b>המזהה שלו במערכת שלכם</b> (<code>external_id</code>) אם תרצו – הוא יופיע בכל הודעה.</li>
 </ul>
-<p>כתובת הבסיס: <code>https://giveil.com/api/v1</code>. כל התאריכים ב-ISO 8601 ב-UTC (למשל <code>2026-12-30T17:20:11.000Z</code>). סכומים במספרים שלמים, במטבע של הקמפיין (<code>ILS</code> או <code>USD</code>).</p>
+<p>כתובת הבסיס: <code>https://giveil.com/api/v1</code>. כל התאריכים ב-ISO 8601 ב-UTC (למשל <code>2026-12-30T17:20:11.000Z</code>). סכומים במספרים שלמים, במטבע של הקמפיין (<code>ILS</code>, <code>USD</code>, <code>EUR</code> או <code>GBP</code>).</p>
 <div class="box">קמפיין חדש שתחברו – כל מה שקורה בו מרגע החיבור מגיע ב-Webhooks ובפיד. התרומות שהיו בו <b>לפני</b> החיבור נקראות פעם אחת דרך <a href="#donations"><code>GET /campaigns/{id}/donations</code></a>.</div>
 
 <h2 id="links">קישור התרומה ופרמטרים שלכם</h2>
@@ -199,6 +199,20 @@ http_response_code(200);</code></pre>
 <p><b>מה אפשר בכל תרומה – כתוב עליה.</b> לא כל ספק סליקה מאפשר כל פעולה דרך הממשק שלו (יש שמאפשרים רק ביטול, יש שלא מאפשרים לשנות סכום). כל תרומה בהוראת קבע מגיעה עם <code>recurring.can</code>, שאומר בדיוק מה מותר בה עכשיו. הציגו כפתור רק כשהערך הוא <code>true</code>; פעולה שלא מותרת מקבלת <code>422 not_supported</code> ולא נשלחת לספק.</p>
 <pre><code><span class="s">"can"</span>: { "cancel": true, "pause": true, "resume": true,
          "change": { "per_month": true, "months_left": false, "next_charge": false } }</code></pre>
+<p>בגדול, זה מה שכל ספק מאפשר דרך הממשק שלו (הערך הקובע הוא תמיד <code>recurring.can</code> של התרומה עצמה):</p>
+<table><tr><th>ספק סליקה</th><th>cancel</th><th>pause</th><th>resume</th><th>per_month</th><th>months_left</th><th>next_charge</th><th>בדיקה לילית</th></tr>
+<tr><td>Nedarim Plus</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>Cardcom</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+<tr><td>Kesher</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>✓</td></tr>
+<tr><td>PayMe</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>✓</td></tr>
+<tr><td>iCredit</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>✓</td></tr>
+<tr><td>PayPlus</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>✓</td></tr>
+<tr><td>Tranzila</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>✓</td></tr>
+<tr><td>PayPal</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>✓</td></tr>
+<tr><td>Hyp</td><td>✓</td><td>✓</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>
+<tr><td>SUMIT</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>✓</td></tr>
+<tr><td>Grow</td><td>✓</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td><td>–</td></tr></table>
+<p class="small">ב-PayPal שינוי הסכום החודשי דורש שהתורם יאשר אותו בעצמו אצל PayPal, ולכן הוא לא אפשרי דרך GiveIL. Z-Credit, Pelecard ו-Morning לא מאפשרים לנהל הוראת קבע דרך הממשק שלהם.</p>
 <p>צריך הרשאה: חיבור חדש הוא לקריאה בלבד, וצוות GiveIL מסמן לו "מורשה לבצע פעולות בהוראות קבע". בלי זה כל בקשה מקבלת <code>403</code>.</p>
 <table><tr><th>action</th><th>מה קורה</th><th>שדות</th></tr>
 <tr><td><code>cancel</code></td><td>ההוראה מבוטלת אצל ספק הסליקה. התרומה נספרת בדוחות במה שנגבה בפועל; בדף הקמפיין הסכום לא יורד. ספק שלא מחזיר כמה נגבה – התרומה נשארת בסכומה, ו-<code>recurring.charged_when_cancelled</code> הוא <code>null</code></td><td>–</td></tr>
@@ -225,6 +239,7 @@ http_response_code(200);</code></pre>
 <p>בהיסטוריה של התרומה (<code>GET /donations/{id}</code>) הפעולה רשומה בשם החיבור שלכם: <code>API · {שם החיבור}</code>.</p>
 <table><tr><th>סטטוס</th><th>code</th><th>מתי</th></tr>
 <tr><td>200</td><td></td><td>בוצע</td></tr>
+<tr><td>202</td><td></td><td>הבקשה התקבלה אצל ספק הסליקה, אבל מחכה שמנהל יאשר אותה אצלו (קורה בקשר, כשהמפתח מוגדר כ"דורש אישור"). שום דבר עוד לא השתנה: <code>{"ok": false, "pending_approval": true, "message": …, "donation": …}</code>. אחרי האישור, השינוי ייקלט בבדיקה הלילית ויגיע כ-Webhook</td></tr>
 <tr><td>400</td><td><code>bad_request</code></td><td>action לא מוכר, שדה לא תקין, <code>change</code> בלי שום שדה</td></tr>
 <tr><td>403</td><td><code>forbidden</code></td><td>לחיבור אין הרשאה לפעולות</td></tr>
 <tr><td>404</td><td><code>not_found</code></td><td>אין תרומה כזו בקמפיינים של החיבור</td></tr>
@@ -254,24 +269,27 @@ http_response_code(200);</code></pre>
   <span class="s">"test"</span>: false,
   <span class="s">"amount"</span>: 540,                   <span class="c">// מה שהתרומה שווה עכשיו (בהוראת קבע: סך כל החודשים)</span>
   <span class="s">"shown_amount"</span>: 540,             <span class="c">// מה שהיא מוסיפה לסכום שבדף (גדול מ-amount אחרי ביטול)</span>
-  <span class="s">"currency"</span>: "ILS",
+  <span class="s">"currency"</span>: "ILS",                <span class="c">// ILS | USD | EUR | GBP</span>
   <span class="s">"type"</span>: "recurring",             <span class="c">// one_time | installments | recurring</span>
   <span class="s">"installments"</span>: 1,               <span class="c">// מספר התשלומים בכרטיס (בתרומה בתשלומים)</span>
   <span class="s">"recurring"</span>: { … },              <span class="c">// בהוראת קבע בלבד – ראו למטה; אחרת null</span>
-  <span class="s">"donor"</span>: { "name": "…", "phone": "05…", "email": "…", "id_number": "…", "anonymous": false },
+  <span class="s">"donor"</span>: { "name": "…", "phone": "05…",     <span class="c">// מחו"ל: עם קידומת, ‎+1…</span>
+              "email": "…", "id_number": "…", "anonymous": false },
   <span class="s">"dedication"</span>: { "kind": "לעילוי נשמת", "text": "…" },
   <span class="s">"ambassador"</span>: { "id": 128, "name": "…", "slug": "p-1068", "group": { "id": 4, "name": "…" } },
   <span class="s">"level"</span>: null, <span class="s">"quantity"</span>: 1, <span class="s">"parasha"</span>: null,
-  <span class="s">"payment"</span>: { "provider": "nedarim", "method": "card", "reference": "HK2689155", "donor_paid_fee": 0 },
+  <span class="s">"payment"</span>: { "provider": "nedarim", "method": "card",  <span class="c">// הספק שהתרומה עברה דרכו</span>
+              "reference": "HK2689155", "donor_paid_fee": 0 },
   <span class="s">"merged_into"</span>: null,
   <span class="s">"params"</span>: { "ref": "CONTACT-8812", "src": "whatsapp" },
   <span class="s">"created_at"</span>: "…", <span class="s">"paid_at"</span>: "…", <span class="s">"updated_at"</span>: "…"
 }</code></pre>
+<p><b>יותר מספק סליקה אחד בקמפיין:</b> אפשר להוסיף PayPal ליד הספק הראשי של הקמפיין. במקרה כזה <code>payment.provider</code> של כל תרומה אומר דרך מי היא עברה (למשל <code>cardcom</code> לכרטיס ו-<code>paypal</code> לתורם שבחר PayPal), וגם הפעולות בהוראת קבע נשלחות לספק הזה.</p>
 <p>שדה שעוד אין לו ערך מגיע כ-<code>null</code>. בעתיד ייתכן שיתווספו שדות – התעלמו משדות שאתם לא מכירים.</p>
 
 <h3 id="recurring">הוראות קבע</h3>
 <pre><code><span class="s">"recurring"</span>: {
-  "order_id": "2689155",            <span class="c">// מספר ההוראה אצל ספק הסליקה</span>
+  "order_id": "2689155",            <span class="c">// מספר ההוראה אצל ספק הסליקה (ב-PayPal: מספר המנוי, I-…)</span>
   "state": "active",                <span class="c">// active | paused | cancelled | missing | pending</span>
   "can": { "cancel": true, "pause": true, "resume": true, "change": { … } },  <span class="c">// מה מותר לבקש עכשיו – ראו "פעולות"</span>
   "per_month": 45, "months": 12,
@@ -281,6 +299,7 @@ http_response_code(200);</code></pre>
   "charged_when_cancelled": null,   <span class="c">// אחרי ביטול: כמה נגבה בפועל</span>
   "amount_before_cancel": null
 }</code></pre>
+<p><b>הוראת קבע ב-PayPal:</b> התורם מאשר מנוי אצל PayPal. עד ש-PayPal מדווחת על החיוב הראשון התרומה ב-<code>pending</code>, ו-<code>donation.paid</code> נשלח רק אחרי החיוב. בדרך כלל זה לוקח דקות ספורות.</p>
 <p>החיובים החודשיים עצמם נעשים אצל ספק הסליקה. כל חיוב שעובר מגיע כ-<code>recurring.charged</code>, וכל סירוב כ-<code>recurring.failed</code>. לשינוי ההוראה מהמערכת שלכם – <a href="#write">פעולות בהוראות קבע</a>.</p>
 
 <h2 id="recipe">מתכון לחיבור בלי תקלות</h2>
