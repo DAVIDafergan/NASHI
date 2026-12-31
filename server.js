@@ -204,6 +204,10 @@ const user = req => {
   } else u.oid = u.id;
   delete u.parent_id; delete u.perms;
   const now = Date.now(); if (!(seen.get(u.id) > now - 60000)) { seen.set(u.id, now); try { db.prepare("UPDATE users SET last_seen=datetime('now'), last_ip=? WHERE id=?").run(String(req.ip || '').slice(0, 64), u.id); } catch { } }
+  // a fundraising coordinator working inside one of his nonprofits: everything is that nonprofit's (campaigns, donors,
+  // settings, billing, contract); `me` is the coordinator himself (his login, his name, his mail)
+  if (s.ws && u.oid === u.id && u.role !== 'admin') { const o = db.prepare('SELECT id,blocked,org_verified,org FROM users WHERE id=? AND manager_id=?').get(s.ws, u.id);
+    if (o && !o.blocked) { u.me = u.id; u.id = o.id; u.oid = o.id; u.org_verified = o.org_verified; u.org = o.org; u.acct = 'org'; u.ws = o.id; } }
   delete u.blocked; delete u.tv; if (s.imp) u.imp = s.imp; return u;
 };
 // ---- team members: which permission each authenticated API needs ('' = any member, missing = owner only) ----
@@ -311,7 +315,10 @@ const CN_DEF = { donation: false, donor: false, monthly: false, big: 0, goal: tr
 const CN_LABEL = { donation: 'תרומה חדשה', donor: 'תורם חדש', monthly: 'הוראת קבע חדשה', big: 'תרומה גדולה', goal: 'חצי מהיעד והיעד כולו', daily: 'סיכום יומי' };
 const ADDR_OK = x => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
 const orgNotify = oid => ({ ...CN_DEF, ...J((db.prepare('SELECT cfg FROM org_notify WHERE org=?').get(oid) || {}).cfg) });
-const cnTo = (c, cfg) => { const list = String(cfg.to || '').split(/[,;\s]+/).filter(ADDR_OK).slice(0, 5); if (list.length) return list; const o = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id); return o && o.email ? [o.email] : []; };
+// a nonprofit run from a coordinator's account has no address of its own: its mail goes to the coordinator
+const OWNER_MAIL_Q = 'SELECT COALESCE(NULLIF(u.email,\'\'), m.email) email FROM users u LEFT JOIN users m ON m.id=u.manager_id WHERE u.id=?';
+const mailOf = id => (db.prepare(OWNER_MAIL_Q).get(id) || {}).email || '';
+const cnTo = (c, cfg) => { const list = String(cfg.to || '').split(/[,;\s]+/).filter(ADDR_OK).slice(0, 5); if (list.length) return list; const o = db.prepare(OWNER_MAIL_Q).get(c.user_id); return o && o.email ? [o.email] : []; };
 const cnSent = new Map();   // campaign → times of the last mails, so a busy hour cannot flood an inbox
 async function ownerNotify(c, d) {
   if (d.test || !mail.enabled()) return; const cfg = orgNotify(c.user_id); const why = [];
@@ -378,7 +385,7 @@ function certData(c, d) {
 async function certMail(c, d) {
   const t = TORAH(c); if (!t.on || !t.cert || !mail.enabled() || !d.email || d.test) return;
   const o = certData(c, d), url = (process.env.BASE_URL || '') + '/cert/' + d.token;
-  const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
+  const owner = db.prepare(OWNER_MAIL_Q).get(c.user_id) || {};
   // friends who get the WhatsApp message land on the campaign page, where they can write their own name in the book
   const wa = o.campaign && /^https?:/.test(o.campaign) ? `https://wa.me/?text=${encodeURIComponent(CERT.shareText(o))}` : '';
   const html = `<!doctype html><html dir="rtl" lang="he"><body style="margin:0;background:#f4f4f9;padding:22px 10px;font-family:Heebo,Arial,sans-serif">
@@ -441,7 +448,7 @@ async function thankSms(c, d) {
 }
 async function thankMail(c, d) {
   if (!mail.enabled() || !d.email || d.test || !autoOf(c).email) return;
-  const owner = db.prepare('SELECT email FROM users WHERE id=?').get(c.user_id) || {};
+  const owner = db.prepare(OWNER_MAIL_Q).get(c.user_id) || {};
   // a standing order needs its months, its meta and its date, so the mail says per month, how many months and the next charge
   const r = { name: d.name, amount: d.amount, email: d.email, link: '/c/' + c.slug, monthly: d.monthly, installments: d.installments, meta: d.meta, created: d.created };
   const { subject, html } = renderMail(c, 'thanks', r, process.env.BASE_URL || '');
@@ -550,13 +557,14 @@ async function sendVerify(uid) {
   return r.ok;
 }
 app.get('/verify-email', (req, res) => { const t = String(req.query.t || ''); const u = t && db.prepare('SELECT id FROM users WHERE verify_token=?').get(t); if (!u) return res.redirect('/app#/?verified=0'); db.prepare("UPDATE users SET email_verified=1, verify_token='' WHERE id=?").run(u.id); setSid(res, u.id); res.redirect('/app#/?verified=1'); });
-app.post('/api/me/resend-verify', auth, limit(3, 600000), async (req, res) => { res.json({ ok: await sendVerify(req.user.id), mail: mail.enabled() }); });
+app.post('/api/me/resend-verify', auth, limit(3, 600000), async (req, res) => { res.json({ ok: await sendVerify(req.user.me || req.user.id), mail: mail.enabled() }); });
 // ---- service agreement (signed before the first campaign) ----
 const PRICING_DEF = { bigCap: 500000, smsPack: 69, smsPack2: 129, smsPack3: 249, subMailCap: 5000, smsPackQty: 1500, smsCost: 0.027, smsMarkup: 50, mailCost: 0.002, mailCap: 10000, campaign: 890, monthly: 490, yearly: 0, vat: 'incl', payCampaignUrl: '', payMonthlyUrl: '', payYearlyUrl: '' };
 // yearly: one payment for the whole year. 0 = not set by the admin, so it is simply twelve months.
 const pricing = () => { const p = { ...PRICING_DEF, ...getKV('pricing') }; if (p.smsMarkup > 0 && p.smsCost > 0) { const net = p.vat === 'plus' ? p.smsPack : p.smsPack / 1.18; p.smsPackQty = Math.max(10, Math.floor(net / (p.smsCost * (1 + p.smsMarkup / 100)) / 10) * 10); p.smsAuto = true; } if (p.subSmsQty === undefined || p.subSmsQty === null || p.subSmsQty === '') p.subSmsQty = p.smsPackQty; p.subSmsQty = Math.max(0, Math.round(+p.subSmsQty || 0)); { const net = v => p.vat === 'plus' ? v : v / 1.18, auto = p.smsMarkup > 0 && p.smsCost > 0; const mkOf = k => { const v = k === 1 ? p.smsMarkup : p['smsMarkup' + k]; return v === undefined || v === null || v === '' || !(+v > 0) ? p.smsMarkup : +v; }; p.packs = [p.smsPack, p.smsPack2, p.smsPack3].map((pr, i) => ({ k: i + 1, price: Math.max(0, Math.round(+pr || 0)) })).filter(x => x.price > 0).map(x => ({ ...x, qty: auto ? Math.max(10, Math.floor(net(x.price) / (p.smsCost * (1 + mkOf(x.k) / 100)) / 10) * 10) : Math.max(1, Math.round(p.smsPackQty * x.price / (p.smsPack || x.price))) })); } p.yearlySet = +p.yearly > 0; if (!p.yearlySet) p.yearly = p.monthly * 12; return p; };
 // per-organization price set by the superadmin (null = regular price; 0 = free)
-const pricingFor = uid => { const p = pricing(); const u = uid ? db.prepare('SELECT price_campaign,price_monthly FROM users WHERE id=?').get(uid) : null; if (u?.price_campaign != null) p.campaign = u.price_campaign; if (u?.price_monthly != null) { p.monthly = u.price_monthly; p.yearly = u.price_monthly * 12; } p.custom = u?.price_campaign != null || u?.price_monthly != null; return p; };
+const pricingFor = uid => { const p = pricing(); let u = uid ? db.prepare('SELECT price_campaign,price_monthly,manager_id FROM users WHERE id=?').get(uid) : null;
+  /* a coordinator's nonprofits get his prices */ if (u && u.manager_id && u.price_campaign == null && u.price_monthly == null) u = db.prepare('SELECT price_campaign,price_monthly FROM users WHERE id=?').get(u.manager_id) || u; if (u?.price_campaign != null) p.campaign = u.price_campaign; if (u?.price_monthly != null) { p.monthly = u.price_monthly; p.yearly = u.price_monthly * 12; } p.custom = u?.price_campaign != null || u?.price_monthly != null; return p; };
 // The plans cover a campaign whose goal is up to bigCap (₪500,000). A bigger goal is priced by a quote of its own, which the
 // superadmin sets on that campaign (settings.bigQuote = { price, at }); that price is what the campaign pays, whatever plan
 // the nonprofit is on. Gifts are never stopped: a campaign that outgrows the cap only alerts the superadmin, once.
@@ -588,9 +596,11 @@ const privUpload = multer({ storage: multer.diskStorage({ destination: privDir, 
 app.post('/api/doc', auth, privUpload.single('file'), (req, res) => req.file ? res.json({ name: req.file.filename }) : bad(res, 'קובץ לא נתמך – אפשר תמונה (JPG/PNG) או PDF עד 15MB'));
 app.get('/api/doc/:name', auth, (req, res) => { const n = path.basename(req.params.name); if (req.user.role !== 'admin' && !n.startsWith(req.user.id + '-')) return res.status(404).end(); const f = path.join(privDir, n); if (!fs.existsSync(f)) return res.status(404).end(); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; object-src 'self'; plugin-types application/pdf; sandbox allow-same-origin"); if (!/\.(jpe?g|png|webp|heic|heif|pdf)$/i.test(n)) res.setHeader('Content-Disposition', 'attachment'); res.sendFile(f); });
 const ownDoc = (uid, n) => typeof n === 'string' && /^[\w.-]+$/.test(n) && n.startsWith(uid + '-') && fs.existsSync(path.join(privDir, n));
-app.get('/api/contract/preview', auth, (req, res) => { const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); const q = req.query; res.type('html').send(contract.render({ date: new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), org: u.org_name || u.org, orgNumber: u.org_number, name: String(q.name || u.name || '').slice(0, 80), idNumber: String(q.idNumber || '').replace(/\D/g, '').slice(0, 9) || '________', roleTitle: String(q.role || u.role_title || '').slice(0, 60), email: u.email, phone: u.phone, pricing: pricingFor(u.id), printBar: q.print === '1' })); });
+// the account's row, with the coordinator's mail and phone when it is a nonprofit run from his account
+const acctRow = req => { const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); if (u && req.user.me) { const m = db.prepare('SELECT email,phone,name FROM users WHERE id=?').get(req.user.me) || {}; u.email = u.email || m.email; u.phone = u.phone || m.phone || ''; } return u; };
+app.get('/api/contract/preview', auth, (req, res) => { const u = acctRow(req); const q = req.query; res.type('html').send(contract.render({ date: new Date().toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem' }), org: u.org_name || u.org, orgNumber: u.org_number, name: String(q.name || u.name || '').slice(0, 80), idNumber: String(q.idNumber || '').replace(/\D/g, '').slice(0, 9) || '________', roleTitle: String(q.role || u.role_title || '').slice(0, 60), email: u.email, phone: u.phone, pricing: pricingFor(u.id), printBar: q.print === '1' })); });
 app.post('/api/contract', auth, limit(8, 600000), async (req, res) => {
-  const b = req.body || {}; const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
+  const b = req.body || {}; const u = acctRow(req);
   const name = String(b.name || '').trim().slice(0, 80), idn = String(b.idNumber || '').replace(/\D/g, ''), role = String(b.role || u.role_title || '').trim().slice(0, 60); const method = b.method === 'manual' ? 'manual' : 'digital'; const sig = String(b.signature || '');
   { const ou = db.prepare('SELECT org_number FROM users WHERE id=?').get(req.user.id); if (String(ou?.org_number || '').replace(/\D/g, '').length < 8) return bad(res, 'לפני החתימה צריך להשלים את מספר העמותה / ח.פ. – ב"החשבון שלי" ← העמותה ואימות'); }
   if (name.length < 2) return bad(res, 'נא להזין שם מלא של החותם'); if (idn.length < 8 || idn.length > 9) return bad(res, 'מספר ת.ז. לא תקין'); if (role.length < 2) return bad(res, 'נא לציין את תפקיד החותם בעמותה');
@@ -652,7 +662,7 @@ function subInfo(uid) { const k = getKV('sub:' + uid); const months = +(getKV('b
   return { mode: 'monthly', since: k.since || '', amount: k.amount || 0, paid, months, auto: !!k.item, cancelled: k.cancelled || '', cancelAsked: k.cancelAsked || '' }; }
 app.post('/api/billing/cancel', auth, limit(6, 3600e3), async (req, res) => {
   if (req.user.sub) return bad(res, 'רק מנהל החשבון יכול לבטל את המנוי', 403);
-  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); if (!planActive(u)) return bad(res, 'אין מנוי פעיל');
+  const u = acctRow(req); if (!planActive(u)) return bad(res, 'אין מנוי פעיל');
   const k = getKV('sub:' + u.id), until = u.plan_until, why = String(req.body?.reason || '').slice(0, 300); let auto = false;
   if (k.cancelled || k.cancelAsked) return res.json({ ok: true, until, already: true });
   if (k.item && k.customer && billOn()) {   // the card is charged by SUMIT: stop it there, and only then say it is cancelled
@@ -678,7 +688,7 @@ async function planReminders() {
     const seen = getKV('planRem:' + u.id); if (seen.until === u.plan_until && (seen.sent || []).includes(mark)) continue;
     setKV('planRem:' + u.id, { until: u.plan_until, sent: [...(seen.until === u.plan_until ? seen.sent || [] : []), mark] });
     const when = `${u.plan_until.slice(8, 10)}.${u.plan_until.slice(5, 7)}.${u.plan_until.slice(0, 4)}`;
-    await mail.send({ to: u.email, subject: `המנוי השנתי ב-GiveIL מסתיים ב-${when}`, html: mail.layout(days <= 3 ? 'המנוי מסתיים בעוד כמה ימים' : 'המנוי מסתיים בעוד שבועיים', `<p>שלום ${mail.esc(u.name || '')},</p><p>המנוי השנתי של ${mail.esc(u.org_name || 'העמותה')} בתוקף עד ${when}.</p><p>אחרי התאריך הזה ספר התורמים, הדיוור וחיבורי הסליקה השמורים ייסגרו, והמידע שלכם יישמר ויחכה לכם. קמפיינים חדשים ישולמו לפי קמפיין.</p><p><a href="${B}/app#/account?t=plan">לחידוש המנוי</a></p>`) }).catch(() => { });
+    await mail.send({ to: u.email || mailOf(u.id), subject: `המנוי השנתי ב-GiveIL מסתיים ב-${when}`, html: mail.layout(days <= 3 ? 'המנוי מסתיים בעוד כמה ימים' : 'המנוי מסתיים בעוד שבועיים', `<p>שלום ${mail.esc(u.name || '')},</p><p>המנוי השנתי של ${mail.esc(u.org_name || 'העמותה')} בתוקף עד ${when}.</p><p>אחרי התאריך הזה ספר התורמים, הדיוור וחיבורי הסליקה השמורים ייסגרו, והמידע שלכם יישמר ויחכה לכם. קמפיינים חדשים ישולמו לפי קמפיין.</p><p><a href="${B}/app#/account?t=plan">לחידוש המנוי</a></p>`) }).catch(() => { });
     logEvent('billing.reminder', { uid: u.id, msg: `${u.org_name || u.email} · מסתיים ב-${when}` });
   } catch (e) { console.error('planReminders', e.message); } }
 }
@@ -799,7 +809,7 @@ const consentOf = (oid, r) => { let best = ''; for (const k of keysOf(r)) { cons
 // removed from this organisation, or from every organisation on GiveIL after the last time they said yes
 const optedOut = (oid, r, since = '') => { for (const k of keysOf(r)) { if (SPQ.out.get(oid, k)) return true; const g = SPQ.out.get(0, k); if (g && (!since || g.created >= since)) return true; } return false; };
 const mktOk = (oid, r) => { const c = consentOf(oid, r); return !!c && !optedOut(oid, r, c); };
-const senderOf = oid => { const u = db.prepare('SELECT org_name,org,phone,email FROM users WHERE id=?').get(oid) || {}; return { name: u.org_name || u.org || '', phone: u.phone || '', email: u.email || '' }; };
+const senderOf = oid => { const u = db.prepare('SELECT org_name,org,phone,email FROM users WHERE id=?').get(oid) || {}; return { name: u.org_name || u.org || '', phone: u.phone || '', email: u.email || mailOf(oid) }; };
 function unsubCode(oid, r) {
   const keys = JSON.stringify(keysOf(r).sort()); const have = db.prepare('SELECT code FROM unsub_links WHERE org=? AND keys=?').get(oid, keys); if (have) return have.code;
   for (let i = 0; i < 5; i++) { const code = crypto.randomBytes(6).toString('base64url'); try { db.prepare('INSERT INTO unsub_links(code,org,keys) VALUES(?,?,?)').run(code, oid, keys); return code; } catch { } }
@@ -1156,11 +1166,11 @@ app.post('/api/admin/payments/:id', auth, admOnly, (req, res) => {
     else if (pay.kind === 'campaign' && pay.campaign_id) db.prepare('UPDATE campaigns SET paid=1 WHERE id=?').run(pay.campaign_id);
     else { const u = db.prepare('SELECT plan_until FROM users WHERE id=?').get(pay.user_id); db.prepare("UPDATE users SET plan='annual', plan_until=? WHERE id=?").run((pay.kind === 'yearly' ? addYear : addMonth)(u.plan_until), pay.user_id); }
   }
-  if (st === 'approved' && mail.enabled()) { const u = db.prepare('SELECT email,name FROM users WHERE id=?').get(pay.user_id); const B = process.env.BASE_URL || ''; if (u) mail.send({ to: u.email, subject: 'התשלום אושר – אפשר לעלות לאוויר 🚀', html: mail.layout('התשלום אושר ✓', `<p>שלום ${mail.esc(u.name || '')}, התשלום התקבל ואושר. אפשר להעלות את הקמפיין לאוויר: <a href="${B}/app${pay.campaign_id ? '#/c/' + pay.campaign_id + '/overview' : ''}">כניסה לחשבון</a>.</p>`) }).catch(() => { }); }
+  if (st === 'approved' && mail.enabled()) { const u = db.prepare('SELECT email,name FROM users WHERE id=?').get(pay.user_id); const B = process.env.BASE_URL || ''; if (u) mail.send({ to: u.email || mailOf(pay.user_id), subject: 'התשלום אושר – אפשר לעלות לאוויר 🚀', html: mail.layout('התשלום אושר ✓', `<p>שלום ${mail.esc(u.name || '')}, התשלום התקבל ואושר. אפשר להעלות את הקמפיין לאוויר: <a href="${B}/app${pay.campaign_id ? '#/c/' + pay.campaign_id + '/overview' : ''}">כניסה לחשבון</a>.</p>`) }).catch(() => { }); }
   res.json({ ok: true });
 });
 app.get('/api/admin/providers', auth, admOnly, (_, res) => { const rows = db.prepare("SELECT c.id,c.title,c.slug,c.status,c.provider,c.settings,u.email,u.org_name,u.org,u.org_number,u.phone FROM campaigns c LEFT JOIN users u ON u.id=c.user_id WHERE c.settings LIKE '%providerReview%' ORDER BY c.id DESC LIMIT 100").all(); res.json(rows.map(r => { const st = J(r.settings), cfg = PV_(r.provider); return { id: r.id, title: r.title, slug: r.slug, status: r.status, email: r.email, org: (st.org && st.org.name ? st.org.name + ' (דרך סוכנות: ' + (r.org || '') + ')' : r.org_name || r.org), orgNumber: (st.org && st.org.number) || r.org_number, phone: r.phone, corg: st.org || null, provider: provSummary(cfg), review: st.providerReview, approved: st.providerOk === provFp(cfg) }; })); });
-app.post('/api/admin/campaigns/:id/provider', auth, admOnly, (req, res) => { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(req.params.id); if (!c) return bad(res, 'not found', 404); const st = J(c.settings), cfg = PV_(c.provider); const ok = req.body?.status !== 'rejected'; st.providerOk = ok ? provFp(cfg) : ''; st.providerReview = { ...(st.providerReview || {}), fp: provFp(cfg), status: ok ? 'approved' : 'rejected', note: String(req.body?.note || '').slice(0, 300), by: new Date().toISOString() }; db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(st), c.id); const u = db.prepare('SELECT email,name FROM users WHERE id=?').get(c.user_id); if (mail.enabled() && u) mail.send({ to: u.email, subject: ok ? 'פרטי הסליקה אושרו – אפשר לעלות לאוויר' : 'פרטי הסליקה לא אושרו', html: mail.layout(ok ? 'הסליקה אושרה ✓' : 'נדרש תיקון בסליקה', ok ? `<p>שלום ${mail.esc(u.name || '')}, חשבון הסליקה של "${mail.esc(c.title)}" אומת. אפשר להעלות את הקמפיין לאוויר.</p>` : `<p>שלום ${mail.esc(u.name || '')}, לא הצלחנו לאמת שחשבון הסליקה שייך לעמותה${st.providerReview.note ? ': ' + mail.esc(st.providerReview.note) : ''}. נא לבדוק את הפרטים או לפנות אלינו.</p>`) }).catch(() => { }); ev(req, 'admin.provider', { cid: c.id, msg: `${c.title}: ${ok ? 'אושר' : 'נדחה'}` }); res.json({ ok: true }); });
+app.post('/api/admin/campaigns/:id/provider', auth, admOnly, (req, res) => { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(req.params.id); if (!c) return bad(res, 'not found', 404); const st = J(c.settings), cfg = PV_(c.provider); const ok = req.body?.status !== 'rejected'; st.providerOk = ok ? provFp(cfg) : ''; st.providerReview = { ...(st.providerReview || {}), fp: provFp(cfg), status: ok ? 'approved' : 'rejected', note: String(req.body?.note || '').slice(0, 300), by: new Date().toISOString() }; db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(st), c.id); const u = db.prepare('SELECT email,name FROM users WHERE id=?').get(c.user_id); if (mail.enabled() && u) mail.send({ to: u.email || mailOf(c.user_id), subject: ok ? 'פרטי הסליקה אושרו – אפשר לעלות לאוויר' : 'פרטי הסליקה לא אושרו', html: mail.layout(ok ? 'הסליקה אושרה ✓' : 'נדרש תיקון בסליקה', ok ? `<p>שלום ${mail.esc(u.name || '')}, חשבון הסליקה של "${mail.esc(c.title)}" אומת. אפשר להעלות את הקמפיין לאוויר.</p>` : `<p>שלום ${mail.esc(u.name || '')}, לא הצלחנו לאמת שחשבון הסליקה שייך לעמותה${st.providerReview.note ? ': ' + mail.esc(st.providerReview.note) : ''}. נא לבדוק את הפרטים או לפנות אלינו.</p>`) }).catch(() => { }); ev(req, 'admin.provider', { cid: c.id, msg: `${c.title}: ${ok ? 'אושר' : 'נדחה'}` }); res.json({ ok: true }); });
 app.post('/api/admin/users/:id/pricing', auth, admOnly, (req, res) => {
   const num = v => (v === '' || v === null || v === undefined) ? null : Math.max(0, Math.round(+v || 0));
   const pc = num(req.body?.campaign), pm = num(req.body?.monthly);
@@ -1266,8 +1276,56 @@ app.post('/api/reset', limit(10, 600000), (req, res) => {
   db.prepare('UPDATE users SET pass=?, tv=COALESCE(tv,0)+1, email_verified=1 WHERE id=?').run(hashPw(req.body.password), r.user_id); db.prepare('DELETE FROM resets WHERE user_id=?').run(r.user_id); logEvent('auth.reset', { uid: r.user_id, ip: req.ip });
   setSid(res, r.user_id); res.json({ ok: true });
 });
-app.post('/api/me/password', auth, (req, res) => { const u = db.prepare('SELECT pass FROM users WHERE id=?').get(req.user.id); if (!checkPw(String(req.body?.current || ''), u.pass)) return bad(res, 'הסיסמה הנוכחית שגויה'); if (String(req.body?.password || '').length < 6) return bad(res, 'סיסמה: לפחות 6 תווים'); db.prepare('UPDATE users SET pass=?, tv=COALESCE(tv,0)+1 WHERE id=?').run(hashPw(req.body.password), req.user.id); setSid(res, req.user.id); ev(req, 'auth.password'); res.json({ ok: true }); });
-app.get('/api/me', (req, res) => { const u = user(req); if (!u) return res.json({ user: null }); const x = db.prepare('SELECT org_number,org_name,org_verified,org_status,phone,role_title,org,avatar,logo,website,s46,address,city,marketing,created,plan,plan_until FROM users WHERE id=?').get(u.oid); { const me = db.prepare('SELECT email_verified,avatar FROM users WHERE id=?').get(u.id); x.email_verified = me.email_verified; x.avatar = me.avatar || ''; } if (u.sub) { delete x.phone; delete x.role_title; const o = db.prepare('SELECT name,email FROM users WHERE id=?').get(u.oid); x.owner = { name: o.name, email: o.email }; x.email_verified = 1; } const ct = db.prepare('SELECT id,created,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(u.oid); res.json({ user: { ...u, ...x, contract: ct || null, mailEnabled: mail.enabled() } }); });
+const meId = req => req.user.me || req.user.id;   // the person logged in (a coordinator inside one of his nonprofits is still himself)
+app.post('/api/me/password', auth, (req, res) => { const id = meId(req); const u = db.prepare('SELECT pass FROM users WHERE id=?').get(id); if (!checkPw(String(req.body?.current || ''), u.pass)) return bad(res, 'הסיסמה הנוכחית שגויה'); if (String(req.body?.password || '').length < 6) return bad(res, 'סיסמה: לפחות 6 תווים'); db.prepare('UPDATE users SET pass=?, tv=COALESCE(tv,0)+1 WHERE id=?').run(hashPw(req.body.password), id); setSid(res, id, req.user.ws ? { ws: req.user.ws } : {}); ev(req, 'auth.password'); res.json({ ok: true }); });
+// ---- a fundraising coordinator's nonprofits: each one its own account inside his, verified against the registry, run separately ----
+const isCoord = req => !req.user.sub && !req.user.ws && req.user.acct === 'agency';
+const orgOut = o => { const n = q => db.prepare(q).get(o.id).n;
+  return { id: o.id, name: o.org_name || o.org || o.name || '', number: o.org_number || '', verified: o.org_verified === 1, pending: o.org_verified === 2, status: o.org_status || '', logo: o.logo || '', created: o.created,
+    campaigns: n('SELECT COUNT(*) n FROM campaigns WHERE user_id=?'), live: n("SELECT COUNT(*) n FROM campaigns WHERE user_id=? AND status='live'"),
+    raised: Math.round(n("SELECT COALESCE(SUM(d.amount),0) n FROM donations d JOIN campaigns c ON c.id=d.campaign_id WHERE c.user_id=? AND d.status='paid' AND d.test=0")) }; };
+const orgsOf = mid => db.prepare('SELECT * FROM users WHERE manager_id=? AND COALESCE(blocked,0)=0 ORDER BY COALESCE(NULLIF(org_name,\'\'),org)').all(mid);
+async function orgCheck(id, num) {   // the registry check, as for a nonprofit's own account
+  try { const o = await lookupOrg(num);
+    if (!o) return db.prepare("UPDATE users SET org_verified=2, org_status='לא נמצא ברשם העמותות – ממתין לאימות ידני' WHERE id=?").run(id);
+    const active = /פעיל|רשומ/.test(o.status) && !/מחוק|פירוק|בוטל/.test(o.status);
+    db.prepare("UPDATE users SET org_name=?, org_verified=?, org_status=?, org_data=?, org=COALESCE(NULLIF(org,''),?), name=? WHERE id=?").run(o.name, active ? 1 : 2, o.status, JSON.stringify(o).slice(0, 6000), o.name, o.name, id);
+  } catch (e) { db.prepare("UPDATE users SET org_verified=2, org_status='ממתין לאימות ידני' WHERE id=? AND org_verified!=1").run(id); }
+}
+app.get('/api/orgs', auth, (req, res) => { const mid = meId(req); if (req.user.sub) return res.json({ orgs: [] }); res.json({ coordinator: db.prepare('SELECT acct FROM users WHERE id=?').get(mid)?.acct === 'agency', current: req.user.ws || null, orgs: orgsOf(mid).map(orgOut) }); });
+app.post('/api/orgs', auth, limit(30, 600000), async (req, res) => {
+  const mid = meId(req); if (req.user.sub || db.prepare('SELECT acct FROM users WHERE id=?').get(mid)?.acct !== 'agency') return bad(res, 'רק בחשבון רכז גיוס אפשר להוסיף עמותות', 403);
+  const num = String(req.body?.number || '').replace(/\D/g, '').slice(0, 12), name = String(req.body?.name || '').trim().slice(0, 80);
+  if (num.length < 8) return bad(res, 'נא להזין מספר עמותה / ח.פ. תקין');
+  const dup = db.prepare('SELECT id FROM users WHERE manager_id=? AND org_number=? AND COALESCE(blocked,0)=0').get(mid, num); if (dup) return bad(res, 'העמותה הזו כבר ברשימה שלכם', 409);
+  if (orgsOf(mid).length >= 200) return bad(res, 'הגעתם ל-200 עמותות. לעוד – פנו אלינו');
+  const r = db.prepare("INSERT INTO users(email,pass,name,org,org_number,acct,role,manager_id,email_verified,consent_at,org_verified,org_status) VALUES(NULL,NULL,?,?,?,'org','user',?,1,datetime('now'),2,'בבדיקה')").run(name || num, name, num, mid);
+  const id = r.lastInsertRowid; await orgCheck(id, num);
+  ev(req, 'coord.org_add', { msg: `${name || num} · ${num}`, meta: { org: id } });
+  res.json({ org: orgOut(db.prepare('SELECT * FROM users WHERE id=?').get(id)) });
+});
+app.post('/api/orgs/:oid/verify', auth, limit(20, 600000), async (req, res) => { const o = db.prepare('SELECT * FROM users WHERE id=? AND manager_id=?').get(req.params.oid, meId(req)); if (!o || req.user.sub) return bad(res, 'not found', 404);
+  if (o.org_verified !== 1) await orgCheck(o.id, o.org_number); res.json({ org: orgOut(db.prepare('SELECT * FROM users WHERE id=?').get(o.id)) }); });
+app.delete('/api/orgs/:oid', auth, (req, res) => { const o = db.prepare('SELECT * FROM users WHERE id=? AND manager_id=?').get(req.params.oid, meId(req)); if (!o || req.user.sub) return bad(res, 'not found', 404);
+  if (db.prepare('SELECT 1 FROM campaigns WHERE user_id=?').get(o.id)) return bad(res, 'לעמותה הזו יש קמפיינים, ולכן היא נשארת ברשימה. אפשר להסתיר קמפיינים, לא למחוק עמותה עם תרומות.', 409);
+  db.prepare('DELETE FROM users WHERE id=?').run(o.id); ev(req, 'coord.org_remove', { msg: `${o.org_name || o.org || ''} · ${o.org_number}` }); res.json({ ok: true }); });
+// into one nonprofit, or back to the coordinator's own space (id 0)
+app.post('/api/ws', auth, (req, res) => { if (req.user.sub) return bad(res, 'auth', 403); const mid = meId(req), id = +req.body?.id || 0;
+  if (id && !db.prepare('SELECT 1 FROM users WHERE id=? AND manager_id=? AND COALESCE(blocked,0)=0').get(id, mid)) return bad(res, 'not found', 404);
+  setSid(res, mid, { ...(id ? { ws: id } : {}), ...(req.user.imp ? { imp: req.user.imp, exp: Date.now() + 4 * 36e5 } : {}) }); res.json({ ok: true, current: id || null }); });
+// a campaign the coordinator ran from his own space, moved into the nonprofit it was for: its donors go with it
+// (their consent and their removal requests too), so the nonprofit's donors book and mailings see them
+app.post('/api/orgs/:oid/move', auth, (req, res) => { const mid = meId(req), o = db.prepare('SELECT * FROM users WHERE id=? AND manager_id=?').get(req.params.oid, mid); if (!o || req.user.sub) return bad(res, 'not found', 404);
+  const c = db.prepare('SELECT * FROM campaigns WHERE id=? AND user_id=?').get(+req.body?.campaign_id, mid); if (!c) return bad(res, 'הקמפיין לא נמצא בחשבון האישי שלכם', 404);
+  const on = String((J(c.settings).org || {}).number || '').replace(/\D/g, ''); if (on && on !== String(o.org_number)) return bad(res, `הקמפיין הזה רשום על עמותה אחרת (${on}), ולכן אי אפשר להעביר אותו ל-${o.org_name || o.org}`, 409);
+  if (!on && (c.status === 'live' || c.live_at)) return bad(res, 'קמפיין שכבר עלה לאוויר בלי עמותה מוגדרת – פנו אלינו להעברה', 409);
+  const keys = db.prepare(`SELECT DISTINCT ${donKey} k FROM donations d WHERE d.campaign_id=?`).all(c.id).map(r => r.k);
+  db.transaction(() => { db.prepare('UPDATE campaigns SET user_id=? WHERE id=?').run(o.id, c.id);
+    for (const t of ['consents', 'optouts', 'donor_profiles']) { const cols = db.prepare(`PRAGMA table_info(${t})`).all().map(x => x.name).filter(x => x !== 'org'), list = cols.join(',');
+      const q = db.prepare(`INSERT OR IGNORE INTO ${t}(org,${list}) SELECT ?,${list} FROM ${t} WHERE org=? AND k=?`); for (const k of keys) q.run(o.id, mid, k); } })();
+  ev(req, 'coord.move', { cid: c.id, msg: `${c.title} → ${o.org_name || o.org}` }); res.json({ ok: true, org: orgOut(o) }); });
+app.get('/api/me', (req, res) => { const u = user(req); if (!u) return res.json({ user: null }); const x = db.prepare('SELECT org_number,org_name,org_verified,org_status,phone,role_title,org,avatar,logo,website,s46,address,city,marketing,created,plan,plan_until FROM users WHERE id=?').get(u.oid); { const me = db.prepare('SELECT email_verified,avatar,phone,role_title,acct FROM users WHERE id=?').get(u.me || u.id); x.email_verified = me.email_verified; x.avatar = me.avatar || ''; if (u.me) { x.phone = me.phone; x.role_title = me.role_title; x.coord = true; } else if (me.acct === 'agency' && !u.sub) x.coord = true; }
+    if (x.coord) { x.orgs = orgsOf(u.me || u.id).map(o => ({ id: o.id, name: o.org_name || o.org || o.name || '', number: o.org_number || '', verified: o.org_verified === 1 })); } if (u.sub) { delete x.phone; delete x.role_title; const o = db.prepare('SELECT name,email FROM users WHERE id=?').get(u.oid); x.owner = { name: o.name, email: o.email }; x.email_verified = 1; } const ct = db.prepare('SELECT id,created,status,review_note,method FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(u.oid); res.json({ user: { ...u, ...x, contract: ct || null, mailEnabled: mail.enabled() } }); });
 // ---- team members: the NGO owner gives colleagues their own login with chosen permissions ----
 const ownerOnly = (req, res, next) => req.user.sub ? bad(res, 'רק מנהל החשבון יכול לנהל הרשאות', 403) : next();
 const memberOut = m => ({ id: m.id, email: m.email, name: m.name, perms: subPerms(m.perms), created: m.created, last_seen: m.last_seen || '', blocked: !!m.blocked });
@@ -1297,17 +1355,20 @@ app.put('/api/me', auth, (req, res) => {
   const b = req.body || {}; const S = (v, n) => String(v ?? '').trim().slice(0, n); const cur = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
   if (b.name !== undefined && S(b.name, 60).length < 2) return bad(res, 'נא להזין שם מלא');
   const av = b.avatar === undefined ? cur.avatar : (b.avatar === '' ? '' : (/^\/u\/[\w.-]+$/.test(String(b.avatar)) ? String(b.avatar) : cur.avatar));
-  db.prepare('UPDATE users SET name=?,phone=?,avatar=?,role_title=?,marketing=? WHERE id=?').run(b.name !== undefined ? S(b.name, 60) : cur.name, b.phone !== undefined ? S(b.phone, 20) : cur.phone, av, b.role_title !== undefined ? S(b.role_title, 40) : cur.role_title, b.marketing !== undefined ? (b.marketing ? 1 : 0) : cur.marketing, req.user.id);
+  { const pc = req.user.me ? db.prepare('SELECT * FROM users WHERE id=?').get(req.user.me) : cur;   // the person's own details: inside a nonprofit, still the coordinator's
+    db.prepare('UPDATE users SET name=?,phone=?,avatar=?,role_title=?,marketing=? WHERE id=?').run(b.name !== undefined ? S(b.name, 60) : pc.name, b.phone !== undefined ? S(b.phone, 20) : pc.phone, b.avatar === undefined ? pc.avatar : av, b.role_title !== undefined ? S(b.role_title, 40) : pc.role_title, b.marketing !== undefined ? (b.marketing ? 1 : 0) : pc.marketing, meId(req)); }
   if (!req.user.sub && b.logo !== undefined && (b.logo === '' || /^\/u\/[\w.-]+$/.test(String(b.logo)))) db.prepare('UPDATE users SET logo=? WHERE id=?').run(String(b.logo), req.user.id);
   if (!req.user.sub) db.prepare('UPDATE users SET org=?,website=?,s46=?,address=?,city=? WHERE id=?').run(b.org !== undefined ? S(b.org, 80) : cur.org, b.website !== undefined ? S(b.website, 160) : cur.website, b.s46 !== undefined ? S(b.s46, 10) : cur.s46, b.address !== undefined ? S(b.address, 120) : cur.address, b.city !== undefined ? S(b.city, 60) : cur.city, req.user.id);
   res.json({ ok: true });
 });
 // sign out everywhere: bump the session version so every other device is logged out
-app.post('/api/me/logout-all', auth, (req, res) => { db.prepare('UPDATE users SET tv=COALESCE(tv,0)+1 WHERE id=?').run(req.user.id); ev(req, 'user.logout_all', {}); res.clearCookie('sid'); res.json({ ok: true }); });
+app.post('/api/me/logout-all', auth, (req, res) => { db.prepare('UPDATE users SET tv=COALESCE(tv,0)+1 WHERE id=?').run(meId(req)); ev(req, 'user.logout_all', {}); res.clearCookie('sid'); res.json({ ok: true }); });
 // delete account: password + typed confirmation; blocked while a campaign is live. Personal details are wiped; donation records stay with the campaigns for the NGO's legal bookkeeping.
 app.post('/api/me/delete', auth, limit(5, 600000), (req, res) => {
+  if (req.user.ws) return bad(res, 'כדי למחוק את החשבון, חזרו קודם לחשבון האישי שלכם (למעלה, בבחירת העמותה)');
   const b = req.body || {}; const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id);
   if (!checkPw(String(b.password || ''), u.pass)) return bad(res, 'הסיסמה שגויה');
+  if (!req.user.sub && db.prepare("SELECT 1 FROM campaigns c JOIN users o ON o.id=c.user_id WHERE o.manager_id=? AND c.status='live'").get(u.id)) return bad(res, 'לאחת העמותות שלכם יש קמפיין באוויר. סיימו או עצרו אותו לפני מחיקת החשבון.');
   if (String(b.confirm || '').trim() !== 'מחיקה') return bad(res, 'כדי לאשר, הקלידו את המילה "מחיקה"');
   if (u.role === 'admin') return bad(res, 'אי אפשר למחוק חשבון מנהל');
   if (!req.user.sub && db.prepare("SELECT 1 FROM campaigns WHERE user_id=? AND status='live'").get(u.id)) return bad(res, 'יש קמפיין באוויר. סיימו או עצרו אותו לפני מחיקת החשבון.');
@@ -1466,7 +1527,7 @@ app.post('/api/campaigns/:id/status', auth, own, (req, res) => {
   if (s === 'live' && !force && PV_(req.c.provider).type === 'nedarim' && !PV_(req.c.provider).apiPassword) return bad(res, 'נדרים פלוס: חובה להזין ApiPassword לפני העלייה לאוויר – בלעדיו אי אפשר לאמת תרומות');
   if (s === 'live' && req.user.role !== 'admin' && req.user.acct === 'agency') { if ((J(req.c.settings).org || {}).verified !== 1) return res.status(409).json({ error: 'כדי לעלות לאוויר צריך להגדיר ולאמת את העמותה של הקמפיין הזה – בטאב "סליקה ועלייה לאוויר".', code: 'corg' }); }
   else if (s === 'live' && req.user.role !== 'admin' && db.prepare('SELECT org_verified FROM users WHERE id=?').get(req.user.oid)?.org_verified !== 1) return res.status(409).json({ error: 'כדי לעלות לאוויר צריך לאמת את העמותה – ב"החשבון שלי" ← העמותה ואימות. בניית הקמפיין והבדיקות פתוחות גם בלי.', code: 'org' });
-  if (s === 'live' && req.user.role !== 'admin') { const u = db.prepare('SELECT email_verified FROM users WHERE id=?').get(req.user.id); if (mail.enabled() && !u.email_verified) return bad(res, 'כדי לעלות לאוויר יש לאמת את כתובת האימייל (בדקו את תיבת הדואר)'); const ct = db.prepare('SELECT status FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id); if (!ct || ct.status === 'rejected') return bad(res, 'כדי לעלות לאוויר יש לחתום על הסכם השימוש'); if (ct.status !== 'approved') return bad(res, 'ההסכם והמסמכים בבדיקה אצלנו (בדרך כלל עד יום עסקים). נעדכן במייל כשאפשר לעלות לאוויר.'); const uu = db.prepare('SELECT plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.oid); if (!req.c.paid && isBig(req.c)) return res.status(402).json(bigQuote(req.c) ? { error: `לקמפיין הזה סוכם מחיר בהצעה נפרדת (${nis(bigQuote(req.c).price)}). כדי לעלות לאוויר יש להסדיר את התשלום עליו.`, code: 'billing' } : { error: BIG_MSG(), code: 'quote' }); if (!req.c.paid && !planCovers(uu, req.c)) return res.status(402).json({ error: planActive(uu) ? 'המנוי השנתי מכסה עמותה אחת, והקמפיין הזה שייך לעמותה אחרת. כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין.' : 'כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין', code: 'billing' }); if (!req.c.paid && planFull(req.user.oid, req.c)) return res.status(402).json({ error: PLAN_FULL_MSG, code: 'billing' }); req._bindPlan = uu.acct === 'agency' && !req.c.paid && !uu.plan_org; }
+  if (s === 'live' && req.user.role !== 'admin') { const u = db.prepare('SELECT email_verified FROM users WHERE id=?').get(req.user.me || req.user.id); if (mail.enabled() && !u.email_verified) return bad(res, 'כדי לעלות לאוויר יש לאמת את כתובת האימייל (בדקו את תיבת הדואר)'); const ct = db.prepare('SELECT status FROM contracts WHERE user_id=? ORDER BY id DESC LIMIT 1').get(req.user.id); if (!ct || ct.status === 'rejected') return bad(res, 'כדי לעלות לאוויר יש לחתום על הסכם השימוש'); if (ct.status !== 'approved') return bad(res, 'ההסכם והמסמכים בבדיקה אצלנו (בדרך כלל עד יום עסקים). נעדכן במייל כשאפשר לעלות לאוויר.'); const uu = db.prepare('SELECT plan_until,acct,plan_org FROM users WHERE id=?').get(req.user.oid); if (!req.c.paid && isBig(req.c)) return res.status(402).json(bigQuote(req.c) ? { error: `לקמפיין הזה סוכם מחיר בהצעה נפרדת (${nis(bigQuote(req.c).price)}). כדי לעלות לאוויר יש להסדיר את התשלום עליו.`, code: 'billing' } : { error: BIG_MSG(), code: 'quote' }); if (!req.c.paid && !planCovers(uu, req.c)) return res.status(402).json({ error: planActive(uu) ? 'המנוי השנתי מכסה עמותה אחת, והקמפיין הזה שייך לעמותה אחרת. כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין.' : 'כדי לעלות לאוויר יש להסדיר תשלום עבור הקמפיין', code: 'billing' }); if (!req.c.paid && planFull(req.user.oid, req.c)) return res.status(402).json({ error: PLAN_FULL_MSG, code: 'billing' }); req._bindPlan = uu.acct === 'agency' && !req.c.paid && !uu.plan_org; }
   if (s === 'live' && req.user.role !== 'admin') { const st = J(req.c.settings); if (st.providerOk !== provFp(PV_(req.c.provider))) return res.status(409).json({ error: 'פרטי הסליקה בבדיקה אצלנו: מוודאים שחשבון הסליקה רשום על שם העמותה. בדרך כלל עד יום עסקים, ונעדכן במייל.', code: 'provider' }); }
   if (s === 'live' && req._bindPlan) { const n = String((J(req.c.settings).org || {}).number || ''); if (n) db.prepare("UPDATE users SET plan_org=? WHERE id=? AND COALESCE(plan_org,'')=''").run(n, req.user.oid); }
   if (s === 'live' && req.body?.clearTest) db.prepare('DELETE FROM donations WHERE campaign_id=? AND test=1').run(req.c.id);
@@ -1704,7 +1765,7 @@ app.get('/api/providers', (_, res) => res.json(Object.entries(providers).filter(
 // ---------- superadmin ----------
 const adm = (req, res, next) => req.user.role === 'admin' ? next() : bad(res, 'auth', 403);
 app.get('/api/admin/overview', auth, adm, (req, res) => res.json({
-  users: db.prepare('SELECT id,parent_id,email,name,org,org_number,org_name,acct,org_verified,org_status,phone,role,created,role_title,address,city,website,s46,consent_at,marketing,email_verified,plan_until,blocked,block_note,last_seen,logins,(SELECT COUNT(*) FROM contracts WHERE user_id=users.id) contracts,(SELECT status FROM contracts WHERE user_id=users.id ORDER BY id DESC LIMIT 1) contract_status,(SELECT COUNT(*) FROM campaigns WHERE user_id=users.id) campaigns FROM users ORDER BY id DESC').all(),
+  users: db.prepare('SELECT id,parent_id,manager_id,(SELECT m.email FROM users m WHERE m.id=users.manager_id) mgr_email,email,name,org,org_number,org_name,acct,org_verified,org_status,phone,role,created,role_title,address,city,website,s46,consent_at,marketing,email_verified,plan_until,blocked,block_note,last_seen,logins,(SELECT COUNT(*) FROM contracts WHERE user_id=users.id) contracts,(SELECT status FROM contracts WHERE user_id=users.id ORDER BY id DESC LIMIT 1) contract_status,(SELECT COUNT(*) FROM campaigns WHERE user_id=users.id) campaigns FROM users ORDER BY id DESC').all(),
   campaigns: db.prepare("SELECT c.id,c.slug,c.title,c.status,c.paid,c.user_id,c.settings,(SELECT COALESCE(SUM(n),0) FROM pv WHERE k='c:'||c.id AND day>=date('now','-6 day')) views7,u.plan_until,c.goal,c.multiplier,c.end_at,c.created,u.email owner,u.org_name, (SELECT COUNT(*) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) n, (SELECT COALESCE(SUM(amount),0) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid' AND d.test=0) raised FROM campaigns c JOIN users u ON u.id=c.user_id ORDER BY c.id DESC").all().map(c => { const st = J(c.settings); return { ...c, settings: undefined, paused: !!st.adminPaused, providerOk: !!st.providerOk, msg: { email: (st.msg || {}).email !== false, wa: !!(st.msg || {}).wa, sms: !!(st.msg || {}).sms } }; }),
   totals: db.prepare("SELECT COUNT(*) donations, COALESCE(SUM(amount),0) raised FROM donations WHERE status='paid' AND test=0").get(),
   live: db.prepare("SELECT COUNT(*) c FROM campaigns WHERE status='live'").get().c,
@@ -2477,7 +2538,7 @@ app.post('/api/billing/pay', auth, limit(10, 600000), async (req, res) => {
   let c = null; if (kind === 'campaign' || (kind === 'sms' && cid)) { c = cid && db.prepare('SELECT id,title,user_id,paid,goal,currency,settings FROM campaigns WHERE id=?').get(cid); if (!c || c.user_id !== (req.user.oid || req.user.id)) return bad(res, 'קמפיין לא נמצא'); if (kind === 'campaign' && c.paid) return bad(res, 'הקמפיין כבר שולם'); if (kind === 'campaign' && isBig(c) && !bigQuote(c)) return bad(res, BIG_MSG()); }
   const pk = kind === 'sms' ? (p.packs.find(x => x.k === (+req.body?.pack || 1)) || null) : null;
   if (kind === 'sms') { if (!chReady('sms')) return bad(res, 'שליחת SMS עדיין לא מחוברת במערכת'); if (!pk) return bad(res, 'החבילה הזו לא זמינה לרכישה כרגע'); }
-  const u = db.prepare('SELECT * FROM users WHERE id=?').get(req.user.id); const amount = pk ? pk.price : kind === 'campaign' ? campPrice(p, c) : priceOf(p, kind);
+  const u = acctRow(req); const amount = pk ? pk.price : kind === 'campaign' ? campPrice(p, c) : priceOf(p, kind);
   const gross = p.vat === 'plus' ? Math.round(amount * 1.18 * 100) / 100 : amount;
   const id = db.prepare("INSERT INTO payments(user_id,campaign_id,kind,amount,ref,note,qty) VALUES(?,?,?,?,?,?,?)").run(kind === 'sms' ? (req.user.oid || u.id) : u.id, cid, kind, amount, 'SUMIT', 'ממתין לתשלום בכרטיס', pk ? pk.qty : 0).lastInsertRowid;
   try {
@@ -3583,7 +3644,7 @@ app.post('/api/admin/bell', auth, admOnly, (req, res) => {
   ev(req, 'admin.bell', { msg: `הודעה ל${org ? 'עמותה #' + org : 'כל העמותות'}: ${title}` });
   res.json({ ok: true, id: r.lastInsertRowid });
   if (b.mail && mail.enabled()) (async () => {
-    const to = org ? db.prepare('SELECT email FROM users WHERE id=? AND blocked=0').all(org) : db.prepare("SELECT email FROM users WHERE parent_id IS NULL AND role<>'admin' AND blocked=0").all();
+    const to = org ? [{ email: mailOf(org) }] : db.prepare("SELECT email FROM users WHERE parent_id IS NULL AND role<>'admin' AND blocked=0").all();
     const url = link && link.startsWith('#') ? `${CANON}/app${link}` : link;
     const html = mail.layout(title, `${body ? `<p style="white-space:pre-line">${mail.esc(body)}</p>` : ''}${url ? `<p><a href="${mail.esc(url)}" style="display:inline-block;background:#1c1917;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:700">לפרטים</a></p>` : ''}`, 'הודעה מצוות GiveIL לעמותות שמשתמשות בפלטפורמה.');
     for (const u of to) { if (!u.email) continue; try { await mail.send({ to: u.email, subject: (level === 'urgent' ? 'חשוב: ' : '') + title, html }); } catch { } await new Promise(z => setTimeout(z, 150)); }
