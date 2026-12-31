@@ -1630,9 +1630,14 @@ body.mx #topbar .bellt{display:none}
 .curx{border:1px solid var(--line,#e7e5e4);border-radius:14px;padding:14px 16px;margin:4px 0 10px;display:grid;gap:6px}
 .curx small{color:var(--mut,#78716c)}
 .curxl{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-.curxl label{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line,#e7e5e4);border-radius:999px;padding:8px 14px;min-height:44px;cursor:pointer;margin:0;width:auto}
-.curxl label.off{opacity:.6;cursor:default}
-.curxl input{width:18px;height:18px;margin:0}
+.curc{display:inline-flex;align-items:center;border:1.5px solid var(--line,#e7e5e4);border-radius:999px;overflow:hidden;background:#fff}
+.curc button{border:0;background:none;font:inherit;cursor:pointer;min-height:44px}
+.curc .curt{padding:0 16px;font-weight:700;color:var(--mut,#78716c)}
+.curc .curm{display:none;padding:0 12px;font-size:12.5px;font-weight:700;color:var(--mut,#78716c);border-inline-start:1.5px solid var(--line,#e7e5e4)}
+.curc.on{border-color:#1c1917}.curc.on .curt{color:#1c1917}.curc.on .curt::before{content:"✓ "}
+.curc.on .curm{display:inline-block}
+.curc.main{background:#1c1917;border-color:#1c1917}.curc.main .curt{color:#fff}.curc.main .curm{color:#fde68a;border-color:rgba(255,255,255,.25);cursor:default}
+.curc.off{opacity:.5}.curc.off .curt{cursor:default}
 </style>
 </head>
 <body>
@@ -1767,9 +1772,15 @@ const SYM=new Proxy({},{get:(_,k)=>typeof k==='string'?curSym(k):undefined});
 function curSelect(C){const pv=C.provider||{},P=PROVS.find(x=>x.type===pv.type)||{},main=P.currencies||null,ppOn=String(pv['paypal.on'])==='true'&&pv.type!=='paypal',pp=(PROVS.find(x=>x.type==='paypal')||{}).currencies||[],test=!pv.type||pv.type==='test';
   const opt=c=>`<option value="${c.code}" ${C.currency===c.code?'selected':''}>${esc(c.sym+' '+c.name)}</option>`,yes=CURL.filter(c=>test||!main||main.includes(c.code)),via=CURL.filter(c=>!yes.includes(c)&&ppOn&&pp.includes(c.code)),no=CURL.filter(c=>!yes.includes(c)&&!via.includes(c));
   return `<select data-f="currency">${test?CURL.map(opt).join(''):`<optgroup label="${esc(P.label||'ספק הסליקה')} גובה ב:">${yes.map(opt).join('')}</optgroup>${via.length?`<optgroup label="רק דרך PayPal (אמצעי התשלום הנוסף שלכם):">${via.map(opt).join('')}</optgroup>`:''}${no.length?`<optgroup label="${esc(P.label||'הספק')} לא גובה בהם דרכנו${pp.length?' – אפשר להוסיף PayPal בעמוד הסליקה':''}:">${no.map(c=>`<option value="${c.code}" disabled>${esc(c.sym+' '+c.name)}</option>`).join('')}</optgroup>`:''}`}</select>`}
-// the other currencies a donor may pay in, beside the campaign's own: only the ones the payment provider takes can be ticked
-function curExtra(C){const pv=C.provider||{},P=PROVS.find(x=>x.type===pv.type)||{},main=P.currencies||null,test=!pv.type||pv.type==='test',on=(C.settings||{}).curs||[];
-  return `<div class="curx"><b>מטבעות נוספים לתורם</b><small>התורם יוכל להחליף מטבע בחלון התרומה. הסכום נספר בקמפיין לפי השער היציג של אותו יום.</small><div class="curxl">${CURL.map(c=>{const ok=test||!main||main.includes(c.code),own=c.code===(C.currency||'ILS');return `<label class="${ok&&!own?'':'off'}"><input type="checkbox" data-cur="${c.code}" ${own||on.includes(c.code)&&ok?'checked':''} ${own||!ok?'disabled':''}><span>${esc(c.sym+' '+c.name)}${own?' · מטבע הקמפיין':!ok?' · '+esc(P.label||'ספק הסליקה')+' לא גובה בו':''}</span></label>`}).join('')}</div></div>`}
+// the campaign's currencies in one row: tap a currency to open or close it for donors; the one marked "ראשי" is the campaign's own
+// (the goal and the totals are counted in it). Only what the payment provider takes can be opened.
+function curPick(C){const pv=C.provider||{},P=PROVS.find(x=>x.type===pv.type)||{},main=P.currencies||null,test=!pv.type||pv.type==='test',on=(C.settings||{}).curs||[],own=C.currency||'ILS';
+  return `<div class="curx" id="curx"><b>מטבעות</b><input type="hidden" data-f="currency" value="${esc(own)}"><div class="curxl">${CURL.map(c=>{const ok=test||!main||main.includes(c.code)||c.code===own,isOn=c.code===own||(on.includes(c.code)&&ok);
+    return `<span class="curc${isOn?' on':''}${c.code===own?' main':''}${ok?'':' off'}" data-c="${c.code}"><button type="button" class="curt" ${ok?'':'disabled'} onclick="curTap('${c.code}')">${esc(c.sym+' '+c.name)}</button><button type="button" class="curm" onclick="curMain('${c.code}')">ראשי</button></span>`}).join('')}</div>
+    <small>לחיצה על מטבע פותחת או סוגרת אותו לתורמים. "ראשי" הוא המטבע שבו נספרים היעד והסיכום; תרומה במטבע אחר נספרת לפי השער היציג של אותו יום.${test||!main?'':' '+esc(P.label||'ספק הסליקה')+' גובה דרכנו ב: '+CURL.filter(c=>main.includes(c.code)).map(c=>esc(c.name)).join(', ')+'.'}</small>
+    <small style="color:#b45309">⚠ לפני שפותחים מטבע שאינו שקל: ודאו עם חברת הסליקה שהמסוף שלכם פתוח לגבייה בו. אם לא – התרומות במטבע הזה ייכשלו.</small></div>`}
+function curTap(k){const e=$(`#curx .curc[data-c="${k}"]`);if(!e)return;if(e.classList.contains('main')){toast('זה המטבע הראשי של הקמפיין. כדי לסגור אותו, קבעו קודם מטבע אחר כראשי');return}e.classList.toggle('on')}
+function curMain(k){$$('#curx .curc').forEach(e=>{const m=e.dataset.c===k;e.classList.toggle('main',m);if(m)e.classList.add('on')});$('#curx [data-f=currency]').value=k}
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2600)};
 // an Excel report: downloaded through fetch, so a report the plan does not include says so instead of opening an error page
 const canRep=()=>!U||!U.sub||(U.sub.donations&&U.sub.donors!==false);
@@ -2692,8 +2703,8 @@ pages.c_edit=async(stepName)=>{C=await api('/campaigns/'+C.id);const s=C.setting
   const F=$('#bform');
   if(step==='basic')F.innerHTML=`<div class="card"><h3>פרטי הקמפיין</h3><div class="grid"><label>שם הקמפיין<input data-f="title" value="${esc(C.title)}"></label><label>כותרת משנה (משפט אחד שמסביר למה) <button class="b s" style="justify-self:start" onclick="aiFill('subtitle','כתוב משפט אחד קצר ומרגש (עד 20 מילים) שמסביר למה לתרום לקמפיין: '+($('[data-f=title]').value)+'. בלי מירכאות.')">נסח לי</button><input data-f="subtitle" value="${esc(C.subtitle)}"></label>
     <div class="row"><label>כתובת הדף<div class="copy"><span>${location.origin}/c/</span><input data-f="slug" value="${esc(C.slug)}" style="width:160px;padding:6px 8px" dir="ltr"></div></label></div>
-    <div class="row"><label>יעד<input data-f="goal" type="number" value="${C.goal}"></label><label>יעד בונוס (אחרי שהיעד הושג)<input data-f="bonus_goal" type="number" value="${C.bonus_goal||''}" placeholder="לא חובה"></label><label>מטבע${curSelect(C)}<span class="hint" style="color:#b45309">⚠ לפני שבוחרים מטבע שאינו שקל: בדקו עם חברת הסליקה שהמסוף שלכם פתוח לגבייה במטבע הזה. אם הוא לא פתוח – התרומות ייכשלו.</span></label></div>
-    ${curExtra(C)}
+    <div class="row"><label>יעד<input data-f="goal" type="number" value="${C.goal}"></label><label>יעד בונוס (אחרי שהיעד הושג)<input data-f="bonus_goal" type="number" value="${C.bonus_goal||''}" placeholder="לא חובה"></label></div>
+    ${curPick(C)}
     <div class="when">
       <div class="wh" id="whenStart"><span class="whl">מתי מתחיל</span><div class="whi"><input type="date" data-w="start_at" aria-label="תאריך התחלה"><input type="time" data-w="start_at" aria-label="שעת התחלה"></div><small class="whs" data-ws="start_at"></small><input type="hidden" data-f="start_at" value="${toLocal(C.start_at)}"></div>
       <div class="wh" id="whenEnd"><span class="whl">מתי מסתיים</span><div class="whi"><input type="date" data-w="end_at" aria-label="תאריך סיום" ${C.limit&&C.limit.live?`max="${C.limit.maxEnd.slice(0,10)}"`:''}><input type="time" data-w="end_at" aria-label="שעת סיום"></div><small class="whs" data-ws="end_at"></small><input type="hidden" data-f="end_at" value="${toLocal(C.end_at)}">
@@ -2901,7 +2912,7 @@ let ENDB=null;function endWire(){const L=$('#endBL');if(!L)return;ENDB=[...(((C.
       const [w]=await imgSize(f).catch(()=>[0]);const fd=new FormData();fd.append('file',f);$('#endBAdd').textContent='מעלה…';try{const r=await api('/upload',{method:'POST',body:fd});ENDB.push({img:r.url,url:''});if(w&&w<1200)$('#endE').textContent=`${f.name} ברוחב ${w} פיקסלים בלבד – היא עלולה להיראות מטושטשת. מומלץ לפחות 1600.`}catch(er){$('#endE').textContent=er.message}}
     $('#endBAdd').textContent='＋ הוספת באנר';e.target.value='';draw();toast('הבאנר נוסף. לחצו "שמירה" כדי שיישמר')};
   $('#endPrev').onclick=async()=>{const w=window.open('about:blank','_blank');try{await saveCamp()}catch(er){if(w)w.close();$('#endE').textContent=er.message;return}const u=`/c/${C.slug}?endpreview=1&t=${Date.now()}`;if(w)w.location.href=u;else location.href=u}} // the tab opens on the tap itself (a tab opened after waiting is blocked), then shows the page once the settings are saved
-async function saveCamp(){const b={};$$('[data-f]').forEach(i=>b[i.dataset.f]=i.value);const settings={};if($$('[data-cur]').length)settings.curs=$$('[data-cur]:checked').map(i=>i.dataset.cur).filter(x=>x!==b.currency);$$('[data-s]').forEach(i=>{const v=i.type==='checkbox'?i.checked:(i.type==='number'?+i.value:i.value);
+async function saveCamp(){const b={};$$('[data-f]').forEach(i=>b[i.dataset.f]=i.value);const settings={};if($('#curx'))settings.curs=$$('#curx .curc.on:not(.main)').map(e=>e.dataset.c);$$('[data-s]').forEach(i=>{const v=i.type==='checkbox'?i.checked:(i.type==='number'?+i.value:i.value);
  if(!i.dataset.s.includes('.')){settings[i.dataset.s]=v;return}
  const [g,k,k2]=i.dataset.s.split('.');settings[g]=settings[g]||{...(C.settings||{})[g]||{}};
  if(k2){settings[g][k]=settings[g][k]||{...((C.settings||{})[g]||{})[k]||{}};settings[g][k][k2]=v}else settings[g][k]=v});
