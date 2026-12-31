@@ -3107,6 +3107,8 @@ app.get('/api/admin/campaigns/:id/health', auth, adm, async (req, res) => {
   // page
   const [pg, ap, sc] = await Promise.all([selfGet('/c/' + encodeURIComponent(c.slug)), selfGet('/api/c/' + encodeURIComponent(c.slug)), selfGet('/c/' + encodeURIComponent(c.slug) + '/screen')]);
   const P = 'דף הקמפיין';
+  { const so = st.seo || {}, pub = ['live', 'ended'].includes(c.status) && !st.offAir;
+    add(P, 'בגוגל', !pub ? 'ok' : so.state === 'indexed' ? 'ok' : so.state === 'error' ? 'bad' : 'warn', !pub ? 'לא מתפרסם (הקמפיין לא באוויר)' : seoLabel(so)); }
   add(P, 'הדף נטען', pg.status === 200 ? (pg.ms > 2000 ? 'warn' : 'ok') : 'bad', pg.status === 200 ? `${pg.ms}ms` : `שגיאה ${pg.status || pg.err}`);
   add(P, 'נתוני הדף (API)', ap.status === 200 ? (ap.ms > 1500 ? 'warn' : 'ok') : 'bad', ap.status === 200 ? `${ap.ms}ms` : `שגיאה ${ap.status || ap.err}`);
   add(P, 'מסך אירוע', sc.status === 200 ? 'ok' : 'bad', sc.status === 200 ? 'תקין' : `שגיאה ${sc.status || sc.err}`);
@@ -3801,7 +3803,7 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
   const owner = db.prepare('SELECT org,org_name,org_number,website FROM users WHERE id=?').get(c.user_id) || {};
   const org = String(st.contact?.org || owner.org_name || owner.org || '').trim(), url = base(req) + '/c/' + c.slug;
   const raised = db.prepare("SELECT COALESCE(SUM(amount),0) s FROM donations WHERE campaign_id=? AND status='paid' AND test=0").get(c.id).s;
-  const ld = c.status !== 'live' || req.query.embed ? '' : `<script type="application/ld+json">${JSON.stringify({
+  const ld = !['live', 'ended'].includes(c.status) || req.query.embed ? '' : `<script type="application/ld+json">${JSON.stringify({
     '@context': 'https://schema.org', '@type': 'WebPage', name: c.title, description: c.subtitle || '', url, inLanguage: c.lang || 'he',
     primaryImageOfPage: { '@type': 'ImageObject', url: img },
     isPartOf: { '@type': 'WebSite', name: 'GiveIL', url: base(req) },
@@ -3810,7 +3812,7 @@ app.get(['/c/:slug', '/c/:slug/:team'], (req, res) => {
     ...(c.goal ? { mainEntity: { '@type': 'MonetaryGrant', name: c.title, amount: { '@type': 'MonetaryAmount', currency: c.currency || 'ILS', value: raised }, ...(org ? { funder: { '@type': 'NGO', name: org } } : {}) } } : {}),
   }).replace(/</g, '\\u003c')}</script>`;
   // one address per campaign in search: the embedded/translated variants and unpublished campaigns stay out of the index
-  html = html.replace('<!--META-->', `<link rel="canonical" href="${esc(base(req) + '/c/' + c.slug)}">${req.query.embed || c.status !== 'live' ? '<meta name="robots" content="noindex">' : ''}<title>${esc(c.title)}</title><meta name="description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:title" content="${esc(c.title)}"><meta property="og:description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:secure_url" content="${esc(img)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${esc(base(req) + '/c/' + c.slug)}"><meta property="og:site_name" content="GiveIL"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(img)}"><meta property="og:type" content="website"><meta name="theme-color" content="${esc(c.color)}">${ld}`);
+  html = html.replace('<!--META-->', `<link rel="canonical" href="${esc(base(req) + '/c/' + c.slug)}">${req.query.embed || !['live', 'ended'].includes(c.status) ? '<meta name="robots" content="noindex">' : ''}<title>${esc(c.title)}</title><meta name="description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:title" content="${esc(c.title)}"><meta property="og:description" content="${esc(c.subtitle || 'הצטרפו לקמפיין – כל תרומה מקרבת אותנו ליעד')}"><meta property="og:image" content="${esc(img)}"><meta property="og:image:secure_url" content="${esc(img)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${esc(base(req) + '/c/' + c.slug)}"><meta property="og:site_name" content="GiveIL"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${esc(img)}"><meta property="og:type" content="website"><meta name="theme-color" content="${esc(c.color)}">${ld}`);
   // the words of the campaign, in the page itself: a crawler reads them without running any javascript,
   // and the browser replaces them with the very same text as soon as the page's own script runs.
   const story = String(c.story || '').split(/\n{2,}/).map(p => p.trim()).filter(Boolean).slice(0, 60)
@@ -3986,11 +3988,47 @@ app.get('/qr.svg', limit(240, 60e3), async (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=86400'); res.type('image/svg+xml').send(svg);
   } catch { res.status(500).end(); }
 });
+// ---- every campaign on its own in search (lib/seo.js): announced when it goes on the air, then Google is asked each day
+// whether it is in the index yet; the answer is kept on the campaign (settings.seo) and shown to the admin and the owner
+const SEO = require('./lib/seo');
+const seoPub = c => ['live', 'ended'].includes(c.status) && !J(c.settings).offAir;
+const seoLabel = so => so.state === 'indexed' ? `מופיע בגוגל ✓${so.crawled ? ' · נסרק ' + String(so.crawled).slice(0, 10) : ''}` : so.state === 'error' ? `גוגל לא הצליח לקרוא את הדף${so.coverage ? ': ' + so.coverage : ''}` : so.state === 'not_indexed' ? `נשלח לגוגל, עוד לא באינדקס${so.coverage ? ' (' + so.coverage + ')' : ''}` : so.sent ? (SEO.googleOn() ? 'נשלח לגוגל, ממתין לבדיקה' : 'בקובץ האתר לגוגל (sitemap); מעקב מול Search Console עוד לא מחובר') : 'יישלח בדקות הקרובות';
+const seoSave = (id, patch) => { const c = db.prepare('SELECT settings FROM campaigns WHERE id=?').get(id); if (!c) return; const st = J(c.settings); st.seo = { ...(st.seo || {}), ...patch }; db.prepare('UPDATE campaigns SET settings=? WHERE id=?').run(JSON.stringify(st), id); };
+async function seoCheck(c, base) { const so = J(c.settings).seo || {}, url = base + '/c/' + c.slug;
+  const r = await SEO.inspect(url); seoSave(c.id, { ...r, checked: new Date().toISOString() });
+  if (r.state === 'indexed' && so.state !== 'indexed') logEvent('seo.indexed', { cid: c.id, uid: c.user_id, msg: `${c.title} מופיע עכשיו בגוגל` }); return r; }
+let seoBusy = false;
+async function seoTick() { if (seoBusy) return; seoBusy = true; const B = CANON;
+  try {
+    // 1. on the air and not announced yet: IndexNow at once, and the sitemap sent to Google again
+    const fresh = db.prepare("SELECT id,slug,title,settings,status,user_id FROM campaigns WHERE status IN ('live','ended')").all().filter(c => seoPub(c) && !(J(c.settings).seo || {}).sent);
+    if (fresh.length) { let ok = false; try { ok = await SEO.indexnow(B, fresh.map(c => B + '/c/' + c.slug), SECRET); } catch (e) { console.log('indexnow', e.message); }
+      try { await SEO.sitemap(B); } catch (e) { logEvent('seo.error', { level: 'warn', msg: 'sitemap ל-Google: ' + e.message }); }
+      for (const c of fresh) { seoSave(c.id, { sent: new Date().toISOString(), indexnow: ok, nowTries: 1 }); logEvent('seo.sent', { cid: c.id, uid: c.user_id, msg: `${c.title} נשלח למנועי החיפוש` }); } }
+    if (!fresh.length && SEO.sitemapWaiting()) { try { await SEO.sitemap(B); } catch (e) { console.log('sitemap', e.message); } }
+    // IndexNow that did not answer: tried again, a few times
+    const again = db.prepare("SELECT id,slug,settings,status FROM campaigns WHERE status IN ('live','ended')").all().filter(c => { const so = J(c.settings).seo || {}; return seoPub(c) && so.sent && so.indexnow === false && (so.nowTries || 0) < 6; });
+    if (again.length) { let ok = false; try { ok = await SEO.indexnow(B, again.map(c => B + '/c/' + c.slug), SECRET); } catch { } for (const c of again) seoSave(c.id, { indexnow: ok, nowTries: ((J(c.settings).seo || {}).nowTries || 0) + 1 }); }
+    // 2. Google asked, once a day per campaign until it is in, then once a week
+    if (SEO.googleOn()) { const now = Date.now();
+      const due = db.prepare("SELECT id,slug,title,settings,status,user_id FROM campaigns WHERE status IN ('live','ended')").all().filter(c => { if (!seoPub(c)) return false; const so = J(c.settings).seo || {}; if (!so.sent) return false;
+        const last = Date.parse(so.checked || 0) || 0; return now - last > (so.state === 'indexed' ? 7 : 1) * 864e5 - 3600e3 && now - Date.parse(so.sent) > (+process.env.SEO_DELAY_MS || 30 * 60e3); }).slice(0, 40);
+      for (const c of due) { try { await seoCheck(c, B); } catch (e) { logEvent('seo.error', { level: 'warn', cid: c.id, msg: 'בדיקה בגוגל: ' + e.message }); if (e.status === 401 || e.status === 403) break; } await new Promise(z => setTimeout(z, 1500)); } }
+  } catch (e) { console.log('seo', e.message); } finally { seoBusy = false; } }
+setTimeout(seoTick, 60e3).unref(); setInterval(seoTick, +process.env.SEO_TICK_MS || 10 * 60e3).unref();
+app.get('/' + SEO.nowKey(SECRET) + '.txt', (_, res) => res.type('text/plain').send(SEO.nowKey(SECRET)));
+// the admin: ask Google now, or announce again
+app.post('/api/admin/campaigns/:id/seo', auth, admOnly, async (req, res) => { const c = db.prepare('SELECT * FROM campaigns WHERE id=?').get(req.params.id); if (!c) return bad(res, 'not found', 404);
+  if (!seoPub(c)) return bad(res, 'הקמפיין לא באוויר, ולכן הוא לא מתפרסם בגוגל');
+  if (req.body?.resend) { seoSave(c.id, { sent: null }); seoTick().catch(() => { }); return res.json({ ok: true, resent: true }); }
+  if (!SEO.googleOn()) return bad(res, 'Search Console עוד לא מחובר (חסרים GSC_SA_JSON ו-GSC_SITE)');
+  try { const r = await seoCheck(c, CANON); res.json({ ok: true, seo: r, label: seoLabel(r) }); } catch (e) { bad(res, e.message, 502); } });
+app.get('/api/admin/seo', auth, admOnly, (req, res) => res.json({ google: SEO.googleOn(), site: process.env.GSC_SITE || '', campaigns: db.prepare("SELECT id,slug,title,status,settings FROM campaigns WHERE status IN ('live','ended') ORDER BY id DESC").all().filter(seoPub).map(c => { const so = J(c.settings).seo || {}; return { id: c.id, title: c.title, slug: c.slug, status: c.status, seo: so, label: seoLabel(so) }; }) }));
 app.get('/sitemap.xml', (req, res) => {
   const b = base(req), today = new Date().toISOString().slice(0, 10), day = s => String(s || '').slice(0, 10) || today;
   // a campaign's lastmod is the day it actually changed - the last gift or update on it - so a crawler
   // comes back to the pages that are moving instead of re-reading everything every day
-  const camps = db.prepare(`SELECT c.slug, MAX(COALESCE((SELECT MAX(d.paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid'),''), COALESCE((SELECT MAX(u.created) FROM updates u WHERE u.campaign_id=c.id),''), COALESCE(c.created,'')) mod FROM campaigns c WHERE c.status='live' GROUP BY c.id`).all();
+  const camps = db.prepare(`SELECT c.slug, MAX(COALESCE((SELECT MAX(d.paid_at) FROM donations d WHERE d.campaign_id=c.id AND d.status='paid'),''), COALESCE((SELECT MAX(u.created) FROM updates u WHERE u.campaign_id=c.id),''), COALESCE(c.created,'')) mod FROM campaigns c WHERE c.status IN ('live','ended') AND c.settings NOT LIKE '%"offAir":true%' GROUP BY c.id`).all();
   const pages = [['', '1.0', 'daily'], ['/en', '0.5', 'weekly'], ['/fr', '0.5', 'weekly'], ['/es', '0.5', 'weekly'], ['/about', '0.5', 'monthly'], ['/madrich', '0.6', 'weekly'],
   ...ARTICLES.map(a => ['/madrich/' + a.slug, '0.7', 'monthly']), ['/terms', '0.2', 'yearly'], ['/privacy', '0.2', 'yearly'], ['/accessibility', '0.2', 'yearly']];
   const url = (u, p, f, m) => `<url><loc>${b}${u || '/'}</loc><lastmod>${m || today}</lastmod><changefreq>${f}</changefreq><priority>${p}</priority></url>`;

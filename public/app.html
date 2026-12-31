@@ -1626,6 +1626,7 @@ body.mx #topbar .bellt{display:none}
 [id^=apR],#apPR{max-height:300px;overflow:auto}
 .apperm .apck{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid #f5f5f4;cursor:pointer}.apperm .apck input{margin-top:3px;width:18px;height:18px;flex:none}.apperm .apck b{display:block;font-size:14px}.apperm .apck small{display:block;color:#78716c;font-size:12px}
 .aptst h4{margin:18px 0 4px}.aptst .tbl td{vertical-align:top}
+.gsrch{margin-bottom:14px}.gsrch .gst{display:flex;gap:8px;align-items:center;font-weight:600;margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -3568,7 +3569,11 @@ pages.give=async()=>{if(U.sub){location.hash='#/';return}
 
 // ---- campaign: share ----
 pages.c_share=async()=>{setTop('שיתוף',C.title);const url=`${location.origin}/c/${C.slug}`;
-  $('#content').innerHTML=`<div class="grid g2"><div class="card"><h3>קישורים</h3><div class="grid"><label>דף הקמפיין<div class="copy"><span>${url}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}');toast('הועתק')">העתק</button></div></label>${['en','fr','es'].filter(l=>(C.settings.langs||[]).includes(l)).map(l=>`<label>${{en:'English',fr:'Français',es:'Español'}[l]}<div class="copy"><span>${url}?lang=${l}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}?lang=${l}');toast('הועתק')">העתק</button></div></label>`).join('')}
+  // the campaign in Google: its own page, sent to the search engines when it goes on the air, and whether Google has it yet
+  const so=(C.settings||{}).seo||{},pub=['live','ended'].includes(C.status);
+  const gs=!pub?['','הדף יישלח לגוגל ולשאר מנועי החיפוש ברגע שהקמפיין עולה לאוויר.']:so.state==='indexed'?['ok',`הדף מופיע בגוגל ✓${so.crawled?' · נסרק לאחרונה ב-'+String(so.crawled).slice(0,10).split('-').reverse().join('.'):''}`]:so.state==='error'?['bad','גוגל לא הצליח לקרוא את הדף. אנחנו בודקים את זה.']:so.sent?['wt','הדף נשלח לגוגל. בדרך כלל לוקח לגוגל בין יום לכמה ימים להוסיף דף חדש לתוצאות החיפוש.']:['wt','הדף יישלח לגוגל בדקות הקרובות.'];
+  const gcard=`<div class="card gsrch"><h3>בגוגל</h3><div class="gst ${gs[0]}"><span class="od ${gs[0]==='wt'?'wt':gs[0]}"></span>${gs[1]}</div>${pub?`<a class="b s" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(C.title)}">חיפוש הקמפיין בגוגל ↗</a>`:''}<p class="small muted" style="margin:8px 0 0">לכל קמפיין יש דף משלו בחיפוש, עם השם, התיאור, התמונה והעמותה. כשמשתפים את הקישור באתרים וברשתות, גוגל מוצא אותו מהר יותר.</p></div>`;
+  $('#content').innerHTML=`${gcard}<div class="grid g2"><div class="card"><h3>קישורים</h3><div class="grid"><label>דף הקמפיין<div class="copy"><span>${url}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}');toast('הועתק')">העתק</button></div></label>${['en','fr','es'].filter(l=>(C.settings.langs||[]).includes(l)).map(l=>`<label>${{en:'English',fr:'Français',es:'Español'}[l]}<div class="copy"><span>${url}?lang=${l}</span><button class="b s" onclick="navigator.clipboard.writeText('${url}?lang=${l}');toast('הועתק')">העתק</button></div></label>`).join('')}
     <label>ווידג'ט קומפקטי לאתר שלכם (תמונה, סכום, פס התקדמות וכפתור)<textarea dir="ltr" style="min-height:60px;font-size:12px" readonly>&lt;iframe src="${url}/widget" style="width:100%;max-width:520px;height:170px;border:0" loading="lazy"&gt;&lt;/iframe&gt;</textarea><a class="b s" target="_blank" href="${url}/widget" style="justify-self:start;margin-top:4px">תצוגה מקדימה ↗</a></label>
     <label>קישורים עם סכום מוכן (לפוסטים / הודעות)<div class="qa">${(C.levels||[]).slice(0,4).map(l=>`<button class="b s" onclick="navigator.clipboard.writeText('${url}?amount=${l.amount}');toast('הועתק')">${esc(l.name)} · ₪${fmt(l.amount)}</button>`).join('')}<button class="b s" onclick="navigator.clipboard.writeText('${url}?donate=1');toast('הועתק')">פתיחת חלון תרומה מיד</button></div></label></div>
     <div class="row" style="margin-top:12px"><a class="b g" target="_blank" href="https://wa.me/?text=${encodeURIComponent(C.title+'\n'+url)}">שיתוף בוואטסאפ</a><a class="b" target="_blank" href="/qr.svg?d=${encodeURIComponent(url)}">QR להדפסה</a></div></div>
