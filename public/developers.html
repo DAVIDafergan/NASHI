@@ -159,6 +159,16 @@ http_response_code(200);</code></pre>
 <pre><code>curl https://giveil.com/api/v1/me \
   -H <span class="s">"Authorization: Bearer gvx_live_…"</span></code></pre>
 <p>הטוקן רואה רק את הקמפיינים שחוברו אליו. טוקן חדש מבטל את הקודם מיד.</p>
+<h3 id="perms">ההרשאות של החיבור</h3>
+<p>צוות GiveIL קובע לכל חיבור מה מותר לו, אחד-אחד. <code>GET /me</code> מחזיר את ההרשאות ב-<code>permissions</code>:</p>
+<table><tr><th>הרשאה</th><th>מה היא פותחת</th><th>בלעדיה</th></tr>
+<tr><td><code>donations</code></td><td>התרומות: <code>/campaigns/{id}/donations</code>, <code>/donations/{id}</code>, <code>/changes</code></td><td><code>403 forbidden</code></td></tr>
+<tr><td><code>donor_contact</code></td><td>הטלפון והמייל של התורם</td><td><code>donor.phone</code> ו-<code>donor.email</code> מגיעים כ-<code>null</code></td></tr>
+<tr><td><code>donor_id</code></td><td>מספר תעודת הזהות של התורם</td><td><code>donor.id_number</code> מגיע כ-<code>null</code></td></tr>
+<tr><td><code>campaigns</code></td><td>הקמפיינים והסכומים: <code>/campaigns</code>, <code>/summary</code></td><td><code>403 forbidden</code></td></tr>
+<tr><td><code>webhooks</code></td><td>הודעה מיידית על כל שינוי</td><td>לא נשלחות הודעות; הכל נמצא בפיד</td></tr>
+<tr><td><code>cancel</code> · <code>pause</code> · <code>resume</code> · <code>change</code></td><td>כל פעולה בהוראות קבע בנפרד</td><td><code>403 forbidden</code> לפעולה הזו</td></tr></table>
+<p><code>recurring.can</code> של כל תרומה כבר מחשב גם את ההרשאות של החיבור: <code>true</code> רק כשגם ספק הסליקה מאפשר וגם החיבור רשאי.</p>
 
 <h2 id="changes"><span class="m">GET</span>/changes – פיד השינויים</h2>
 <p>אותם אירועים בדיוק כמו ב-Webhooks, מהישן לחדש. שמרו את <code>next_after</code> והמשיכו ממנו בפעם הבאה.</p>
@@ -185,7 +195,7 @@ http_response_code(200);</code></pre>
 <table><tr><th>שדה</th><th></th></tr>
 <tr><td><code>totals.shown</code></td><td>הסכום שמוצג בדף הקמפיין. הוא לא יורד כשהוראת קבע מבוטלת או מוקטנת</td></tr>
 <tr><td><code>totals.counted</code></td><td>מה שהתרומות ששולמו שוות היום (בהוראת קבע שבוטלה – מה שנגבה)</td></tr></table>
-<p><code>/me</code> מחזיר את שם החיבור, את הקמפיינים שלו, ו-<code>can_write</code> – האם מותר לו לבצע פעולות בהוראות קבע.</p>
+<p><code>/me</code> מחזיר את שם החיבור, את הקמפיינים שלו, את <code>permissions</code> (ראו <a href="#perms">ההרשאות</a>), ו-<code>can_write</code> – האם מותרת לו פעולה כלשהי בהוראות קבע.</p>
 
 <h2 id="summary"><span class="m">GET</span>/summary – סיכום להתאמה</h2>
 <p>לכל קמפיין: כמה תרומות שולמו ובאיזה סכום, לפי סוג. עם <code>date=YYYY-MM-DD</code> – רק ביום הזה (שעון ישראל, לפי זמן התשלום). תרומות בדיקה לא נכללות. השוו לסכומים אצלכם פעם ביום: אם הם שווים – שום דבר לא התפספס.</p>
@@ -228,6 +238,8 @@ http_response_code(200);</code></pre>
 <pre><code>{ <span class="s">"ok"</span>: true, <span class="s">"action"</span>: "change",
   <span class="s">"result"</span>: { "amount": 720, "months": 12, "charged": 0, "per": 60, "left": 12, "next": "28/01/2027" },
   <span class="s">"donation"</span>: { "id": 1342, "version": 10511, "amount": 720, "recurring": { "state": "active", "per_month": 60, … }, … } }</code></pre>
+<h3 id="dry">בדיקה בלי לשנות כלום: X-GiveIL-Dry-Run</h3>
+<p>שלחו את אותה בקשה עם הכותרת <code>X-GiveIL-Dry-Run: true</code>: כל הבדיקות רצות (הרשאה, התרומה, ספק הסליקה, מצב ההוראה, השדות), ושום דבר לא נשלח לספק הסליקה ולא משתנה. התשובה: <code>200 {"ok": true, "dry_run": true, …}</code>, או אותה שגיאה שהייתה מתקבלת באמת. ככה בודקים את החיבור על הוראת קבע אמיתית לפני שמפעילים אותו.</p>
 <h3 id="idem">Idempotency-Key – לשלוח שוב בלי לחשוש</h3>
 <p>שלחו בכל פעולה כותרת <code>Idempotency-Key</code> עם מזהה ייחודי משלכם (עד 100 תווים), למשל מספר הבקשה במערכת שלכם. אם התשובה לא הגיעה אליכם (נפל החיבור, timeout) – שלחו שוב <b>עם אותו מפתח</b>: הפעולה לא תתבצע פעמיים, ותקבלו את התשובה המקורית עם הכותרת <code>Idempotent-Replayed: true</code>. המפתח נשמר 24 שעות לפחות. אם התשובה הייתה <code>502</code> (ספק הסליקה לא ענה) – שליחה חוזרת עם אותו מפתח מנסה באמת שוב.</p>
 <h3 id="write-flow">איך המערכת שלכם יודעת מה קרה</h3>
@@ -241,7 +253,7 @@ http_response_code(200);</code></pre>
 <tr><td>200</td><td></td><td>בוצע</td></tr>
 <tr><td>202</td><td></td><td>הבקשה התקבלה אצל ספק הסליקה, אבל מחכה שמנהל יאשר אותה אצלו (קורה בקשר, כשהמפתח מוגדר כ"דורש אישור"). שום דבר עוד לא השתנה: <code>{"ok": false, "pending_approval": true, "message": …, "donation": …}</code>. אחרי האישור, השינוי ייקלט בבדיקה הלילית ויגיע כ-Webhook</td></tr>
 <tr><td>400</td><td><code>bad_request</code></td><td>action לא מוכר, שדה לא תקין, <code>change</code> בלי שום שדה</td></tr>
-<tr><td>403</td><td><code>forbidden</code></td><td>לחיבור אין הרשאה לפעולות</td></tr>
+<tr><td>403</td><td><code>forbidden</code></td><td>לחיבור אין הרשאה לפעולה הזו (ראו <a href="#perms">ההרשאות</a>)</td></tr>
 <tr><td>404</td><td><code>not_found</code></td><td>אין תרומה כזו בקמפיינים של החיבור</td></tr>
 <tr><td>409</td><td><code>rejected</code></td><td>המצב לא מאפשר: כבר מבוטלת, כבר מוקפאת, הפעלה של הוראה שלא מוקפאת. <code>message</code> אומר למה</td></tr>
 <tr><td>409</td><td><code>in_progress</code></td><td>בקשה עם אותו Idempotency-Key עדיין רצה</td></tr>
