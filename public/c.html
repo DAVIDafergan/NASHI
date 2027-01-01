@@ -715,6 +715,19 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 .cbx-l button{display:block;width:100%;text-align:start;border:0;background:none;padding:11px 12px;border-radius:8px;font:inherit;font-size:15px;color:#111;cursor:pointer}.cbx-l button:hover,.cbx-l button.on{background:rgba(0,0,0,.06)}.cbx-l button.on{font-weight:700}
 .cbx-no{padding:12px;color:#888;font-size:14px}
 .amtErr{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:14px;text-align:center}</style>
+<style>
+/* phones: compact level tiles on the campaign page - they were far too tall */
+@media(max-width:640px){
+ .pcard .amts{gap:6px}
+ .pcard .amt.lvb{padding:8px 8px!important;border-radius:12px!important;gap:0!important;min-width:0;align-content:center}
+ .pcard .amt.lvb .ln{font-size:12.5px!important;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .pcard .amt.lvb .la{font-size:17px!important;line-height:1.3}
+ .pcard .amt.lvb .lm{font-size:11.5px!important;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .pcard .amt.lvb .st{font-size:11px!important;line-height:1.3}
+ .pcard .amt.lvb .pmo{font-size:11px!important}
+ .pcard .amt:not(.lvb){padding:8px 10px;min-height:44px;font-size:15px}
+}
+</style>
 </head>
 <style>
 /* embedded on another site (?embed=1): only the donation form */
@@ -763,8 +776,8 @@ body:has(.mod.on) .sticky,body:has(#jmod.on) .sticky,body:has(#vmod.on) .sticky,
 }
 /* the amount window */
 .dz-type button{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}
-.dz-type button i,.dz-type button i{position:static;transform:none;top:auto;inset-inline-start:auto;font-size:11.5px;padding:2px 7px}
-.dz-type button.on i{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.3)}
+/* the 'regular partnership' tag rides on the top edge of the box, above the monthly side, not inside the button */
+.dz-type{margin-top:12px}.dz-type button i{position:absolute;top:-16px;inset-inline-start:50%;transform:translateX(50%);font-size:11px;font-weight:700;line-height:1.5;padding:1px 9px;border-radius:99px;background:#fff7ed;color:#b45309;border:1px solid #fdba74;box-shadow:0 2px 6px -3px rgba(180,83,9,.5);pointer-events:none}[dir=ltr] .dz-type button i{transform:translateX(-50%)}
 .dz-amts .amt .pop,.amt .pop{font-size:11.5px}
 .dz-amts .amt::after{font-size:12.5px}
 .dz-sel select{height:48px;font-size:16px}
