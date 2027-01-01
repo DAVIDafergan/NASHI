@@ -740,7 +740,7 @@ body.closed .hacts .hdon,body.ended:not(.endopen) .hacts .hdon,html.emb .hacts .
 .sticky .s span{font-size:13px}
 /* the phone bar: a slim strip docked to the bottom edge with one wide donate button, easy to reach with the thumb; no total, no percent */
 .sticky{left:0;right:0;bottom:0;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px -18px rgba(0,0,0,.35);transform:translateY(110%)}.sticky .s{display:none}
-.sticky .btn .ar{order:2;width:auto;height:auto;background:none;border-radius:0;font-size:18px;line-height:1}
+.sticky .btn .ar{order:2;width:auto;height:auto;background:none;border-radius:0;font-size:18px;line-height:1}.sticky .btn .ar svg{display:block}[dir=ltr] .sticky .btn .ar svg{transform:scaleX(-1)}.sticky .btn{gap:12px}
 .sticky .btn.grad{flex:1 1 auto;width:100%;max-width:520px;margin:0 auto;min-height:50px;font-size:17px;font-weight:800;border-radius:14px;box-shadow:none}
 @media(max-width:900px){body.past{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}.a11y-btn,.a11y-pnl{bottom:84px!important}}
 body:has(.mod.on) .sticky,body:has(#jmod.on) .sticky,body:has(#vmod.on) .sticky,html.emb .sticky{display:none!important}
@@ -899,7 +899,7 @@ html:not(.js) [data-r],html:not(.js) #about .story p{opacity:1!important;transfo
 <div id="storyCard" hidden></div><input id="custAmt" hidden><div id="goDonate" hidden></div><div id="curSym" hidden></div><div id="teamsTab" hidden></div><div id="sPct" hidden></div><div id="sRaised" hidden></div>
 </main>
 
-<div class="sticky" id="sticky"><div class="s"><b id="sRaised2"></b><span id="sPct2"></span></div><button class="btn grad" type="button" onclick="openDonate()"><span class="ar">←</span><span data-i="donateNow">תרמו עכשיו</span></button></div>
+<div class="sticky" id="sticky"><div class="s"><b id="sRaised2"></b><span id="sPct2"></span></div><button class="btn grad" type="button" onclick="openDonate()"><span class="ar" aria-hidden="true"><svg viewBox="0 0 34 14" width="34" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M33 7H2M7.5 1.5 2 7l5.5 5.5"/></svg></span><span data-i="donateNow">תרמו עכשיו</span></button></div>
 
 <div class="mod" id="mod"><div class="pnl">
   <button class="x" onclick="closeMod()">✕</button>
