@@ -738,9 +738,10 @@ body.closed .hacts .hdon,body.ended:not(.endopen) .hacts .hdon,html.emb .hacts .
 .sticky .btn.grad{min-height:50px;font-size:16.5px;flex:1 1 auto}
 .sticky .btn.grad,#amtGo.grad,.hacts .hdon{background:var(--v);color:#fff}
 .sticky .s span{font-size:13px}
-/* the phone bar is just a compact donate button: no total, no percent, no white plate */
-.sticky{left:0;right:0;bottom:14px;justify-content:center;background:none;border:0;padding:0;box-shadow:none;border-radius:0;pointer-events:none}.sticky .s{display:none}.sticky .btn.grad{flex:none;min-height:46px;padding:0 26px;font-size:15.5px;border-radius:999px;pointer-events:auto;box-shadow:0 12px 28px -10px rgba(0,0,0,.45)}
-@media(max-width:900px){body.past{padding-bottom:calc(72px + env(safe-area-inset-bottom))!important}}
+/* the phone bar: a slim strip docked to the bottom edge with one wide donate button, easy to reach with the thumb; no total, no percent */
+.sticky{left:0;right:0;bottom:0;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:10px 16px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -10px 30px -18px rgba(0,0,0,.35);transform:translateY(110%)}.sticky .s{display:none}
+.sticky .btn.grad{flex:1 1 auto;width:100%;max-width:520px;margin:0 auto;min-height:50px;font-size:17px;font-weight:800;border-radius:14px;box-shadow:none}
+@media(max-width:900px){body.past{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}.a11y-btn,.a11y-pnl{bottom:84px!important}}
 body:has(.mod.on) .sticky,body:has(#jmod.on) .sticky,body:has(#vmod.on) .sticky,html.emb .sticky{display:none!important}
 /* desktop: on a short laptop screen the banner leaves room for the total and the donate button */
 @media(min-width:901px){body .cover .fr{height:max(300px,min(clamp(300px,38vw,620px),calc(100svh - 340px)))}}
