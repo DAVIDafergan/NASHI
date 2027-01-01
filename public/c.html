@@ -689,14 +689,16 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
  #stepAmt .lv button p,#stepAmt .lv button small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  /* the levels as short rows, so the one-time / monthly choice and all the levels fit one screen */
  .pnl{max-height:90vh}
- /* compact level rows: the amount, with the 'left' tag under it, on one side and the name on the other - far less scrolling */
- #stepAmt .lv:not(.tor){grid-template-columns:1fr!important;gap:6px!important;margin:8px 0 4px!important}
- #stepAmt .lv:not(.tor) button{grid-template-columns:auto 1fr!important;align-items:center!important;align-content:center!important;padding:6px 12px!important;gap:1px 12px!important;min-height:46px;border-radius:12px!important;box-shadow:none}
- #stepAmt .lv:not(.tor) b{grid-column:1;grid-row:1/3!important;font-size:17px!important;line-height:1.2;white-space:nowrap}
- #stepAmt .lv:not(.tor) button:has(.st) b{grid-row:1!important;align-self:end}
- #stepAmt .lv:not(.tor) span:not(.st){grid-column:2;grid-row:1/3;font-size:12.5px!important;font-weight:700;line-height:1.3}
+ /* levels in the donation window are tiles, two in a row: the amount on top, the name under it */
+ #stepAmt .lv:not(.tor){grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin:8px 0 4px!important}
+ #stepAmt .lv:not(.tor) button{grid-template-columns:1fr!important;justify-items:center;text-align:center;align-content:center!important;align-items:center!important;padding:10px 8px!important;gap:2px!important;min-height:74px;border-radius:14px!important;box-shadow:none}
+ #stepAmt .lv:not(.tor) button:last-child:nth-child(odd){grid-column:1/-1}
+ #stepAmt .lv:not(.tor) b{grid-column:auto;grid-row:auto!important;font-size:19px!important;line-height:1.2;white-space:nowrap}
+ #stepAmt .lv:not(.tor) span:not(.st){grid-column:auto;grid-row:auto;font-size:0!important;line-height:0}
+ #stepAmt .lv:not(.tor) .lnm{font-size:13px;line-height:1.3;font-weight:600;color:var(--mut);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ #stepAmt .lv:not(.tor) button.on .lnm,#stepAmt .lv:not(.tor) button:hover .lnm{color:inherit}
  #stepAmt .lv:not(.tor) .lds{display:none!important}
- #stepAmt .lv:not(.tor) .st{grid-column:1;grid-row:2;align-self:start;font-size:10.5px!important;padding:0 7px!important;line-height:1.5}
+ #stepAmt .lv:not(.tor) .st{grid-column:auto;grid-row:auto;justify-self:center;font-size:10.5px!important;padding:0 7px!important;line-height:1.5;margin-top:2px}
  #stepAmt .lv:not(.tor) .pmo{font-size:11.5px!important}
  #stepAmt .dz-h{margin-bottom:10px}
  /* the details step: tighter, so name, contact, dedication and the pay button fit one screen */
@@ -716,8 +718,8 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 .cbx-no{padding:12px;color:#888;font-size:14px}
 .amtErr{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fef2f2;color:#b91c1c;font-weight:700;font-size:14px;text-align:center}</style>
 <style>
-/* level tiles on the campaign page show the name, the amount and what is left; months and total appear in the donation window */
-.pcard .amt.lvb .lm{display:none!important}
+/* level tiles on the campaign page show just the name and the amount */
+.pcard .amt.lvb .lm,.pcard .amt.lvb .st{display:none!important}
 /* phones: compact level tiles on the campaign page - they were far too tall */
 @media(max-width:640px){
  .pcard .amts{gap:6px}
