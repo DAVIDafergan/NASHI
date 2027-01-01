@@ -675,11 +675,11 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
 @media(prefers-reduced-motion:reduce){.lb::before,.lbGlow,.lbGem,.lbGo,.lbTxt .l.me,.lbTxt .l.nw,.lbTxt .l.try{animation:none!important}.lbFly{transition:none}}
 </style>
 <style>
-/* phones: the donation window fits the screen - the continue button stays in view, the amount list is shorter,
+/* phones: the donation window fits the screen - the button sits at the end of the form (not pinned over it), the amount list is shorter,
    and the accessibility button does not sit on top of the window */
 @media(max-width:600px){
  body:has(.mod.on) .a11y-btn{display:none!important}
- #stepAmt #amtGo{position:sticky;bottom:0;z-index:3;margin-top:10px!important;box-shadow:0 -14px 16px 8px var(--card,#fff)}
+ #stepAmt #amtGo{margin-top:10px!important}
  #stepAmt #levelsCard:not([hidden]) ~ #amtsM{display:none!important}
  #stepAmt .lv{gap:8px!important}
  #stepAmt .lv button{padding:11px 12px!important;border-radius:14px!important}
@@ -701,7 +701,7 @@ header{background:var(--paper)!important;backdrop-filter:none!important;-webkit-
  #stepForm .f .row{gap:8px!important}
  #stepForm .f input:not([type=checkbox]):not([type=radio]),#stepForm .f select{min-height:44px!important;height:44px;padding:8px 12px!important;font-size:16px!important}
  #stepForm .chk,#stepForm #anonWrap{padding:8px 12px!important;min-height:0!important;font-size:13.5px}
- #stepForm #pay{position:sticky;bottom:0;z-index:3;min-height:50px!important;margin-top:8px!important;box-shadow:0 -12px 14px 6px var(--card,#fff)}
+ #stepForm #pay{min-height:50px!important;margin-top:8px!important}
  #stepAmt #amtGo{min-height:50px!important}
 }
 .cbx{position:relative}.cbx-in{width:100%}.cbx-x{position:absolute;inset-inline-end:8px;top:50%;transform:translateY(-50%);border:0;background:none;font-size:16px;line-height:1;padding:8px;cursor:pointer;color:#888}
@@ -819,6 +819,7 @@ body.ended .timer.over{display:none!important}
 #langs select,#langs button{min-height:44px}
 .own__b{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}
 .ctcs a{min-height:44px;box-sizing:border-box}
+.ctcbar__in>b{display:none}.ctcbar .ctcs{justify-content:center;gap:8px}.ctcbar .ctcs a{min-height:38px;padding:0 16px;font-size:14px;font-weight:600;border-color:var(--line2);background:transparent}.ctcbar .ctcs a span{display:inline;color:var(--mut);font-weight:500}
 .flinks a,footer a{display:inline-block;padding:11px 6px;min-height:44px;box-sizing:border-box}
 footer .fby{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}footer .fby img{display:block}footer .fby a{padding-inline:0}
 footer .flinks{display:flex;justify-content:center;gap:18px;margin-top:2px}footer .flinks a{color:var(--mut);font-weight:500}
